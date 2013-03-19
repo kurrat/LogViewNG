@@ -1,0 +1,1616 @@
+//---------------------------------------------------------------------------
+
+#include <vcl.h>
+#pragma hdrstop
+
+#include "Main.h"
+#include "Utilities.h"
+#include <stdio.h>
+#include "CheckSum.h"
+#include "UserLogStyles.h"
+#include "Syntax.h"
+#include "SearchStatusForm.h"
+//---------------------------------------------------------------------------
+#pragma package(smart_init)
+#pragma link "PBFolderDialog"
+#pragma link "SawfishCaption"
+#pragma link "drwatch"
+#pragma link "ProgressCyl"
+#pragma resource "*.dfm"
+TMainForm *MainForm;
+//---------------------------------------------------------------------------
+__fastcall TMainForm::TMainForm(TComponent* Owner)
+        : TForm(Owner)
+{
+  LoadedLogFile = "";
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::FormCreate(TObject *Sender)
+{
+  LogData = 0;
+  Header  = "{\\rtf1\\ansi\\ansicpg1252\\uc1 \\deff0\\deflang1033\\deflangfe1033\n";
+  Header += "{\\fonttbl\n";
+  Header += "{\\f0\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman;}\n";
+  Header += "{\\f2\\fmodern\\fcharset0\\fprq1{\\*\\panose 02070309020205020404}Courier New;}\n";
+  Header += "}\n";
+  Header += "{\\colortbl;\n";
+  Header += "\\red0\\green255\\blue255;\n";
+  Header += "\\red0\\green0\\blue0;\n";
+  Header += "\\red0\\green0\\blue255;\n";
+  Header += "\\red128\\green128\\blue128;\n";
+  Header += "\\red255\\green0\\blue255;\n";
+  Header += "\\red128\\green128\\blue128;\n";
+  Header += "\\red0\\green128\\blue0;\n";
+  Header += "\\red0\\green255\\blue0;\n";
+  Header += "\\red192\\green192\\blue192;\n";
+  Header += "\\red128\\green0\\blue0;\n";
+  Header += "\\red0\\green0\\blue128;\n";
+  Header += "\\red128\\green128\\blue0;\n";
+  Header += "\\red128\\green0\\blue128;\n";
+  Header += "\\red255\\green0\\blue0;\n";
+  Header += "\\red192\\green192\\blue192;\n";
+  Header += "\\red0\\green128\\blue128;\n";
+  Header += "\\red255\\green255\\blue255;\n";
+  Header += "\\red255\\green255\\blue0;}\n";
+  Header += "{\\stylesheet\n";
+  Header += "{\\ql \\li0\\ri0\\widctlpar\\aspalpha\\aspnum\\faauto\\adjustright\\rin0\\lin0\\itap0 \\fs24\\lang2057\\langfe1033\\cgrid\\langnp2057\\langfenp1033 \\snext0 Normal;}\n";
+  Header += "{\\*\\cs10 \\additive Default Paragraph Font;}\n";
+  Header += "}\n";
+  Header += "{\\info{\\title Text Gr\\'f6ssen}\n";
+  Header += "{\\author Roger Kurrat}\n";
+  Header += "{\\operator Roger Kurrat}\n";
+  Header += "{\\creatim\\yr2002\\mo10\\dy10\\hr9\\min43}\n";
+  Header += "{\\revtim\\yr2002\\mo10\\dy10\\hr10\\min12}\n";
+  Header += "{\\version4}\n";
+  Header += "{\\edmins29}\n";
+  Header += "{\\nofpages1}\n";
+  Header += "{\\nofwords0}\n";
+  Header += "{\\nofchars0}\n";
+  Header += "{\\nofcharsws0}\n";
+  Header += "{\\vern8247}\n";
+  Header += "}\n";
+  Header += "\\paperw11906\\paperh16838\\margl1417\\margr1417\\margt1417\\margb1134\n";
+  Header += "\\pard\\plain \\ql \\li0\\ri0\\widctlpar\\aspalpha\\aspnum\\faauto\\adjustright\\rin0\\lin0\\itap0\n";
+  Header += "\\fs24\\lang2057\\langfe1033\\cgrid\\langnp2057\\langfenp1033\n";
+  Header += "\n";
+  Footer  = "}}\n";
+
+  StyleFile = ParamStr(0);
+  StyleFile = StyleFile.SubString(1,StyleFile.Length()-3) + ".style.txt";
+
+  CreateLogStyles();
+
+  Threads = new DataStore("Threads",dsCollection);
+  ThreadNames = new DataStore("ThreadNames",dsCollection);
+  IgnoreStyles = new TStringList();
+
+  FindLine = 0;
+
+  Panel4->DoubleBuffered = true;
+
+  pnlSearch->Width = 0;
+  SetSearchPath( ParamStr(0) );
+
+  _orgwinproc = WindowProc;
+  WindowProc = SubClassWndProc;
+}
+//---------------------------------------------------------------------------
+
+void TMainForm::SetSearchPath( AnsiString FN )
+{
+  while( FN.SubString(FN.Length(),1) != "\\" ) FN.Delete(FN.Length(),1);
+  FN.Delete(FN.Length(),1);
+  txtSearchPath->Text = FN;
+}
+
+//---------------------------------------------------------------------------
+void __fastcall TMainForm::FormDestroy(TObject *Sender)
+{
+  WindowProc = _orgwinproc;
+  delete LogStyles;
+  delete Threads;
+  delete ThreadNames;
+  delete IgnoreStyles;
+  if( LogData ) ClearList();
+}
+//---------------------------------------------------------------------------
+void __fastcall TMainForm::SubClassWndProc(Messages::TMessage &Message)
+{
+  try
+  {
+    switch ( Message.Msg )
+    {
+      case WM_MOUSEWHEEL :
+        try
+        {
+          int dist = ((short int)Message.WParamHi) / 120;
+          ScrollV->Position = ScrollV->Position - 3 * dist;
+        }
+        catch ( Exception &E)
+        {
+          ShowMessage(E.Message);
+        }
+        break;
+      default : _orgwinproc(Message);
+    }
+  }
+  catch ( Exception &E )
+  {
+    ShowMessage(E.Message);
+  }
+}
+//---------------------------------------------------------------------------
+void TMainForm::CreateLogStyles()
+{
+  // standard log styles
+  LogStyles = new DataStore("LOGSTYLES",dsCollection);
+  LogStyles->Use("ERROR",dsString)->String = "color=red;background=ltgray;style=bold";
+  LogStyles->Use("WARNING",dsString)->String = "color=black;background=yellow";
+  LogStyles->Use("EXCEPTION",dsString)->String = "color=black;background=red;style=bold";
+  LogStyles->Use("EXCEPTIONLINE",dsString)->String = "color=black;background=red;/style";
+  LogStyles->Use("NOTE",dsString)->String = "color=gray;style=italic";
+  LogStyles->Use("NOTEB",dsString)->String = "color=gray;style=italic;style=bold";
+  LogStyles->Use("CLEAR",dsString)->String = "/color;/background;/style";
+  LogStyles->Use("MARK",dsString)->String = "style=bold";
+  LogStyles->Use("DEBUG",dsString)->String = "color=maroon;style=italic;/background";
+  LogStyles->Use("WEB",dsString)->String = "color=navy;Style=ITALIC;Background=white";
+
+  LogStyles->Use("OK",dsString)->String = "color=green;style=bold";
+  LogStyles->Use("NOK",dsString)->String = "color=red;style=bold";
+
+  LogStyles->Use("GEMINI",dsString)->String = "color=black";
+  LogStyles->Use("GEMINILINE",dsString)->String = "color=black;style=bold";
+  LogStyles->Use("GEMINIFWCMD",dsString)->String = "color=black;style=italic";
+  LogStyles->Use("GEMINIOK",dsString)->String = "color=green;style=bold";
+  LogStyles->Use("GEMININOK",dsString)->String = "color=red;style=bold";
+  LogStyles->Use("GEMINIERROR",dsString)->String = "color=black;background=red;style=bold";
+
+  if( FileExists( StyleFile ) )
+  {
+    TStringList * L = new TStringList();
+    L->LoadFromFile( StyleFile );
+    for( int i=0; i<L->Count; i++ )
+    {
+      AnsiString line = L->Strings[i];
+      int p = line.Pos("<");
+      if( p )
+      {
+        AnsiString name  = line.SubString(1,p-1);
+        AnsiString value = line.SubString(p+1,line.Length()-p-1);
+        LogStyles->Use(name.UpperCase(),dsString)->String = value;
+      }
+    }
+    delete L;
+  }
+  // create ignore style list
+  PrepareIgnoreList();
+}
+
+//---------------------------------------------------------------------------
+
+void TMainForm::ClearList()
+{
+  LogEntry * LI = LogData;
+  LogEntry * Next;
+  while( LI )
+  {
+    Next = LI->Next;
+    delete LI;
+    LI = Next;
+  }
+  LogData = 0;
+}
+//---------------------------------------------------------------------------
+
+LogEntry * TMainForm::AddEntry( LogEntry * Base, int Line, int Thread, AnsiString Time,
+                         AnsiString& Message, bool CRCOK, AnsiString ThreadName)
+{
+  LogEntry * LE = new LogEntry();
+  LE->Thread = Thread;
+  LE->Time = Time;
+  LE->Message = Message;
+  LE->Next = 0;
+  LE->Line = Line;
+  LE->CRCOK = CRCOK;
+  LE->ThreadName = ThreadName;
+  if( Base )
+  {
+    Base->Next = LE;
+    LE->Prev = Base;
+  }
+  else
+  {
+    LogData = LE;
+    LE->Prev = 0;
+  }
+  return LE;
+}
+
+//---------------------------------------------------------------------------
+void __fastcall TMainForm::OpenClick(TObject *Sender)
+{
+  if( OpenDialog->Execute() )
+  {
+    FileList->Clear();
+    LoadLogFile( OpenDialog->FileName );
+  }
+}
+//---------------------------------------------------------------------------
+long filesize(FILE *stream)
+{
+   long curpos, length;
+
+   curpos = ftell(stream);
+   fseek(stream, 0L, SEEK_END);
+   length = ftell(stream);
+   fseek(stream, curpos, SEEK_SET);
+   return length;
+}
+//---------------------------------------------------------------------------
+
+void TMainForm::LoadLogFile( AnsiString FileName )
+{
+  if( FileName != LoadedLogFile )
+  {
+    FILE * TheFile = fopen(FileName.c_str(), "rt");
+    if( TheFile )
+    {
+      char buf[8192];
+      //SL->LoadFromFile( FileName );
+      //int Count = SL->Count;
+      int Count = filesize(TheFile)/80;
+      Progress->Max = Count;
+      Progress->Position = 0;
+      // bestehende Daten löschen
+      ClearList();
+      // now parse the logfile
+      LogEntry * Base = LogData;
+      AnsiString Line,t,h;
+      int p;
+      int Thread = 0;
+      int LastThread = 0;
+      AnsiString Time = "";
+      int lineno = 0;
+      LastTopLine = 0;
+      int maxlinelength = 0;
+
+      Threads->Sorted = true;
+      Threads->Type = dsEmpty;
+      Threads->Type = dsCollection;
+      ThreadNames->Type = dsEmpty;
+      ThreadNames->Type = dsCollection;
+      DataStore * T;
+      AnsiString UL;
+      AnsiString ThreadName;
+
+      //for( int i=0; i<Count; i++ )
+      char * ch;
+      char * CRCData;
+
+      DWORD len;
+      CChecksum CheckSum;
+      DWORD CRC = 0;
+      bool CRCOK;
+      DWORD CRCCheck;
+      bool AddLine;
+      bool GeminiCheck = true;
+      bool IsGemini = false;
+      int curline = 0;
+
+      while ( !feof( TheFile ) )
+      {
+        buf[0] = 0;
+        if( fgets(buf, 8190, TheFile) )
+        {
+          if( GeminiCheck )
+          {
+            if( patpos(buf," Gemini, Version [1-9].[0-9]") )
+            {
+              IsGemini = true;
+              GeminiCheck = false;
+            }
+            if( ++curline > 10 ) GeminiCheck = false;
+          }
+          if( GeminiCheck )
+          {
+            if( patpos(buf," EVOware, Version [1-9]") )
+            {
+              IsGemini = true;
+              GeminiCheck = false;
+            }
+            if( ++curline > 10 ) GeminiCheck = false;
+          }
+          // find position of CRC or line end
+          if( IsGemini )
+          {
+            Thread = 0;
+            t = "Gemini";
+            Line = AnsiString( buf );
+
+            if( patmatch( Line.c_str(), "[A-Z] [0-9|2]:[0-9|2]:[0-9|2]", true ) )
+            {
+              t = buf[0];
+              Thread = (int)(buf[0]);
+              Time = Line.SubString(3,8);
+              Line.Delete( 1, 10 );
+            }
+            else
+            {
+              Time = "";
+              if( Line.Pos( "          " ) ) Line.Delete( 1, 10 );
+            }
+
+            AnsiString pre = "<GEMINI>";
+            if( patpos(buf,"Zeile[ |1-10][0-9|1-5] : ") ) pre = "<GEMINILINE>";
+            if( patpos(buf,"Line[ |1-10][0-9|1-5] : ") ) pre = "<GEMINILINE>";
+            if( patpos(buf," [->] [A-Z][1-9],") ) pre = "<GEMINIFWCMD>";
+            if( patpos(buf,"Named Pipe [0-9|1-3] Answer") )
+            {
+              if( patpos(buf,"Answer[ |1-5]\"0") ) pre = "<GEMINIOK>";
+              else pre = "<GEMININOK>";
+            }
+            if( patpos(buf,"           [*] [A-Z][1-9],") ) pre = "<GEMINIERROR>";
+            Line = pre + Line.SubString(1,Line.Length()-1);
+            CRCOK = true;
+          }
+          else
+          {
+            ch = buf;
+            if( *ch )
+            {
+              // neu CRC von hinten suchen
+              ch = StrEnd( ch );
+              while( (ch>=buf) && (*ch!=2) ) ch--;
+              while( (*ch!=2) && *ch ) ch++;
+              if( *ch == 2 )
+              {
+                *ch = 0;
+                len = ch-buf;
+                CRCData = ++ch;
+                // find end of CRC
+                while( (*ch!=3) && *ch ) ch++;
+                if( *ch == 3 ) *ch = 0;
+              }
+              else
+              {
+                CRCData = 0;
+                ch--;
+                len = ch-buf;
+                *ch = 0;
+              }
+
+              if( CRCData )
+              {
+                CRC ^= len;
+                CheckSum.BufferChecksum( buf, len, CRC, false );
+                // CRCData auswerten und vergleichen
+                CRCCheck = 0;
+                while( ch > CRCData )
+                {
+                  ch--;
+                  CRCCheck = (CRCCheck << 4) | (*ch - 64);
+                }
+                CRCOK = CRCCheck == CRC;
+              }
+              else CRCOK = false;
+              Line = AnsiString( buf );
+            }
+          }
+
+          //Line = SL->Strings[i];
+          p = Line.Pos(" : ");
+          if( (p>0) && (p<9) )
+          {
+            t = Line.SubString(1,p-1);
+            Thread = t.ToInt();
+            Time = Line.SubString(p+3,19);
+            Line.Delete(1,p+24);
+          }
+          AddLine = Line.Length() > 0;
+          if( AddLine )
+          {
+            int cll = 0;
+            if( Thread != LastThread )
+            {
+              T = ThreadNames->Get( t );
+              if( !T ) ThreadName = "." + t;
+              else ThreadName = T->String;
+              int p;
+              UL = Line.UpperCase();
+              if( (p=UL.Pos("<THREADDEF>")) > 0 )
+              {
+                ThreadName = Line.SubString(p+11,15);
+                if( ThreadName.Length() == 0 ) ThreadName = "unknown";
+                Line.Delete( p, 9000 );
+                cll = Line.Length();
+                AddLine =  cll > 0;
+              }
+              if( ThreadName.SubString(1,1) != "." ) LastThread = Thread;
+              else LastThread = 0;
+
+              ThreadNames->Use( t, dsString )->String = ThreadName;
+              Threads->Use( ThreadName, dsBool )->Bool = true;
+            }
+            else
+            {
+              UL = Line.UpperCase();
+              if( (p=UL.Pos("<THREADDEF>")) > 0 )
+              {
+                ThreadName = Line.SubString(p+11,15);
+                if( ThreadName.Length() == 0 ) ThreadName = "unknown";
+                Line.Delete( p, 9000 );
+                cll = Line.Length();
+                AddLine =  cll > 0;
+                ThreadNames->Use( t, dsString )->String = ThreadName;
+                Threads->Use( ThreadName, dsBool )->Bool = true;
+              }
+              // if( AddLine )
+              // {
+              //   if( UL.Pos("<HIDDEN>") > 0 ) AddLine = false;
+              //   if( UL.Pos("<DEBUG>") > 0 ) AddLine = false;
+              // }
+            }
+
+            if( AddLine )
+            {
+              lineno++;
+              Base = AddEntry( Base, lineno, Thread, Time, Line, CRCOK, ThreadName );
+              if( (lineno & 15) == 0 ) Progress->Position = lineno;
+              if( !cll ) cll = Line.Length();
+              if( cll > maxlinelength ) maxlinelength = cll;
+            }
+          }
+        }
+      }
+      Progress->Position = 0;
+      ScrollV->Position = 0;
+      ScrollH->Position = 0;
+      ScrollH->Max = maxlinelength;
+      PrepareThreadList();
+      PaintBox->Invalidate();
+      MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
+      SetSearchPath( FileName );
+    }
+    else MessageBeep(0);
+    fclose(TheFile);
+  }
+  LoadedLogFile = FileName;
+}
+//---------------------------------------------------------------------------
+void TMainForm::PrepareThreadList()
+{
+  ThreadBox->Items->BeginUpdate();
+  ThreadBox->Items->Clear();
+  TStringList * SL = new TStringList();
+  Threads->EnumerateChilds(SL,dsBool,false,"");
+  SL->Sort();
+  for( int i=0; i<SL->Count; i++ )
+  {
+    ThreadBox->Items->Add(SL->Strings[i]);
+    ThreadBox->Checked[i] = true;
+  }
+  delete SL;
+  ThreadBox->Items->EndUpdate();
+  FilterLogfile();
+}
+
+//---------------------------------------------------------------------------
+
+void TMainForm::PrepareIgnoreList()
+{
+  StyleBox->Items->BeginUpdate();
+  StyleBox->Items->Clear();
+  TStringList * SL = new TStringList();
+  LogStyles->EnumerateChilds(SL,dsString,false,"");
+  SL->Sort();
+  for( int i=0; i<SL->Count; i++ )
+  {
+    StyleBox->Items->Add(SL->Strings[i]);
+    StyleBox->Checked[i] = false;
+  }
+  delete SL;
+  StyleBox->Items->EndUpdate();
+  DoIgnoreStyle = false;
+  FilterLogfile();
+}
+
+//---------------------------------------------------------------------------
+
+void TMainForm::PrepareEdit(TStringList * SL)
+{
+  AnsiString Text = Header;
+  Text += "{\\f2\\fs20\n";
+  LogEntry * LE = LogData;
+  AnsiString Line;
+  int Count = 0;
+  Progress->Position = 0;
+  bool ShowLine = false;
+  AnsiString ThreadName;
+  AnsiString LastThreadName = "";
+  try
+  {
+    while( LE )
+    {
+      ThreadName = LE->ThreadName;
+
+      if( ThreadName != LastThreadName )
+      {
+        ShowLine = Threads->Get( ThreadName )->Bool;
+        LastThreadName = ThreadName;
+      }
+      if( ShowLine )
+      {
+        Line = "{\\i\\cf6 {\\b " + ThreadName + "} "
+           + LE->Time
+           + " | }"
+           + FormatMessage(LE->Message)
+           + "\\par \n";
+
+        Text += Line;
+      }
+      LE = LE->Next;
+      Count++;
+      if( (Count & 15) == 0 ) Progress->Position = Count;
+    }
+  }
+  catch( Exception &E )
+  {
+    ShowMessage("Error processing lines: "+E.Message);
+  }
+  Text += Footer;
+  Progress->Position = 0;
+  SL->Text = Text;
+}
+
+//---------------------------------------------------------------------------
+
+AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
+{
+  AnsiString Result = "";
+  char * msg = new char[Msg.Length()+1];
+  strcpy( msg, Msg.c_str() );
+  char * line = msg;
+  char * next;
+  char * tag;
+  char * sep;
+  AnsiString TempTag;
+  char ends = 0;
+  int ob = 0; // open brackets
+  bool styles[4];
+  bool colors[18];
+  bool bgnds[18];
+
+  for( int i=0; i<4; i++) styles[i] = false;
+  for( int i=0; i<18; i++)
+  {
+    colors[i] = false;
+    bgnds[i] = false;
+  }
+  //bool setfont = false;
+
+  try
+  {
+
+    while (*line)
+    {
+      tag = gettag( line, next );
+      // paint line
+      if( *line )
+      {
+        AnsiString S = AnsiString(line);
+        if( S.Pos("{") || S.Pos("}") )
+        {
+          AnsiString S2 = "";
+          char * c = S.c_str();
+          while( *c )
+          {
+            if( (*c=='{') || (*c=='}') ) S2 += "\\";
+            S2 += *c;
+            c++;
+          }
+          S = S2;
+        }
+        Result += S;
+      }
+      // process tag
+      if( tag )
+      {
+        sep = tag;
+        while( *sep && (*sep!='=') ) sep++;
+        if( (*sep==0) && (*tag!='/') )
+        { // this is a pre-defined token
+          DataStore * DS = LogStyles->Get( AnsiString(tag) );
+          if( DS ) TempTag = UpperCase(DS->AsString());
+          if( DS ) tag = TempTag.c_str();
+          else
+          {
+            TempTag = "<" + AnsiString(tag) + ">";
+            Result += TempTag;
+            tag = &ends;
+          }
+        }
+        while( *tag )
+        {
+          sep = tag;
+          while( *sep && (*sep!=';') ) sep++;
+
+          if( Gleich( tag, "STYLE=", 6 ) )
+          {
+            tag += 6;
+            if( QPos( tag, "BOLD" ) ) { Result += "{\\b "; styles[0] = true; ob++; }
+            if( QPos( tag, "ITALIC" ) ) { Result += "{\\i "; styles[1] = true; ob++; }
+            if( QPos( tag, "UNDERLINE" ) ) { Result += "{\\ul "; styles[2] = true; ob++; }
+            if( QPos( tag, "STRIKEOUT" ) ) { Result += "{\\strike "; styles[3] = true; ob++; }
+          }
+          if( Gleich( tag, "/STYLE", 6 ) )
+          {
+            for( int i=0; i<4; i++ )
+            {
+              if( styles[i] )
+              {
+                Result += "}";
+                ob--;
+                styles[i] = false;
+              }
+            }
+          }
+          if( Gleich( tag, "COLOR=", 6 ) )
+          {
+            tag += 6;
+            if( Gleich( tag, "AQUA", 4 ) ) { Result += "{\\cf1 "; colors[0] = true; ob++; }
+            if( Gleich( tag, "BLACK", 5 ) ) { Result += "{\\cf2 "; colors[1] = true; ob++; }
+            if( Gleich( tag, "BLUE", 4 ) ) { Result += "{\\cf3 "; colors[2] = true; ob++; }
+            if( Gleich( tag, "DKGRAY", 6 ) ) { Result += "{\\cf4 "; colors[3] = true; ob++; }
+            if( Gleich( tag, "FUCHSIA",7 ) ) { Result += "{\\cf5 "; colors[4] = true; ob++; }
+            if( Gleich( tag, "GRAY", 4 ) ) { Result += "{\\cf6 "; colors[5] = true; ob++; }
+            if( Gleich( tag, "GREEN", 5 ) ) { Result += "{\\cf7 "; colors[6] = true; ob++; }
+            if( Gleich( tag, "LIME", 4 ) ) { Result += "{\\cf8 "; colors[7] = true; ob++; }
+            if( Gleich( tag, "LTGRAY", 6 ) ) { Result += "{\\cf9 "; colors[8] = true; ob++; }
+            if( Gleich( tag, "MAROON", 6 ) ) { Result += "{\\cf10 "; colors[9] = true; ob++; }
+            if( Gleich( tag, "NAVY", 4 ) ) { Result += "{\\cf11 "; colors[10] = true; ob++; }
+            if( Gleich( tag, "OLIVE", 5 ) ) { Result += "{\\cf12 "; colors[11] = true; ob++; }
+            if( Gleich( tag, "PURPLE", 6 ) ) { Result += "{\\cf13 "; colors[12] = true; ob++; }
+            if( Gleich( tag, "RED", 3 ) ) { Result += "{\\cf14 "; colors[13] = true; ob++; }
+            if( Gleich( tag, "SILVER", 6 ) ) { Result += "{\\cf15 "; colors[14] = true; ob++; }
+            if( Gleich( tag, "TEAL", 4 ) ) { Result += "{\\cf16 "; colors[15] = true; ob++; }
+            if( Gleich( tag, "WHITE", 5 ) ) { Result += "{\\cf17 "; colors[16] = true; ob++; }
+            if( Gleich( tag, "YELLOW", 6 ) ) { Result += "{\\cf18 "; colors[17] = true; ob++; }
+          }
+          if( Gleich( tag, "/COLOR", 6 ) )
+          {
+            for( int i=0; i<18; i++ )
+            {
+              if( colors[i] )
+              {
+                Result += "}";
+                ob--;
+                colors[i] = false;
+              }
+            }
+          }
+          if( Gleich( tag, "BACKGROUND=", 11 ) )
+          {
+            tag += 11;
+            if( Gleich( tag, "AQUA", 4 ) ) { Result += "{\\highlight1 "; bgnds[0] = true; ob++; }
+            if( Gleich( tag, "BLACK", 5 ) ) { Result += "{\\highlight2 "; bgnds[1] = true; ob++; }
+            if( Gleich( tag, "BLUE", 4 ) ) { Result += "{\\highlight3 "; bgnds[2] = true; ob++; }
+            if( Gleich( tag, "DKGRAY", 6 ) ) { Result += "{\\highlight4 "; bgnds[3] = true; ob++; }
+            if( Gleich( tag, "FUCHSIA",7 ) ) { Result += "{\\highlight5 "; bgnds[4] = true; ob++; }
+            if( Gleich( tag, "GRAY", 4 ) ) { Result += "{\\highlight6 "; bgnds[5] = true; ob++; }
+            if( Gleich( tag, "GREEN", 5 ) ) { Result += "{\\highlight7 "; bgnds[6] = true; ob++; }
+            if( Gleich( tag, "LIME", 4 ) ) { Result += "{\\highlight8 "; bgnds[7] = true; ob++; }
+            if( Gleich( tag, "LTGRAY", 6 ) ) { Result += "{\\highlight9 "; bgnds[8] = true; ob++; }
+            if( Gleich( tag, "MAROON", 6 ) ) { Result += "{\\highlight10 "; bgnds[9] = true; ob++; }
+            if( Gleich( tag, "NAVY", 4 ) ) { Result += "{\\highlight11 "; bgnds[10] = true; ob++; }
+            if( Gleich( tag, "OLIVE", 5 ) ) { Result += "{\\highlight12 "; bgnds[11] = true; ob++; }
+            if( Gleich( tag, "PURPLE", 6 ) ) { Result += "{\\highlight13 "; bgnds[12] = true; ob++; }
+            if( Gleich( tag, "RED", 3 ) ) { Result += "{\\highlight14 "; bgnds[13] = true; ob++; }
+            if( Gleich( tag, "SILVER", 6 ) ) { Result += "{\\highlight15 "; bgnds[14] = true; ob++; }
+            if( Gleich( tag, "TEAL", 4 ) ) { Result += "{\\highlight16 "; bgnds[15] = true; ob++; }
+            if( Gleich( tag, "WHITE", 5 ) ) { Result += "{\\highlight17 "; bgnds[16] = true; ob++; }
+            if( Gleich( tag, "YELLOW", 6 ) ) { Result += "{\\highlight18 "; bgnds[17] = true; ob++; }
+          }
+          if( Gleich( tag, "/BACKGROUND", 11 ) )
+          {
+            for( int i=0; i<18; i++ )
+            {
+              if( bgnds[i] )
+              {
+                Result += "}";
+                ob--;
+                bgnds[i] = false;
+              }
+            }
+          }
+
+          if( *sep==';' ) sep++;
+          tag = sep;
+        }
+      }
+      if( !next ) break;
+      line = next;
+    }
+
+    // add any missing closing brackets
+    while( ob > 0 )
+    {
+      Result += "}";
+      ob--;
+    }
+
+  }
+  catch( Exception &E )
+  {
+    ShowMessage("Error formatting line ("+Msg+") : "+E.Message);
+  }
+
+  delete [] msg;
+  return Result;
+}
+
+//---------------------------------------------------------------------------
+
+
+void __fastcall TMainForm::SaveClick(TObject *Sender)
+{
+  if( SaveDialog->Execute() )
+  {
+    TStringList * SL = new TStringList();
+    PrepareEdit(SL);
+    SL->SaveToFile( SaveDialog->FileName );
+    delete SL;
+  }
+}
+//---------------------------------------------------------------------------
+void TMainForm::FilterLogfile()
+{
+  LogEntry * Line = LogData;
+  LogEntry * LastLine = 0;
+  LogEntry * NewTopLine = 0;
+  int IDXcounter = 0;
+  bool ShowLine = true;
+  bool HideLine;
+  AnsiString LastThreadName = "";
+  AnsiString ThreadName;
+  while( Line )
+  {
+    ThreadName = Line->ThreadName;
+    HideLine = false;
+
+    if( ThreadName != LastThreadName )
+    {
+      ShowLine = Threads->Get( ThreadName )->Bool;
+      LastThreadName = ThreadName;
+    }
+
+    if( DoIgnoreStyle && ShowLine )
+    {
+      AnsiString S;
+      for( int i=0; i<IgnoreStyles->Count; i++ )
+      {
+        S = "<" + IgnoreStyles->Strings[i] + ">";
+        if( Line->Message.UpperCase().Pos( S ) )
+        {
+          HideLine = true;
+          break;
+        }
+      }
+    }
+
+    if( ShowLine && !HideLine )
+    {
+      IDXcounter++;
+      Line->LineIdx = IDXcounter;
+      Line->NextLine = 0;
+      if( LastLine ) LastLine->NextLine = Line;
+      if( IDXcounter == 1 ) FirstLine = Line;
+      LastLine = Line;
+      if( !NewTopLine && LastTopLine )
+      {
+        if( LastTopLine->Line <= Line->Line ) NewTopLine = Line;
+      }
+    }
+
+    Line = Line->Next;
+  }
+  ScrollV->Max = IDXcounter;
+  if( NewTopLine )
+  {
+    ScrollV->Position = NewTopLine->LineIdx;
+    LastTopLine = NewTopLine;
+  }
+  else
+  {
+    ScrollV->Position = 0;
+    LastTopLine = 0;
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
+{
+  int TopLine    = ScrollV->Position;
+  int LeftCol    = ScrollH->Position;
+  int Height     = PaintBox->Height;
+  int Width      = PaintBox->Width;
+  int LineHeight = PaintBox->Canvas->TextHeight( "Xy" );
+
+  LogEntry * Line = FirstLine;
+  if( LastTopLine ) if( LastTopLine->Line <= TopLine ) Line = LastTopLine;
+
+  // die erste Zeile finden
+  while( Line )
+  {
+    if( Line->LineIdx < TopLine ) Line = Line->NextLine;
+    else break;
+  }
+  if( LastTopLine != Line ) LastTopLine = Line;
+
+  // die draw routine für jede Zeile aufrufen
+  int TopPos = 0;
+  TRect Rect;
+  AnsiString ThreadName;
+  while( (TopPos < Height) && Line )
+  {
+    ThreadName = Line->ThreadName;
+    Rect.Left  = 0;
+    Rect.Right = Width;
+    Rect.Top = TopPos;
+    if( (TopPos+LineHeight+1) > Height ) Rect.Bottom = Height;
+    else Rect.Bottom = TopPos+LineHeight;
+    LogListDrawItem( PaintBox->Canvas, Line, ThreadName, LeftCol, Rect );
+    TopPos = Rect.Bottom;
+    Line = Line->NextLine;
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::LogListDrawItem(TCanvas *Control,
+                     LogEntry * Line, AnsiString &ThreadName,
+                     int FirstChar, TRect &Rect)
+{
+  // color the lines
+  TCanvas *pCanvas = Control;
+  TColor OrgColor = pCanvas->Font->Color;
+  TColor OrgBg = pCanvas->Brush->Color;
+  int OrgRight = Rect.Right;
+
+  // zuerst line nummer, thread und datetime ausgeben
+  pCanvas->Font->Style = TFontStyles();
+  Rect.Right = 50;
+
+  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
+  pCanvas->FillRect(Rect);
+  int tw = pCanvas->TextWidth( AnsiString(Line->Line) );
+  pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, AnsiString(Line->Line));
+  Rect.Left  = Rect.Right;
+  Rect.Right = Rect.Left + 90;
+
+  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
+  else pCanvas->Brush->Color = (TColor)RGB(220,220,220);
+  pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+  pCanvas->FillRect(Rect);
+  tw = pCanvas->TextWidth( ThreadName );
+  pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, ThreadName);
+  Rect.Left  = Rect.Right;
+  Rect.Right = Rect.Left + 125;
+
+  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
+  else pCanvas->Brush->Color = (TColor)RGB(240,240,240);
+  pCanvas->Font->Style = TFontStyles();
+  pCanvas->FillRect(Rect);
+  pCanvas->TextOut(Rect.Left+3, Rect.Top, AnsiString(Line->Time));
+  Rect.Left  = Rect.Right;
+  Rect.Right = OrgRight;
+
+  pCanvas->Brush->Color = OrgBg;
+  pCanvas->FillRect(Rect);
+
+  char linedata[8192];
+  strcpy( linedata, Line->Message.SubString(1,8191).c_str() );
+  char * line = linedata;
+  int p = Rect.Left+3;
+  char * next;
+  char * tag;
+  char * sep;
+  AnsiString TempTag;
+  char ends = 0;
+  //bool setfont = false;
+
+  while (*line)
+  {
+    tag = gettag( line, next );
+    // paint line
+    if( *line )
+    {
+      while( *line && FirstChar ) { line++; FirstChar--; }
+      // pCanvas->TextOut(p, Rect.Top, line);
+      // p += pCanvas->TextWidth(line);
+
+      AnsiString s = StringAsUTF8(line);
+      int len = Utf8Len( s.c_str() );
+      wchar_t* str = new wchar_t[len+1];
+      Utf8ToWordStr((WORD*)str, s.c_str(), len);
+      TextOutW(pCanvas->Handle, p, Rect.Top, str, len);
+      SIZE textsize;
+      GetTextExtentPoint32W(pCanvas->Handle,str,len,&textsize);
+      delete [] str;
+      p += textsize.cx;
+    }
+    // process tag
+    if( tag )
+    {
+      sep = tag;
+      while( *sep && (*sep!='=') ) sep++;
+      if( (*sep==0) && // (*tag!='/') )
+          !patmatch( tag, "/STYLE*" ) &&
+          !patmatch( tag, "/COLOR*" ) &&
+          !patmatch( tag, "/BACKGROUND*" ) )
+      { // this is a pre-defined token
+        DataStore * DS = 0;
+        try
+        {
+          if( *tag ) DS = LogStyles->Get( AnsiString(tag) );
+        }
+        catch(...)
+        {
+          DS = 0;
+        }
+        if( DS ) TempTag = UpperCase(DS->AsString());
+        if( DS ) tag = TempTag.c_str();
+        else
+        {
+          TempTag = "<" + AnsiString(tag) + ">";
+          while( TempTag.Length() && FirstChar ) { TempTag.Delete(1,1); FirstChar--; }
+          pCanvas->TextOut(p, Rect.Top, TempTag);
+          p += pCanvas->TextWidth(TempTag);
+          tag = &ends;
+        }
+      }
+      while( *tag )
+      {
+        sep = tag;
+        while( *sep && (*sep!=';') ) sep++;
+
+        if( Gleich( tag, "STYLE=", 6 ) )
+        {
+          tag += 6;
+          pCanvas->Font->Style = TFontStyles();
+          if( QPos( tag, "BOLD" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+          if( QPos( tag, "ITALIC" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
+          if( QPos( tag, "UNDERLINE" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
+          if( QPos( tag, "STRIKEOUT" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
+        }
+        if( Gleich( tag, "/STYLE", 6 ) )
+        {
+          pCanvas->Font->Style = TFontStyles();
+        }
+        /*
+        if( Gleich( tag, "FONT=", 5 ) )
+        {
+          tag += 5;
+          AnsiString Name = AnsiString(tag);
+          if( Name.Pos(">") ) Name = Name.SubString( 1, Name.Pos(">")-1 );
+          if( Name.Pos(",") ) Name = Name.SubString( 1, Name.Pos(",")-1 );
+          pCanvas->Font->Name = Name;
+          setfont = true;
+        }
+        if( Gleich( tag, "/FONT", 5 ) )
+        {
+          pCanvas->Font->Name = "Arial";
+          setfont = false;
+        }
+        */
+        if( Gleich( tag, "COLOR=", 6 ) )
+        {
+          tag += 6;
+          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
+          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
+          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
+  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
+          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
+          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
+          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
+          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
+          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
+          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
+          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
+  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
+  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
+          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
+          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
+          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
+          if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
+          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
+  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
+          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
+          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
+          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
+        }
+        if( Gleich( tag, "/COLOR", 6 ) )
+        {
+          pCanvas->Font->Color = OrgColor;
+        }
+        if( Gleich( tag, "BACKGROUND=", 11 ) )
+        {
+          tag += 11;
+          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
+          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
+          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
+  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
+          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
+          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
+          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
+          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
+          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
+          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
+          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
+  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
+  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
+          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
+          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
+          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
+          if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
+          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
+  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
+          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
+          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
+          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
+        }
+        if( Gleich( tag, "/BACKGROUND", 11 ) )
+        {
+          pCanvas->Brush->Color = OrgBg;
+        }
+
+        if( *sep==';' ) sep++;
+        tag = sep;
+      }
+    }
+    if( !next ) break;
+    line = next;
+  }
+
+  Rect.Left = p;
+  pCanvas->FillRect(Rect);
+
+  pCanvas->Font->Color = OrgColor;
+  pCanvas->Brush->Color = OrgBg;
+  //if( setfont ) pCanvas->Font->Name = "Arial";
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::ScrollVChange(TObject *Sender)
+{
+  PaintBox->Invalidate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::ThreadBoxClickCheck(TObject *Sender)
+{
+  for( int i=0; i<ThreadBox->Items->Count; i++ )
+  {
+    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+  }
+  FilterLogfile();
+  PaintBox->Invalidate();
+  ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::SelectAll1Click(TObject *Sender)
+{
+  for( int i=0; i<ThreadBox->Items->Count; i++ )
+  {
+    ThreadBox->Checked[i] = true;
+    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+  }
+  FilterLogfile();
+  PaintBox->Invalidate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::SelectNone1Click(TObject *Sender)
+{
+  for( int i=0; i<ThreadBox->Items->Count; i++ )
+  {
+    ThreadBox->Checked[i] = false;
+    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+  }
+  FilterLogfile();
+  PaintBox->Invalidate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::RevertSelection1Click(TObject *Sender)
+{
+  for( int i=0; i<ThreadBox->Items->Count; i++ )
+  {
+    ThreadBox->Checked[i] = !ThreadBox->Checked[i];
+    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+  }
+  FilterLogfile();
+  PaintBox->Invalidate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::ExitClick(TObject *Sender)
+{
+  Close();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::StartUpTimer(TObject *Sender)
+{
+  StartUp->Enabled = false;
+  AnsiString Param = ParamStr(1);
+  if( Param != "" ) LoadLogFile( Param );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::ScrollHChange(TObject *Sender)
+{
+  PaintBox->Invalidate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnSearchClick(TObject *Sender)
+{
+  // search for text from begin
+  AnsiString Search = txtSearch->Text.UpperCase();
+  FindLine = FirstLine;
+  while( FindLine )
+  {
+    AnsiString S = FindLine->Message.UpperCase();
+    if( patpos( S.c_str(), Search.c_str() ) )
+    {
+      ScrollV->Position = FindLine->LineIdx;
+      PaintBox->Invalidate();
+      return;
+    }
+    FindLine = FindLine->NextLine;
+  }
+  MessageBeep(0);
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnSearchNextClick(TObject *Sender)
+{
+  // search next occurance
+  AnsiString Search = txtSearch->Text.UpperCase();
+  if( FindLine ) FindLine = FindLine->NextLine;
+  while( FindLine )
+  {
+    AnsiString S = FindLine->Message.UpperCase();
+    if( patpos( S.c_str(), Search.c_str() ) )
+    {
+      ScrollV->Position = FindLine->LineIdx;
+      PaintBox->Invalidate();
+      return;
+    }
+    FindLine = FindLine->NextLine;
+  }
+  MessageBeep(0);
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::txtSearchKeyPress(TObject *Sender, char &Key)
+{
+  if( Key == 13 )
+  {
+    btnSearchClick(Sender);
+    Key = 0;
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnUserLogStylesClick(TObject *Sender)
+{
+  if( FileExists( StyleFile ) )
+       UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
+  if( UsrLogForm->ShowModal() == mrOk )
+  {
+    UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
+    delete LogStyles;
+    CreateLogStyles();
+    PaintBox->Invalidate();
+  }
+  else
+  {
+    if( FileExists( StyleFile ) )
+         UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
+    else
+      UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::StyleBoxClickCheck(TObject *Sender)
+{
+  IgnoreStyles->Clear();
+  DoIgnoreStyle = false;
+
+  for( int i=0; i<StyleBox->Items->Count; i++ )
+  {
+    if( StyleBox->Checked[i] )
+    {
+      IgnoreStyles->Add( StyleBox->Items->Strings[i] );
+      DoIgnoreStyle = true;
+    }
+  }
+  FilterLogfile();
+  PaintBox->Invalidate();
+  ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnSerachBarClick(TObject *Sender)
+{
+  if( pnlSearch->Width == 0 ) pnlSearch->Width = 200;
+  else pnlSearch->Width = 0;
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnFindAllClick(TObject *Sender)
+{
+  // search for text from begin
+  AnsiString Search = txtSearch->Text.UpperCase();
+  LogEntry * Line = FirstLine;
+  FindList->Items->Clear();
+  FindList->Items->BeginUpdate();
+  while( Line )
+  {
+    AnsiString S = Line->Message.UpperCase();
+    if( patpos( S.c_str(), Search.c_str() ) )
+    {
+      AnsiString S = AnsiString(Line->Line) + ": " + Line->Message;
+      FindList->Items->Add( S );
+    }
+    Line = Line->NextLine;
+  }
+  FindList->Items->EndUpdate();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
+      int Index, TRect &Rect, TOwnerDrawState State)
+{
+  // color the lines
+  TCanvas *pCanvas = ((TListBox *)Control)->Canvas;
+  TColor OrgColor = pCanvas->Font->Color;
+  TColor OrgBg = pCanvas->Brush->Color;
+
+  //pCanvas->FillRect(Rect);
+
+  AnsiString Line = ((TListBox *)Control)->Items->Strings[Index];
+  char * line = Line.c_str();
+  int p = Rect.Left;
+  char * next;
+  char * tag;
+  char * sep;
+  AnsiString TempTag;
+  char ends = 0;
+  int FirstChar = 0;
+  //bool setfont = false;
+
+  while (*line)
+  {
+    tag = gettag( line, next );
+    // paint line
+    if( *line )
+    {
+      while( *line && FirstChar ) { line++; FirstChar--; }
+      pCanvas->TextOut(p, Rect.Top, line);
+      p += pCanvas->TextWidth(line);
+    }
+    // process tag
+    if( tag )
+    {
+      sep = tag;
+      while( *sep && (*sep!='=') ) sep++;
+      if( (*sep==0) && (*tag!='/') )
+      { // this is a pre-defined token
+        DataStore * DS = 0;
+        if( *tag ) DS = LogStyles->Get( AnsiString(tag) );
+        if( DS ) TempTag = UpperCase(DS->AsString());
+        if( DS ) tag = TempTag.c_str();
+        else
+        {
+          TempTag = "<" + AnsiString(tag) + ">";
+          while( TempTag.Length() && FirstChar ) { TempTag.Delete(1,1); FirstChar--; }
+          pCanvas->TextOut(p, Rect.Top, TempTag);
+          p += pCanvas->TextWidth(TempTag);
+          tag = &ends;
+        }
+      }
+      while( *tag )
+      {
+        sep = tag;
+        while( *sep && (*sep!=';') ) sep++;
+
+        if( Gleich( tag, "STYLE=", 6 ) )
+        {
+          tag += 6;
+          pCanvas->Font->Style = TFontStyles();
+          if( QPos( tag, "BOLD" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+          if( QPos( tag, "ITALIC" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
+          if( QPos( tag, "UNDERLINE" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
+          if( QPos( tag, "STRIKEOUT" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
+        }
+        if( Gleich( tag, "/STYLE", 6 ) )
+        {
+          pCanvas->Font->Style = TFontStyles();
+        }
+        /*
+        if( Gleich( tag, "FONT=", 5 ) )
+        {
+          tag += 5;
+          AnsiString Name = AnsiString(tag);
+          if( Name.Pos(">") ) Name = Name.SubString( 1, Name.Pos(">")-1 );
+          if( Name.Pos(",") ) Name = Name.SubString( 1, Name.Pos(",")-1 );
+          pCanvas->Font->Name = Name;
+          setfont = true;
+        }
+        if( Gleich( tag, "/FONT", 5 ) )
+        {
+          pCanvas->Font->Name = "Arial";
+          setfont = false;
+        }
+        */
+        if( Gleich( tag, "COLOR=", 6 ) )
+        {
+          tag += 6;
+          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
+          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
+          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
+  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
+          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
+          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
+          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
+          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
+          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
+          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
+          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
+  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
+  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
+          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
+          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
+          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
+          if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
+          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
+  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
+          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
+          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
+          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
+        }
+        if( Gleich( tag, "/COLOR", 6 ) )
+        {
+          pCanvas->Font->Color = OrgColor;
+        }
+        if( Gleich( tag, "BACKGROUND=", 11 ) )
+        {
+          tag += 11;
+          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
+          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
+          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
+  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
+          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
+          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
+          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
+          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
+          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
+          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
+          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
+  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
+  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
+          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
+          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
+          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
+          if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
+          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
+  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
+          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
+          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
+          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
+        }
+        if( Gleich( tag, "/BACKGROUND", 11 ) )
+        {
+          pCanvas->Brush->Color = OrgBg;
+        }
+
+        if( *sep==';' ) sep++;
+        tag = sep;
+      }
+    }
+    if( !next ) break;
+    line = next;
+  }
+
+  Rect.Left = p;
+  pCanvas->FillRect(Rect);
+
+  pCanvas->Font->Color = OrgColor;
+  pCanvas->Brush->Color = OrgBg;
+  //if( setfont ) pCanvas->Font->Name = "Arial";
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::FindListClick(TObject *Sender)
+{
+  AnsiString LineNr, Waste;
+  if( FindList->ItemIndex >= 0 )
+  {
+    AnsiString S = FindList->Items->Strings[FindList->ItemIndex];
+    StrSplit( S, ':', LineNr, Waste );
+    int lnr = LineNr.ToInt();
+    LogEntry * Line = FirstLine;
+    while( Line )
+    {
+      if( Line->Line >= lnr )
+      {
+        ScrollV->Position = Line->LineIdx;
+        PaintBox->Invalidate();
+        return;
+      }
+      Line = Line->NextLine;
+    }
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::FindListKeyPress(TObject *Sender, char &Key)
+{
+  FindListClick(Sender);
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnSelectClick(TObject *Sender)
+{
+  if( SearchFolderDialog->Execute() )
+  {
+    txtSearchPath->Text = SearchFolderDialog->Folder;
+  }
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnFindInFilesClick(TObject *Sender)
+{
+  SearchStatus->btnOK->Caption = "Abort";
+  SearchStatus->Show();
+  SearchStatus->Aborted = false;
+  BaseDir = txtSearchPath->Text;
+  FSearchString = txtSearch->Text;
+  FileList->Items->Clear();
+  FileList->Items->BeginUpdate();
+  int found = SearchFolder( BaseDir, "", FSearchString.UpperCase().c_str(),
+                             FileList->Items, chkSub->Checked );
+  FileList->Items->EndUpdate();
+  SearchStatus->btnOK->Caption = "Close";
+  SearchStatus->Label1->Caption = "Search finished, " + AnsiString(found) + " files found";
+  MessageBeep(0);
+  Application->ProcessMessages();
+}
+//---------------------------------------------------------------------------
+int TMainForm::SearchFolder( AnsiString BaseFolder, AnsiString SubFolder, char * pat,
+                   TStrings * List, bool SubDir )
+{
+  //StatusBar->Panels->Items[5]->Text = "Searching "+BaseFolder+"\\"+SubFolder;
+  Application->ProcessMessages();
+  // search directories
+  int found = 0;
+  TSearchRec sr;
+  int iAttributes = faAnyFile;
+  if (FindFirst(BaseFolder+"\\" + SubFolder + "*.*", iAttributes, sr) == 0)
+  {
+    do
+    {
+      //if( ((sr.Attr & iAttributes)==sr.Attr) && (!(bool)(sr.Attr&faDirectory)) )
+      if( !(bool)(sr.Attr&faDirectory) )
+      {
+        AnsiString ext = ExtractFileExt( sr.Name );
+        ext = ext.UpperCase();
+        if( (ext==".LOG") )
+        {
+          char * buf;
+          try
+          {
+            AnsiString FN = BaseFolder+"\\"+SubFolder+sr.Name;
+            FILE * TheFile = fopen(FN.c_str(), "rt");
+            if( TheFile )
+            {
+              SearchStatus->Label1->Caption = FN;
+              Application->ProcessMessages();
+              buf = new char[ sr.Size + 1 ];
+              memset( buf, 0, sr.Size + 1 );
+              fread( buf, sr.Size +1, 1, TheFile );
+              AnsiStrUpper( buf );
+              if( patpos( buf, pat ) )
+              {
+                List->Add( SubFolder+sr.Name );
+                found++;
+              }
+              delete [] buf;
+            }
+            fclose(TheFile);
+          }
+          catch( Exception &E )
+          {
+            ShowMessage( "Search error: "+E.Message );
+          }
+          //delete SL;
+        }
+      }
+    } while ((FindNext(sr) == 0) && !SearchStatus->Aborted);
+    FindClose(sr);
+  }
+  if( SubDir )
+  {
+    int iAttributes = faDirectory | faAnyFile;
+    if (FindFirst(BaseFolder+"\\" + SubFolder + "*.*", iAttributes, sr) == 0)
+    {
+      do
+      {
+        if( ((bool)(sr.Attr&faDirectory)) && ((sr.Name!=".") && (sr.Name!="..")) )
+        {
+          try
+          {
+            AnsiString NewSubFolder = SubFolder + sr.Name + "\\";
+            int subfound = SearchFolder( BaseFolder, NewSubFolder, pat, List, SubDir );
+            if( subfound ) found += subfound;
+          }
+          catch( Exception &E )
+          {
+            ShowMessage( "Search Folder error: "+E.Message );
+          }
+        }
+      } while ((FindNext(sr) == 0) && !SearchStatus->Aborted);
+      FindClose(sr);
+    }
+  }
+  return found;
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::FileListClick(TObject *Sender)
+{
+  // load corresponding file and search again within file
+  AnsiString LineNr, Waste;
+  if( FileList->ItemIndex >= 0 )
+  {
+    AnsiString S = FileList->Items->Strings[FileList->ItemIndex];
+    if( !patmatch( S.c_str(), "[A-Z]:*", false) && (S.SubString(1,2)!="\\\\") )
+    {
+      S = BaseDir + "\\" + S;
+    }
+    LoadLogFile( S );
+    txtSearchPath->Text = BaseDir;
+    txtSearch->Text = FSearchString;
+    if( txtSearch->Text != "" )
+    {
+      btnFindAllClick(Sender);
+      btnSearchClick(Sender);
+    }
+  }
+}
+//---------------------------------------------------------------------------
+
+
+void __fastcall TMainForm::btnSyntaxClick(TObject *Sender)
+{
+  frmSyntax->Show();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::DropWatch1FilesDropped(TObject *Sender, int X,
+      int Y, TStringList *Files)
+{
+  // load dropped files
+  FSearchString = "";
+  FileList->Items->Text = Files->Text;
+  FileList->ItemIndex = 0;
+  FileListClick( Sender );
+  if( Files->Count > 1 ) pnlSearch->Width = 200;
+}
+//---------------------------------------------------------------------------
+
+

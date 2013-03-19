@@ -1,1 +1,25 @@
 * text=auto !eol
+/LogEntryUnit.cpp -text
+/LogEntryUnit.h -text
+/LogView..style.txt -text
+/LogView.bpr -text
+/LogView.cpp -text
+/LogView.dfm -text
+/LogView.h -text
+/LogView.res -text
+/Main.cpp -text
+/Main.ddp -text
+/Main.dfm -text
+/Main.h -text
+/SearchStatusForm.cpp -text
+/SearchStatusForm.dfm -text
+/SearchStatusForm.h -text
+/Syntax.cpp -text
+/Syntax.dfm -text
+/Syntax.h -text
+/Unit1.cpp -text
+/Unit1.dfm -text
+/Unit1.h -text
+/UserLogStyles.cpp -text
+/UserLogStyles.dfm -text
+/UserLogStyles.h -text
