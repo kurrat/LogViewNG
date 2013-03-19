@@ -400,10 +400,23 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 
           //Line = SL->Strings[i];
           p = Line.Pos(" : ");
-          if( (p>0) && (p<9) )
+          if( (p>0) && (p<30) )
           {
             t = Line.SubString(1,p-1);
-            Thread = t.ToInt();
+            if( patmatch( t.c_str(), "[0-9|1-10]", false ) )
+            {
+              Thread = t.ToInt();
+            }
+            else
+            {
+              Thread = 0;
+              ThreadName = t;
+              if( !Threads->Get( ThreadName ) )
+              {
+                ThreadNames->Use( t, dsString )->String = ThreadName;
+                Threads->Use( ThreadName, dsBool )->Bool = true;
+              }
+            }
             Time = Line.SubString(p+3,19);
             Line.Delete(1,p+24);
           }
