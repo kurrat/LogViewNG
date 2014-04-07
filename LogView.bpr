@@ -8,7 +8,7 @@
       D:\MyLib\DStore.obj D:\MyLib\Utilities.obj D:\MyLib\CheckSum.obj 
       UserLogStyles.obj Syntax.obj SearchStatusForm.obj 
       D:\MyLib\SawfishAppHook.obj D:\MyLib\SawfishCaption.obj 
-      D:\MyLib\SawfishManager.obj"/>
+      D:\MyLib\SawfishManager.obj D:\MyLib\rbtree.obj"/>
     <RESFILES value="LogView.res"/>
     <DEFFILE value=""/>
     <RESDEPEN value="$(RESFILES) Main.dfm UserLogStyles.dfm Syntax.dfm SearchStatusForm.dfm"/>
@@ -51,7 +51,7 @@ IncludeVerInfo=1
 AutoIncBuild=0
 MajorVer=1
 MinorVer=3
-Release=4
+Release=5
 Build=0
 Debug=0
 PreRelease=0
@@ -64,7 +64,7 @@ CodePage=1252
 [Version Info Keys]
 CompanyName=Tecan Schweiz AG
 FileDescription=Pegasus Logfile Viewer
-FileVersion=1.3.4.0
+FileVersion=1.3.5.0
 InternalName=Logview.exe
 LegalCopyright=Tecan Schweiz AG
 LegalTrademarks=

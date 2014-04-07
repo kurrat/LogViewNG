@@ -632,13 +632,21 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
         sep = tag;
         while( *sep && (*sep!='=') ) sep++;
         if( (*sep==0) && (*tag!='/') )
-        { // this is a pre-defined token
-          DataStore * DS = LogStyles->Get( AnsiString(tag) );
-          if( DS ) TempTag = UpperCase(DS->AsString());
-          if( DS ) tag = TempTag.c_str();
-          else
-          {
-            TempTag = "<" + AnsiString(tag) + ">";
+		{ // this is a pre-defined token
+		  DataStore * DS = 0;
+
+		  if( strlen( tag ) > 0 )
+			  DS = LogStyles->Get( AnsiString(tag) );
+
+		  if( DS )
+			TempTag = UpperCase( DS->AsString() );
+
+		  if( DS )
+			tag = TempTag.c_str();
+
+		  if( !DS )
+		  {
+			TempTag = "<" + AnsiString( tag ) + ">";
             Result += TempTag;
             tag = &ends;
           }
