@@ -1,0 +1,8 @@
+*.~*
+*.obj
+/LogView.cgl
+/LogView.exe
+/LogView.tds
+/LogViewer.tds
+/test.rtf
+/TextFormatierungen.rtf
