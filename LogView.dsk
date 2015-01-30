@@ -11,12 +11,12 @@ File_8=SourceModule,'C:\MyLib\SawfishManager.cpp',0,1,1,1,1,0,0
 
 [Modules]
 Module0=D:\Projects\Pegasus LogView\Main.cpp
-Module1=D:\Projects\Pegasus LogView\LogEntryUnit.cpp
-Module2=D:\MyLib\CheckSum.cpp
-Module3=D:\Projects\Pegasus LogView\LogView.bpr
+Module1=D:\MyLib\Utilities.cpp
+Module2=D:\MyLib\DStore.cpp
+Module3=D:\Projects\Pegasus LogView\LogEntryUnit.cpp
 Module4=D:\MyLib\rbtree.cpp
-Module5=D:\MyLib\Utilities.cpp
-Module6=D:\MyLib\DStore.cpp
+Module5=D:\MyLib\CheckSum.cpp
+Module6=D:\Projects\Pegasus LogView\LogView.bpr
 Count=7
 EditWindowCount=1
 
@@ -25,7 +25,22 @@ ModuleType=SourceModule
 FormState=1
 FormOnTop=0
 
+[D:\MyLib\Utilities.cpp]
+ModuleType=SourceModule
+FormState=0
+FormOnTop=0
+
+[D:\MyLib\DStore.cpp]
+ModuleType=SourceModule
+FormState=0
+FormOnTop=0
+
 [D:\Projects\Pegasus LogView\LogEntryUnit.cpp]
+ModuleType=SourceModule
+FormState=0
+FormOnTop=0
+
+[D:\MyLib\rbtree.cpp]
 ModuleType=SourceModule
 FormState=0
 FormOnTop=0
@@ -36,21 +51,6 @@ FormState=0
 FormOnTop=0
 
 [D:\Projects\Pegasus LogView\LogView.bpr]
-ModuleType=SourceModule
-FormState=0
-FormOnTop=0
-
-[D:\MyLib\rbtree.cpp]
-ModuleType=SourceModule
-FormState=0
-FormOnTop=0
-
-[D:\MyLib\Utilities.cpp]
-ModuleType=SourceModule
-FormState=0
-FormOnTop=0
-
-[D:\MyLib\DStore.cpp]
 ModuleType=SourceModule
 FormState=0
 FormOnTop=0
@@ -103,9 +103,9 @@ LeftCol=1
 
 [View1]
 Module=D:\Projects\Pegasus LogView\Main.cpp
-CursorX=25
-CursorY=256
-TopLine=244
+CursorX=1
+CursorY=1074
+TopLine=1039
 LeftCol=1
 
 [View2]
@@ -159,9 +159,9 @@ LeftCol=1
 
 [View9]
 Module=D:\MyLib\Utilities.cpp
-CursorX=42
-CursorY=973
-TopLine=1100
+CursorX=14
+CursorY=808
+TopLine=802
 LeftCol=1
 
 [Watches]
@@ -169,7 +169,8 @@ Count=1
 Watch0='sr.Name',256,0,18,1,0
 
 [Breakpoints]
-Count=0
+Count=1
+Breakpoint0='D:\Projects\Pegasus LogView\Main.cpp',1430,'',0,1,'',1,0,0,'',1,'','',''
 
 [AddressBreakpoints]
 Count=0
@@ -340,7 +341,7 @@ LRDockWidth=358
 Dockable=1
 SplitPos=117
 ArrangeBy=Name
-SelectedItem=OnClick
+SelectedItem=OnAdvancedDrawItem
 ExpandedItems=OptionsEx
 HiddenCategories=
 ShowStatusBar=1
