@@ -18,11 +18,13 @@
 #pragma link "ProgressCyl"
 #pragma resource "*.dfm"
 TMainForm *MainForm;
+
 //---------------------------------------------------------------------------
 __fastcall TMainForm::TMainForm(TComponent* Owner)
-        : TForm(Owner)
+		: TForm(Owner)
 {
   LoadedLogFile = "";
+  _loading = true;
 }
 //---------------------------------------------------------------------------
 
@@ -230,11 +232,11 @@ LogEntry * TMainForm::AddEntry( LogEntry * Base, int Line, int Thread, AnsiStrin
 //---------------------------------------------------------------------------
 void __fastcall TMainForm::OpenClick(TObject *Sender)
 {
-  if( OpenDialog->Execute() )
-  {
-    FileList->Clear();
-    LoadLogFile( OpenDialog->FileName );
-  }
+	if( OpenDialog->Execute() )
+	{
+		FileList->Clear();
+		LoadLogFile( OpenDialog->FileName );
+	}
 }
 //---------------------------------------------------------------------------
 long filesize(FILE *stream)
@@ -251,261 +253,325 @@ long filesize(FILE *stream)
 
 void TMainForm::LoadLogFile( AnsiString FileName )
 {
-  if( FileName != LoadedLogFile )
-  {
-    FILE * TheFile = fopen(FileName.c_str(), "rt");
-    if( TheFile )
-    {
-      char buf[8192];
-      //SL->LoadFromFile( FileName );
-      //int Count = SL->Count;
-      int Count = filesize(TheFile)/80;
-      Progress->Max = Count;
-      Progress->Position = 0;
-      // bestehende Daten löschen
-      ClearList();
-      // now parse the logfile
-      LogEntry * Base = LogData;
-      AnsiString Line,t,h;
-      int p;
-      int Thread = 0;
-      int LastThread = 0;
-      AnsiString Time = "";
-      int lineno = 0;
-      LastTopLine = 0;
-      int maxlinelength = 0;
+	const int bufSize = 32768;
+	char buf[bufSize];
+	DWORD len;
 
-      Threads->Sorted = true;
-      Threads->Type = dsEmpty;
-      Threads->Type = dsCollection;
-      ThreadNames->Type = dsEmpty;
-      ThreadNames->Type = dsCollection;
-      DataStore * T;
-      AnsiString UL;
-      AnsiString ThreadName;
+	int step = 0;
+	try
+	{
+		_loading = true;
 
-      //for( int i=0; i<Count; i++ )
-      char * ch;
-      char * CRCData;
+		if( FileName != LoadedLogFile )
+		{
+			FILE * TheFile = fopen( FileName.c_str(), "rt" );
+			if( TheFile )
+			{
+				step = 10;
 
-      DWORD len;
-      CChecksum CheckSum;
-      DWORD CRC = 0;
-      bool CRCOK;
-      DWORD CRCCheck;
-      bool AddLine;
-      bool GeminiCheck = true;
-      bool IsGemini = false;
-      int curline = 0;
+				//SL->LoadFromFile( FileName );
+				//int Count = SL->Count;
+				int Count = filesize(TheFile)/80;
+				Progress->Max = Count;
+				Progress->Position = 0;
+				// bestehende Daten löschen
+				ClearList();
+				// now parse the logfile
+				LogEntry * Base = LogData;
+				AnsiString Line,t,h;
+				int p;
+				int Thread = 0;
+				int LastThread = 0;
+				AnsiString Time = "";
+				int lineno = 0;
+				LastTopLine = 0;
+				int maxlinelength = 0;
 
-      while ( !feof( TheFile ) )
-      {
-        buf[0] = 0;
-        if( fgets(buf, 8190, TheFile) )
-        {
-          if( GeminiCheck )
-          {
-            if( patpos(buf," Gemini, Version [1-9].[0-9]") )
-            {
-              IsGemini = true;
-              GeminiCheck = false;
-            }
-            if( ++curline > 10 ) GeminiCheck = false;
-          }
-          if( GeminiCheck )
-          {
-            if( patpos(buf," EVOware, Version [1-9]") )
-            {
-              IsGemini = true;
-              GeminiCheck = false;
-            }
-            if( ++curline > 10 ) GeminiCheck = false;
-          }
-          // find position of CRC or line end
-          if( IsGemini )
-          {
-            Thread = 0;
-            t = "Gemini";
-            Line = AnsiString( buf );
+				Threads->Sorted = true;
+				Threads->Type = dsEmpty;
+				Threads->Type = dsCollection;
+				ThreadNames->Type = dsEmpty;
+				ThreadNames->Type = dsCollection;
+				DataStore * T;
+				AnsiString UL;
+				AnsiString ThreadName;
 
-            if( patmatch( Line.c_str(), "[A-Z] [0-9|2]:[0-9|2]:[0-9|2]", true ) )
-            {
-              t = buf[0];
-              Thread = (int)(buf[0]);
-              Time = Line.SubString(3,8);
-              Line.Delete( 1, 10 );
-            }
-            else
-            {
-              Time = "";
-              if( Line.Pos( "          " ) ) Line.Delete( 1, 10 );
-            }
+				char * ch;
+				char * CRCData;
 
-            AnsiString pre = "<GEMINI>";
-            if( patpos(buf,"Zeile[ |1-10][0-9|1-5] : ") ) pre = "<GEMINILINE>";
-            if( patpos(buf,"Line[ |1-10][0-9|1-5] : ") ) pre = "<GEMINILINE>";
-            if( patpos(buf," [->] [A-Z][1-9],") ) pre = "<GEMINIFWCMD>";
-            if( patpos(buf,"Named Pipe [0-9|1-3] Answer") )
-            {
-              if( patpos(buf,"Answer[ |1-5]\"0") ) pre = "<GEMINIOK>";
-              else pre = "<GEMININOK>";
-            }
-            if( patpos(buf,"           [*] [A-Z][1-9],") ) pre = "<GEMINIERROR>";
-            Line = pre + Line.SubString(1,Line.Length()-1);
-            CRCOK = true;
-          }
-          else
-          {
-            ch = buf;
-            if( *ch )
-            {
-              // neu CRC von hinten suchen
-              ch = StrEnd( ch );
-              while( (ch>=buf) && (*ch!=2) ) ch--;
-              while( (*ch!=2) && *ch ) ch++;
-              if( *ch == 2 )
-              {
-                *ch = 0;
-                len = ch-buf;
-                CRCData = ++ch;
-                // find end of CRC
-                while( (*ch!=3) && *ch ) ch++;
-                if( *ch == 3 ) *ch = 0;
-              }
-              else
-              {
-                CRCData = 0;
-                ch--;
-                len = ch-buf;
-                *ch = 0;
-              }
+				CChecksum CheckSum;
+				DWORD CRC = 0;
+				bool CRCOK;
+				DWORD CRCCheck;
+				bool AddLine;
+				bool GeminiCheck = true;
+				bool IsGemini = false;
+				int curline = 0;
 
-              if( CRCData )
-              {
-                CRC ^= len;
-                CheckSum.BufferChecksum( buf, len, CRC, false );
-                // CRCData auswerten und vergleichen
-                CRCCheck = 0;
-                while( ch > CRCData )
-                {
-                  ch--;
-                  CRCCheck = (CRCCheck << 4) | (*ch - 64);
-                }
-                CRCOK = CRCCheck == CRC;
-              }
-              else CRCOK = false;
-              Line = AnsiString( buf );
-            }
-          }
+				while ( !feof( TheFile ) )
+				{
+					memset( buf, 0, bufSize );
+					if( fgets( buf, bufSize - 1, TheFile ) )
+					{
+						if( GeminiCheck )
+						{
+							if( patpos(buf," Gemini, Version [1-9].[0-9]") )
+							{
+								IsGemini = true;
+								GeminiCheck = false;
+							}
+							if( ++curline > 10 )
+								GeminiCheck = false;
+						}
+						if( GeminiCheck )
+						{
+							if( patpos(buf," EVOware, Version [1-9]") )
+							{
+								IsGemini = true;
+								GeminiCheck = false;
+							}
+							if( ++curline > 10 )
+								GeminiCheck = false;
+						}
 
-          //Line = SL->Strings[i];
-          p = Line.Pos(" : ");
-          if( (p>0) && (p<30) )
-          {
-            t = Line.SubString(1,p-1);
-            if( patmatch( t.c_str(), "[0-9|1-10]", false ) )
-            {
-              Thread = t.ToInt();
-            }
-            else
-            {
-              Thread = 0;
-              ThreadName = t;
-              if( !Threads->Get( ThreadName ) )
-              {
-                ThreadNames->Use( t, dsString )->String = ThreadName;
-                Threads->Use( ThreadName, dsBool )->Bool = true;
-              }
-            }
-            Time = Line.SubString(p+3,19);
-            Line.Delete(1,p+24);
-          }
-          AddLine = Line.Length() > 0;
-          if( AddLine )
-          {
-            int cll = 0;
-            if( Thread != LastThread )
-            {
-              T = ThreadNames->Get( t );
-              if( !T ) ThreadName = "." + t;
-              else ThreadName = T->String;
-              int p;
-              UL = Line.UpperCase();
-              if( (p=UL.Pos("<THREADDEF>")) > 0 )
-              {
-                ThreadName = Line.SubString(p+11,15);
-                if( ThreadName.Length() == 0 ) ThreadName = "unknown";
-                Line.Delete( p, 9000 );
-                cll = Line.Length();
-                AddLine =  cll > 0;
-              }
-              if( ThreadName.SubString(1,1) != "." ) LastThread = Thread;
-              else LastThread = 0;
+						// find position of CRC or line end
+						if( IsGemini )
+						{
+							Thread = 0;
+							t = "Gemini";
+							Line = AnsiString( buf );
 
-              ThreadNames->Use( t, dsString )->String = ThreadName;
-              Threads->Use( ThreadName, dsBool )->Bool = true;
-            }
-            else
-            {
-              UL = Line.UpperCase();
-              if( (p=UL.Pos("<THREADDEF>")) > 0 )
-              {
-                ThreadName = Line.SubString(p+11,15);
-                if( ThreadName.Length() == 0 ) ThreadName = "unknown";
-                Line.Delete( p, 9000 );
-                cll = Line.Length();
-                AddLine =  cll > 0;
-                ThreadNames->Use( t, dsString )->String = ThreadName;
-                Threads->Use( ThreadName, dsBool )->Bool = true;
-              }
-              // if( AddLine )
-              // {
-              //   if( UL.Pos("<HIDDEN>") > 0 ) AddLine = false;
-              //   if( UL.Pos("<DEBUG>") > 0 ) AddLine = false;
-              // }
-            }
+							if( patmatch( Line.c_str(), "[A-Z] [0-9|2]:[0-9|2]:[0-9|2]", true ) )
+							{
+								t = buf[0];
+								Thread = (int)(buf[0]);
+								Time = Line.SubString(3,8);
+								Line.Delete( 1, 10 );
+							}
+							else
+							{
+								Time = "";
+								if( Line.Pos( "          " ) )
+									Line.Delete( 1, 10 );
+							}
 
-            if( AddLine )
-            {
-              lineno++;
-              Base = AddEntry( Base, lineno, Thread, Time, Line, CRCOK, ThreadName );
-              if( (lineno & 15) == 0 ) Progress->Position = lineno;
-              if( !cll ) cll = Line.Length();
-              if( cll > maxlinelength ) maxlinelength = cll;
-            }
-          }
-        }
-      }
-      Progress->Position = 0;
-      ScrollV->Position = 0;
-      ScrollH->Position = 0;
-      ScrollH->Max = maxlinelength;
-      PrepareThreadList();
-      PaintBox->Invalidate();
-      MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
-      SetSearchPath( FileName );
-    }
-    else MessageBeep(0);
-    fclose(TheFile);
-  }
-  LoadedLogFile = FileName;
+							AnsiString pre = "<GEMINI>";
+							if( patpos(buf,"Zeile[ |1-10][0-9|1-5] : ") )
+								pre = "<GEMINILINE>";
+
+							if( patpos(buf,"Line[ |1-10][0-9|1-5] : ") )
+								pre = "<GEMINILINE>";
+
+							if( patpos(buf," [->] [A-Z][1-9],") )
+								pre = "<GEMINIFWCMD>";
+
+							if( patpos(buf,"Named Pipe [0-9|1-3] Answer") )
+							{
+								if( patpos(buf,"Answer[ |1-5]\"0") )
+									pre = "<GEMINIOK>";
+								else
+									pre = "<GEMININOK>";
+							}
+							if( patpos(buf,"           [*] [A-Z][1-9],") )
+								pre = "<GEMINIERROR>";
+
+							Line = pre + Line.SubString(1,Line.Length()-1);
+							CRCOK = true;
+						}
+						else
+						{
+							ch = buf;
+							if( *ch )
+							{
+								step = 20;
+								// neu CRC von hinten suchen
+								ch = StrEnd( ch );
+								while( ( ch > buf ) && ( *ch != 2 ) )
+									ch--;
+
+								while( ( *ch != 2 ) && *ch )
+									ch++;
+
+								if( *ch == 2 )
+								{
+									*ch = 0;
+									len = ch - buf;
+									CRCData = ++ch;
+									// find end of CRC
+									while( ( *ch != 3 ) && *ch )
+										ch++;
+
+									if( *ch == 3 )
+										*ch = 0;
+								}
+								else
+								{
+									CRCData = 0;
+									ch--;
+									len = ch - buf;
+									*ch = 0;
+								}
+
+								step = 30;
+								if( CRCData )
+								{
+									CRC ^= len;
+									CheckSum.BufferChecksum( buf, len, CRC, false );
+
+									// CRCData auswerten und vergleichen
+									CRCCheck = 0;
+									while( ch > CRCData )
+									{
+										ch--;
+										CRCCheck = (CRCCheck << 4) | (*ch - 64);
+									}
+
+									CRCOK = CRCCheck == CRC;
+								}
+								else
+									CRCOK = false;
+
+								Line = AnsiString( buf );
+							}
+						}
+
+						step = 40;
+						//Line = SL->Strings[i];
+						p = Line.Pos(" : ");
+
+						if( ( p > 0 ) && ( p < 30 ) )
+						{
+							t = Line.SubString(1,p-1);
+							if( patmatch( t.c_str(), "[0-9|1-10]", false ) )
+							{
+								Thread = t.ToInt();
+							}
+							else
+							{
+								Thread = 0;
+								ThreadName = t;
+								if( !Threads->Get( ThreadName ) )
+								{
+									ThreadNames->Use( t, dsString )->String = ThreadName;
+									Threads->Use( ThreadName, dsBool )->Bool = true;
+								}
+							}
+							Time = Line.SubString(p+3,19);
+							Line.Delete(1,p+24);
+						}
+
+						step = 50;
+						AddLine = Line.Length() > 0;
+						if( AddLine )
+						{
+							int cll = 0;
+							if( Thread != LastThread )
+							{
+								step = 60;
+								T = ThreadNames->Get( t );
+								if( !T )
+									ThreadName = "." + t;
+								else
+									ThreadName = T->String;
+
+								int p;
+								UL = Line.UpperCase();
+								if( (p=UL.Pos("<THREADDEF>")) > 0 )
+								{
+									ThreadName = Line.SubString(p+11,15);
+									if( ThreadName.Length() == 0 )
+										ThreadName = "unknown";
+
+									Line.Delete( p, 9000 );
+									cll = Line.Length();
+									AddLine =  cll > 0;
+								}
+								if( ThreadName.SubString(1,1) != "." )
+									LastThread = Thread;
+								else
+									LastThread = 0;
+
+								ThreadNames->Use( t, dsString )->String = ThreadName;
+								Threads->Use( ThreadName, dsBool )->Bool = true;
+							}
+							else
+							{
+								step = 70;
+								UL = Line.UpperCase();
+								if( (p=UL.Pos("<THREADDEF>")) > 0 )
+								{
+									ThreadName = Line.SubString(p+11,15);
+									if( ThreadName.Length() == 0 )
+										ThreadName = "unknown";
+
+									Line.Delete( p, 9000 );
+									cll = Line.Length();
+									AddLine =  cll > 0;
+									ThreadNames->Use( t, dsString )->String = ThreadName;
+									Threads->Use( ThreadName, dsBool )->Bool = true;
+								}
+							}
+
+							if( AddLine )
+							{
+								step = 80;
+								lineno++;
+								Base = AddEntry( Base, lineno, Thread, Time, Line, CRCOK, ThreadName );
+
+								if( (lineno & 15) == 0 )
+									Progress->Position = lineno;
+
+								if( !cll )
+									cll = Line.Length();
+
+								if( cll > maxlinelength )
+									maxlinelength = cll;
+							}
+						}
+					}
+				}
+
+				step = 90;
+				Progress->Position = 0;
+				ScrollV->Position = 0;
+				ScrollH->Position = 0;
+				ScrollH->Max = maxlinelength;
+				PrepareThreadList();
+				PaintBox->Invalidate();
+				MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
+				SetSearchPath( FileName );
+			}
+			else
+				MessageBeep(0);
+
+			step = 100;
+			fclose(TheFile);
+		}
+		LoadedLogFile = FileName;
+		_loading = false;
+	}
+	catch( Exception &E )
+	{
+		AnsiString lineBuf = AnsiString( buf ).SubString( 1, len );
+		ShowMessage( "Error while loading log file: " + E.Message + " in step " + AnsiString( step ) + " with data: " + lineBuf + " length: " + len );
+	}
 }
 //---------------------------------------------------------------------------
 void TMainForm::PrepareThreadList()
 {
-  ThreadBox->Items->BeginUpdate();
-  ThreadBox->Items->Clear();
-  TStringList * SL = new TStringList();
-  Threads->EnumerateChilds(SL,dsBool,false,"");
-  SL->Sort();
-  for( int i=0; i<SL->Count; i++ )
-  {
-    ThreadBox->Items->Add(SL->Strings[i]);
-    ThreadBox->Checked[i] = true;
-  }
-  delete SL;
-  ThreadBox->Items->EndUpdate();
-  FilterLogfile();
+	ThreadBox->Items->BeginUpdate();
+	ThreadBox->Items->Clear();
+	TStringList * SL = new TStringList();
+	Threads->EnumerateChilds(SL,dsBool,false,"");
+	SL->Sort();
+	for( int i=0; i<SL->Count; i++ )
+	{
+		ThreadBox->Items->Add(SL->Strings[i]);
+		ThreadBox->Checked[i] = true;
+	}
+	delete SL;
+	ThreadBox->Items->EndUpdate();
+	FilterLogfile();
 }
 
 //---------------------------------------------------------------------------
@@ -851,39 +917,50 @@ void TMainForm::FilterLogfile()
 
 void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 {
-  int TopLine    = ScrollV->Position;
-  int LeftCol    = ScrollH->Position;
-  int Height     = PaintBox->Height;
-  int Width      = PaintBox->Width;
-  int LineHeight = PaintBox->Canvas->TextHeight( "Xy" );
+	if( _loading )
+	{
+		// shall we paint something here?
+		return;
+	}
 
-  LogEntry * Line = FirstLine;
-  if( LastTopLine ) if( LastTopLine->Line <= TopLine ) Line = LastTopLine;
+	int TopLine    = ScrollV->Position;
+	int LeftCol    = ScrollH->Position;
+	int Height     = PaintBox->Height;
+	int Width      = PaintBox->Width;
+	int LineHeight = PaintBox->Canvas->TextHeight( "Xy" );
 
-  // die erste Zeile finden
-  while( Line )
-  {
-    if( Line->LineIdx < TopLine ) Line = Line->NextLine;
-    else break;
-  }
-  if( LastTopLine != Line ) LastTopLine = Line;
+	LogEntry * Line = FirstLine;
+		if( LastTopLine )
+			if( LastTopLine->Line <= TopLine )
+				Line = LastTopLine;
 
-  // die draw routine für jede Zeile aufrufen
-  int TopPos = 0;
-  TRect Rect;
-  AnsiString ThreadName;
-  while( (TopPos < Height) && Line )
-  {
-    ThreadName = Line->ThreadName;
-    Rect.Left  = 0;
-    Rect.Right = Width;
-    Rect.Top = TopPos;
-    if( (TopPos+LineHeight+1) > Height ) Rect.Bottom = Height;
-    else Rect.Bottom = TopPos+LineHeight;
-    LogListDrawItem( PaintBox->Canvas, Line, ThreadName, LeftCol, Rect );
-    TopPos = Rect.Bottom;
-    Line = Line->NextLine;
-  }
+	// die erste Zeile finden
+	while( Line )
+	{
+		if( Line->LineIdx < TopLine )
+			Line = Line->NextLine;
+		else
+			break;
+	}
+	if( LastTopLine != Line )
+		LastTopLine = Line;
+
+	// die draw routine für jede Zeile aufrufen
+	int TopPos = 0;
+	TRect Rect;
+	AnsiString ThreadName;
+	while( (TopPos < Height) && Line )
+	{
+		ThreadName = Line->ThreadName;
+		Rect.Left  = 0;
+		Rect.Right = Width;
+		Rect.Top = TopPos;
+		if( (TopPos+LineHeight+1) > Height ) Rect.Bottom = Height;
+		else Rect.Bottom = TopPos+LineHeight;
+		LogListDrawItem( PaintBox->Canvas, Line, ThreadName, LeftCol, Rect );
+		TopPos = Rect.Bottom;
+		Line = Line->NextLine;
+	}
 }
 //---------------------------------------------------------------------------
 
@@ -891,213 +968,234 @@ void __fastcall TMainForm::LogListDrawItem(TCanvas *Control,
                      LogEntry * Line, AnsiString &ThreadName,
                      int FirstChar, TRect &Rect)
 {
-  // color the lines
-  TCanvas *pCanvas = Control;
-  TColor OrgColor = pCanvas->Font->Color;
-  TColor OrgBg = pCanvas->Brush->Color;
-  int OrgRight = Rect.Right;
+	// color the lines
+	TCanvas *pCanvas = Control;
+	TColor OrgColor = pCanvas->Font->Color;
+	TColor OrgBg = pCanvas->Brush->Color;
+	int OrgRight = Rect.Right;
 
-  // zuerst line nummer, thread und datetime ausgeben
-  pCanvas->Font->Style = TFontStyles();
-  Rect.Right = 50;
+	// zuerst line nummer, thread und datetime ausgeben
+	pCanvas->Font->Style = TFontStyles();
+	Rect.Right = 50;
 
-  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
-  pCanvas->FillRect(Rect);
-  int tw = pCanvas->TextWidth( AnsiString(Line->Line) );
-  pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, AnsiString(Line->Line));
-  Rect.Left  = Rect.Right;
-  Rect.Right = Rect.Left + 90;
+	if( !Line->CRCOK )
+		pCanvas->Brush->Color = clRed;
 
-  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
-  else pCanvas->Brush->Color = (TColor)RGB(220,220,220);
-  pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
-  pCanvas->FillRect(Rect);
-  tw = pCanvas->TextWidth( ThreadName );
-  pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, ThreadName);
-  Rect.Left  = Rect.Right;
-  Rect.Right = Rect.Left + 125;
+	pCanvas->FillRect(Rect);
+	int tw = pCanvas->TextWidth( AnsiString(Line->Line) );
+	pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, AnsiString(Line->Line));
+	Rect.Left  = Rect.Right;
+	Rect.Right = Rect.Left + 90;
 
-  if( !Line->CRCOK ) pCanvas->Brush->Color = clRed;
-  else pCanvas->Brush->Color = (TColor)RGB(240,240,240);
-  pCanvas->Font->Style = TFontStyles();
-  pCanvas->FillRect(Rect);
-  pCanvas->TextOut(Rect.Left+3, Rect.Top, AnsiString(Line->Time));
-  Rect.Left  = Rect.Right;
-  Rect.Right = OrgRight;
+	if( !Line->CRCOK )
+		pCanvas->Brush->Color = clRed;
+	else
+		pCanvas->Brush->Color = (TColor)RGB(220,220,220);
 
-  pCanvas->Brush->Color = OrgBg;
-  pCanvas->FillRect(Rect);
+	pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+	pCanvas->FillRect(Rect);
+	tw = pCanvas->TextWidth( ThreadName );
+	pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, ThreadName);
+	Rect.Left  = Rect.Right;
+	Rect.Right = Rect.Left + 125;
 
-  char linedata[8192];
-  strcpy( linedata, Line->Message.SubString(1,8191).c_str() );
-  char * line = linedata;
-  int p = Rect.Left+3;
-  char * next;
-  char * tag;
-  char * sep;
-  AnsiString TempTag;
-  char ends = 0;
-  //bool setfont = false;
+	if( !Line->CRCOK )
+		pCanvas->Brush->Color = clRed;
+	else
+		pCanvas->Brush->Color = (TColor)RGB(240,240,240);
 
-  while (*line)
-  {
-    tag = gettag( line, next );
-    // paint line
-    if( *line )
-    {
-      while( *line && FirstChar ) { line++; FirstChar--; }
-      // pCanvas->TextOut(p, Rect.Top, line);
-      // p += pCanvas->TextWidth(line);
+	pCanvas->Font->Style = TFontStyles();
+	pCanvas->FillRect(Rect);
+	pCanvas->TextOut(Rect.Left+3, Rect.Top, AnsiString(Line->Time));
+	Rect.Left  = Rect.Right;
+	Rect.Right = OrgRight;
 
-      AnsiString s = StringAsUTF8(line);
-      int len = Utf8Len( s.c_str() );
-      wchar_t* str = new wchar_t[len+1];
-      Utf8ToWordStr((WORD*)str, s.c_str(), len);
-      TextOutW(pCanvas->Handle, p, Rect.Top, str, len);
-      SIZE textsize;
-      GetTextExtentPoint32W(pCanvas->Handle,str,len,&textsize);
-      delete [] str;
-      p += textsize.cx;
-    }
-    // process tag
-    if( tag )
-    {
-      sep = tag;
-      while( *sep && (*sep!='=') ) sep++;
-      if( (*sep==0) && // (*tag!='/') )
-          !patmatch( tag, "/STYLE*" ) &&
-          !patmatch( tag, "/COLOR*" ) &&
-          !patmatch( tag, "/BACKGROUND*" ) )
-      { // this is a pre-defined token
-        DataStore * DS = 0;
-        try
-        {
-          if( *tag ) DS = LogStyles->Get( AnsiString(tag) );
-        }
-        catch(...)
-        {
-          DS = 0;
-        }
-        if( DS ) TempTag = UpperCase(DS->AsString());
-        if( DS ) tag = TempTag.c_str();
-        else
-        {
-          TempTag = "<" + AnsiString(tag) + ">";
-          while( TempTag.Length() && FirstChar ) { TempTag.Delete(1,1); FirstChar--; }
-          pCanvas->TextOut(p, Rect.Top, TempTag);
-          p += pCanvas->TextWidth(TempTag);
-          tag = &ends;
-        }
-      }
-      while( *tag )
-      {
-        sep = tag;
-        while( *sep && (*sep!=';') ) sep++;
+	pCanvas->Brush->Color = OrgBg;
+	pCanvas->FillRect(Rect);
 
-        if( Gleich( tag, "STYLE=", 6 ) )
-        {
-          tag += 6;
-          pCanvas->Font->Style = TFontStyles();
-          if( QPos( tag, "BOLD" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
-          if( QPos( tag, "ITALIC" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
-          if( QPos( tag, "UNDERLINE" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
-          if( QPos( tag, "STRIKEOUT" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
-        }
-        if( Gleich( tag, "/STYLE", 6 ) )
-        {
-          pCanvas->Font->Style = TFontStyles();
-        }
-        /*
-        if( Gleich( tag, "FONT=", 5 ) )
-        {
-          tag += 5;
-          AnsiString Name = AnsiString(tag);
-          if( Name.Pos(">") ) Name = Name.SubString( 1, Name.Pos(">")-1 );
-          if( Name.Pos(",") ) Name = Name.SubString( 1, Name.Pos(",")-1 );
-          pCanvas->Font->Name = Name;
-          setfont = true;
-        }
-        if( Gleich( tag, "/FONT", 5 ) )
-        {
-          pCanvas->Font->Name = "Arial";
-          setfont = false;
-        }
-        */
-        if( Gleich( tag, "COLOR=", 6 ) )
-        {
-          tag += 6;
-          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
-          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
-          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
-  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
-          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
-          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
-          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
-          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
-          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
-          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
-          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
-  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
-  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
-          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
-          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
-          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
-          if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
-          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
-  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
-          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
-          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
-          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
-        }
-        if( Gleich( tag, "/COLOR", 6 ) )
-        {
-          pCanvas->Font->Color = OrgColor;
-        }
-        if( Gleich( tag, "BACKGROUND=", 11 ) )
-        {
-          tag += 11;
-          if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
-          if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
-          if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
-  //        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
-          if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
-          if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
-          if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
-          if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
-          if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
-          if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
-          if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
-  //        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
-  //        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
-          if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
-          if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
-          if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
-          if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
-          if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
-  //        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
-          if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
-          if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
-          if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
-        }
-        if( Gleich( tag, "/BACKGROUND", 11 ) )
-        {
-          pCanvas->Brush->Color = OrgBg;
-        }
+	char linedata[8192];
+	strcpy( linedata, Line->Message.SubString(1,8191).c_str() );
+	char * line = linedata;
+	int p = Rect.Left+3;
+	char * next;
+	char * tag;
+	char * sep;
+	AnsiString TempTag;
+	char ends = 0;
+	//bool setfont = false;
 
-        if( *sep==';' ) sep++;
-        tag = sep;
-      }
-    }
-    if( !next ) break;
-    line = next;
-  }
+	while (*line)
+	{
+		tag = gettag( line, next );
+		// paint line
+		if( *line )
+		{
+			while( *line && FirstChar ) { line++; FirstChar--; }
+			// pCanvas->TextOut(p, Rect.Top, line);
+			// p += pCanvas->TextWidth(line);
 
-  Rect.Left = p;
-  pCanvas->FillRect(Rect);
+			AnsiString s = StringAsUTF8(line);
+			int len = Utf8Len( s.c_str() );
+			wchar_t* str = new wchar_t[len+1];
+			Utf8ToWordStr((WORD*)str, s.c_str(), len);
+			TextOutW(pCanvas->Handle, p, Rect.Top, str, len);
+			SIZE textsize;
+			GetTextExtentPoint32W(pCanvas->Handle,str,len,&textsize);
+			delete [] str;
+			p += textsize.cx;
+		}
+		// process tag
+		if( tag )
+		{
+			sep = tag;
+			while( *sep && (*sep!='=') )
+				sep++;
 
-  pCanvas->Font->Color = OrgColor;
-  pCanvas->Brush->Color = OrgBg;
-  //if( setfont ) pCanvas->Font->Name = "Arial";
+		if( (*sep==0) && // (*tag!='/') )
+			!patmatch( tag, "/STYLE*" ) &&
+			!patmatch( tag, "/COLOR*" ) &&
+			!patmatch( tag, "/BACKGROUND*" ) )
+			{ // this is a pre-defined token
+				DataStore * DS = 0;
+				try
+				{
+					if( *tag )
+						DS = LogStyles->Get( AnsiString(tag) );
+				}
+				catch(...)
+				{
+					DS = 0;
+				}
+
+				if( DS )
+					TempTag = UpperCase(DS->AsString());
+
+				if( DS )
+					tag = TempTag.c_str();
+				else
+				{
+					TempTag = "<" + AnsiString(tag) + ">";
+					while( TempTag.Length() && FirstChar )
+					{
+						TempTag.Delete(1,1);
+						FirstChar--;
+					}
+					pCanvas->TextOut(p, Rect.Top, TempTag);
+					p += pCanvas->TextWidth(TempTag);
+					tag = &ends;
+				}
+			}
+
+			while( *tag )
+			{
+				sep = tag;
+				while( *sep && (*sep!=';') )
+					sep++;
+
+			if( Gleich( tag, "STYLE=", 6 ) )
+			{
+				tag += 6;
+				pCanvas->Font->Style = TFontStyles();
+				if( QPos( tag, "BOLD" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+				if( QPos( tag, "ITALIC" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
+				if( QPos( tag, "UNDERLINE" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
+				if( QPos( tag, "STRIKEOUT" ) ) pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
+			}
+			if( Gleich( tag, "/STYLE", 6 ) )
+			{
+				pCanvas->Font->Style = TFontStyles();
+			}
+			/*
+			if( Gleich( tag, "FONT=", 5 ) )
+			{
+			  tag += 5;
+			  AnsiString Name = AnsiString(tag);
+			  if( Name.Pos(">") ) Name = Name.SubString( 1, Name.Pos(">")-1 );
+			  if( Name.Pos(",") ) Name = Name.SubString( 1, Name.Pos(",")-1 );
+			  pCanvas->Font->Name = Name;
+			  setfont = true;
+			}
+			if( Gleich( tag, "/FONT", 5 ) )
+			{
+			  pCanvas->Font->Name = "Arial";
+			  setfont = false;
+			}
+			*/
+			if( Gleich( tag, "COLOR=", 6 ) )
+			{
+			  tag += 6;
+			  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
+			  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
+			  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
+		//        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
+			  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
+			  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
+			  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
+			  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
+			  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
+			  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
+			  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
+		//        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
+		//        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
+			  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
+			  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
+			  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
+			  if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
+			  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
+		//        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
+			  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
+			  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
+			  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
+			}
+			if( Gleich( tag, "/COLOR", 6 ) )
+			{
+			  pCanvas->Font->Color = OrgColor;
+			}
+			if( Gleich( tag, "BACKGROUND=", 11 ) )
+			{
+			  tag += 11;
+			  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
+			  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
+			  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
+		//        if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
+			  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
+			  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
+			  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
+			  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
+			  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
+			  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
+			  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
+		//        if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
+		//        if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
+			  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
+			  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
+			  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
+			  if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
+			  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
+		//        if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
+			  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
+			  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
+			  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
+			}
+				if( Gleich( tag, "/BACKGROUND", 11 ) )
+				{
+					pCanvas->Brush->Color = OrgBg;
+				}
+
+				if( *sep==';' ) sep++;
+					tag = sep;
+			}
+		}
+		if( !next ) break;
+		line = next;
+	}
+
+	Rect.Left = p;
+	pCanvas->FillRect(Rect);
+
+	pCanvas->Font->Color = OrgColor;
+	pCanvas->Brush->Color = OrgBg;
+	//if( setfont ) pCanvas->Font->Name = "Arial";
 }
 //---------------------------------------------------------------------------
 
@@ -1164,8 +1262,9 @@ void __fastcall TMainForm::ExitClick(TObject *Sender)
 void __fastcall TMainForm::StartUpTimer(TObject *Sender)
 {
   StartUp->Enabled = false;
-  AnsiString Param = ParamStr(1);
-  if( Param != "" ) LoadLogFile( Param );
+  AnsiString Param = ParamStr( 1 );
+  if( Param != "" )
+	LoadLogFile( Param );
 }
 //---------------------------------------------------------------------------
 
@@ -1248,48 +1347,50 @@ void __fastcall TMainForm::btnUserLogStylesClick(TObject *Sender)
 
 void __fastcall TMainForm::StyleBoxClickCheck(TObject *Sender)
 {
-  IgnoreStyles->Clear();
-  DoIgnoreStyle = false;
+	IgnoreStyles->Clear();
+	DoIgnoreStyle = false;
 
-  for( int i=0; i<StyleBox->Items->Count; i++ )
-  {
-    if( StyleBox->Checked[i] )
-    {
-      IgnoreStyles->Add( StyleBox->Items->Strings[i] );
-      DoIgnoreStyle = true;
-    }
-  }
-  FilterLogfile();
-  PaintBox->Invalidate();
-  ScrollV->SetFocus();
+	for( int i=0; i<StyleBox->Items->Count; i++ )
+	{
+		if( StyleBox->Checked[i] )
+		{
+			IgnoreStyles->Add( StyleBox->Items->Strings[i] );
+			DoIgnoreStyle = true;
+		}
+	}
+	FilterLogfile();
+	PaintBox->Invalidate();
+  	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::btnSerachBarClick(TObject *Sender)
 {
-  if( pnlSearch->Width == 0 ) pnlSearch->Width = 200;
-  else pnlSearch->Width = 0;
+	if( pnlSearch->Width == 0 )
+		pnlSearch->Width = 300;
+	else
+		pnlSearch->Width = 0;
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::btnFindAllClick(TObject *Sender)
 {
-  // search for text from begin
-  AnsiString Search = txtSearch->Text.UpperCase();
-  LogEntry * Line = FirstLine;
-  FindList->Items->Clear();
-  FindList->Items->BeginUpdate();
-  while( Line )
-  {
-    AnsiString S = Line->Message.UpperCase();
-    if( patpos( S.c_str(), Search.c_str() ) )
-    {
-      AnsiString S = AnsiString(Line->Line) + ": " + Line->Message;
-      FindList->Items->Add( S );
-    }
-    Line = Line->NextLine;
-  }
-  FindList->Items->EndUpdate();
+	// search for text from begin
+	AnsiString Search = txtSearch->Text.UpperCase();
+	LogEntry * Line = FirstLine;
+	FindList->Items->Clear();
+	FindList->Items->BeginUpdate();
+	while( Line )
+	{
+		AnsiString S = Line->Message.UpperCase();
+		if( patpos( S.c_str(), Search.c_str() ) )
+		{
+			AnsiString S = AnsiString( Line->Line ) + ": " + Line->Message;
+			FindList->Items->Add( S );
+		}
+		Line = Line->NextLine;
+	}
+	FindList->Items->EndUpdate();
 }
 //---------------------------------------------------------------------------
 

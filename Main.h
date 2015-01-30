@@ -119,9 +119,11 @@ private:	// Anwender-Deklarationen
         TStringList * IgnoreStyles;
         AnsiString BaseDir;
         AnsiString FSearchString;
-        AnsiString LoadedLogFile;
-        bool DoIgnoreStyle;
-        void ClearList();
+		AnsiString LoadedLogFile;
+		bool _loading;
+		bool DoIgnoreStyle;
+		
+		void ClearList();
         LogEntry * AddEntry( LogEntry * Base, int Line, int Thread, AnsiString Time,
                      AnsiString& Message, bool CRCOK, AnsiString ThreadName);
         void PrepareEdit(TStringList * SL);
