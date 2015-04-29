@@ -1,7 +1,7 @@
 object MainForm: TMainForm
   Left = 186
   Top = 241
-  Width = 1024
+  Width = 1199
   Height = 688
   Caption = 'Pegasus Logfile Viewer'
   Color = clBtnFace
@@ -28,7 +28,7 @@ object MainForm: TMainForm
     ParentColor = False
   end
   object Splitter3: TSplitter
-    Left = 813
+    Left = 888
     Top = 41
     Width = 3
     Height = 573
@@ -40,7 +40,7 @@ object MainForm: TMainForm
   object Panel1: TPanel
     Left = 0
     Top = 0
-    Width = 1016
+    Width = 1191
     Height = 41
     Align = alTop
     TabOrder = 0
@@ -74,13 +74,13 @@ object MainForm: TMainForm
     object txtSearch: TEdit
       Left = 224
       Top = 8
-      Width = 433
+      Width = 329
       Height = 21
       TabOrder = 3
       OnKeyPress = txtSearchKeyPress
     end
     object btnSearch: TButton
-      Left = 662
+      Left = 566
       Top = 8
       Width = 65
       Height = 25
@@ -89,7 +89,7 @@ object MainForm: TMainForm
       OnClick = btnSearchClick
     end
     object btnSearchNext: TButton
-      Left = 726
+      Left = 638
       Top = 8
       Width = 65
       Height = 25
@@ -107,7 +107,7 @@ object MainForm: TMainForm
       OnClick = btnUserLogStylesClick
     end
     object btnSerachBar: TButton
-      Left = 790
+      Left = 710
       Top = 8
       Width = 65
       Height = 25
@@ -116,13 +116,95 @@ object MainForm: TMainForm
       OnClick = btnSerachBarClick
     end
     object btnSyntax: TButton
-      Left = 862
+      Left = 782
       Top = 8
       Width = 83
       Height = 25
       Caption = 'search syntax'
       TabOrder = 8
       OnClick = btnSyntaxClick
+    end
+    object btnExceptions: TBitBtn
+      Left = 872
+      Top = 8
+      Width = 33
+      Height = 25
+      Hint = 'Search for exceptions'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 9
+      OnClick = btnExceptionsClick
+      Glyph.Data = {
+        36030000424D3603000000000000360000002800000010000000100000000100
+        18000000000000030000120B0000120B00000000000000000000FFFFFFCCCCCC
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFCCCCCCFFFFFFFFFFFFFFFFFF726E6BF5F5F5FFFFFFFFFFFFEDEDEDD6D6D6CC
+        CCCCD6D6D6EDEDEDFFFFFFFFFFFFF5F5F5726E6BFFFFFFFFFFFFFFFFFF615E5C
+        B9B7B5FDFDFDCECECE849DB4265D95004488265D95849DB5CECECEFDFDFDB9B7
+        B5615E5CFFFFFFFFFFFFFFFFFF54504E5C5048C2C5C9084C9000438C077CCE00
+        46A0077CCF00438B08488BC2C5C95C504854504EFFFFFFFFFFFFFFFFFFBFBDBC
+        394C6100428D0F83D60A54AD369AE20045A3369BE30A4FA60D7FD000428B394D
+        61BFBDBCFFFFFFFFFFFFFFFFFFFFFFFF0D4C931060B9349BE20E59B34CACEC00
+        47A84CACED0E56AD349BE31054A50D4D94FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        0040892878D15EB4EE216ABF74C5F9004AAF74C5F92166BA5CB3EF286AB90041
+        8AFFFFFFFFFFFFFFFFFFCCCCCCDFDFDF003D874B91DE8CCEFB4485CEA4E2FF00
+        4EB8A4E2FF4483CB8ACFFD4B86CA003E88DFDFDFCCCCCCFFFFFF716E6A97918B
+        003C876FABEAA0DAFF2C7ACE1D70CA0054C11D75D22C7ACDA8E2FF6EA1DB003C
+        8997918C716E6AFFFFFFC3C2C06C6258003D880065DC1070D4529AE26EB0EB6E
+        B4EF6EB2EF5199E11871CF0055C4003E896C6259C3C2C0FFFFFFFFFFFFEEEEEE
+        003E8A5CB1F86DBDF654B1F24AACF14AACF14AACF154B1F267BAF662B1F20043
+        8EEEEEEEFFFFFFFFFFFFFFFFFFA19F9D0940791879C62894E22891DE2890DD28
+        90DC2890DD2891DE2895E21779C6084079A19F9DFFFFFFFFFFFFFFFFFF575450
+        59524E285E9C00549D0570C10479CE0479CE0479CF0571C200549D285E9C5952
+        4E575450FFFFFFFFFFFFFFFFFF666260FFFFFFFFFFFF84A4C8165091003E8900
+        3D83003E7F16539584A5C8FFFFFFFFFFFF666260FFFFFFFFFFFFFFFFFF74716D
+        FFFFFFFFFFFFFFFFFF5B4D41ACA29892887F675D55362A21FFFFFFFFFFFFFFFF
+        FF74716DFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF8986824643423E
+        3B3A37353483807FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}
+    end
+    object btnWarnings: TBitBtn
+      Left = 912
+      Top = 8
+      Width = 33
+      Height = 25
+      Hint = 'Search for warnings'
+      TabOrder = 10
+      OnClick = btnWarningsClick
+      Glyph.Data = {
+        42010000424D4201000000000000420000002800000010000000100000000100
+        08000000000000010000120B0000120B000003000000030000000000000000FF
+        FF00FFFFFF000200000000000000000000000000000200010101010101010101
+        0101010101000001010101010100000101010101010002000101010101000001
+        0101010100020200010101010101010101010101000202020001010101000001
+        0101010002020202000101010100000101010100020202020200010101000001
+        0101000202020202020001010100000101010002020202020202000101000001
+        0100020202020202020200010100000101000202020202020202020001000001
+        0002020202020202020202000101010100020202020202020202020200010100
+        0202020202020202020202020001010002020202020202020202020202000002
+        020202020202}
+    end
+    object btnError: TBitBtn
+      Left = 952
+      Top = 8
+      Width = 33
+      Height = 25
+      Hint = 'Search for Errors'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 11
+      OnClick = btnErrorClick
+      Glyph.Data = {
+        46010000424D4601000000000000460000002800000010000000100000000100
+        08000000000000010000120B0000120B000004000000040000000000FF00FFFF
+        FF0000000000FFFFFF0001000000000000000000000000000001000001010101
+        0101010101010101000000000101010101020201010101010000010001010101
+        0102020101010101000101000001010101010101010101000001030100010101
+        0102020101010100010303010000010101020201010100000103030301000101
+        0102020101010001030303030100000101020201010000010303030303010001
+        0102020101000103030303030301000001020201000001030303030303030100
+        0102020100010303030303030303010000010100000103030303030303030301
+        0001010001030303030303030303030100000000010303030303030303030303
+        01000001030303030303}
     end
   end
   object Panel2: TPanel
@@ -201,7 +283,7 @@ object MainForm: TMainForm
   object Panel3: TPanel
     Left = 0
     Top = 614
-    Width = 1016
+    Width = 1191
     Height = 20
     Align = alBottom
     Caption = 'Panel3'
@@ -209,7 +291,7 @@ object MainForm: TMainForm
     object Progress: TProgressCyl
       Left = 1
       Top = 1
-      Width = 1014
+      Width = 1189
       Height = 18
       Align = alClient
       BackBorderColor = clBlack
@@ -260,14 +342,14 @@ object MainForm: TMainForm
   object Panel4: TPanel
     Left = 123
     Top = 41
-    Width = 690
+    Width = 765
     Height = 573
     Align = alClient
     TabOrder = 3
     object PaintBox: TPaintBox
       Left = 1
       Top = 1
-      Width = 671
+      Width = 746
       Height = 555
       Align = alClient
       Color = clWhite
@@ -283,7 +365,7 @@ object MainForm: TMainForm
     object ScrollH: TScrollBar
       Left = 1
       Top = 556
-      Width = 688
+      Width = 763
       Height = 16
       Align = alBottom
       PageSize = 0
@@ -291,7 +373,7 @@ object MainForm: TMainForm
       OnChange = ScrollHChange
     end
     object ScrollV: TScrollBar
-      Left = 672
+      Left = 747
       Top = 1
       Width = 17
       Height = 555
@@ -304,16 +386,16 @@ object MainForm: TMainForm
     end
   end
   object pnlSearch: TPanel
-    Left = 816
+    Left = 891
     Top = 41
-    Width = 200
+    Width = 300
     Height = 573
     Align = alRight
     TabOrder = 4
     object Splitter4: TSplitter
       Left = 1
       Top = 246
-      Width = 198
+      Width = 298
       Height = 3
       Cursor = crVSplit
       Align = alBottom
@@ -323,7 +405,7 @@ object MainForm: TMainForm
     object Panel9: TPanel
       Left = 1
       Top = 1
-      Width = 198
+      Width = 298
       Height = 72
       Align = alTop
       TabOrder = 0
@@ -386,7 +468,7 @@ object MainForm: TMainForm
     object FindList: TListBox
       Left = 1
       Top = 249
-      Width = 198
+      Width = 298
       Height = 323
       Align = alBottom
       ItemHeight = 13
@@ -399,7 +481,7 @@ object MainForm: TMainForm
     object FileList: TListBox
       Left = 1
       Top = 73
-      Width = 198
+      Width = 298
       Height = 173
       Align = alClient
       ItemHeight = 13

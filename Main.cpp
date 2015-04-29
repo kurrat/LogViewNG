@@ -1390,7 +1390,7 @@ void __fastcall TMainForm::StyleBoxClickCheck(TObject *Sender)
 void __fastcall TMainForm::btnSerachBarClick(TObject *Sender)
 {
 	if( pnlSearch->Width == 0 )
-		pnlSearch->Width = 300;
+		pnlSearch->Width = 400;
 	else
 		pnlSearch->Width = 0;
 }
@@ -1788,4 +1788,34 @@ void __fastcall TMainForm::DropWatch1FilesDropped(TObject *Sender, int X,
 }
 //---------------------------------------------------------------------------
 
+
+void __fastcall TMainForm::btnExceptionsClick(TObject *Sender)
+{
+	if( pnlSearch->Width == 0 )
+		pnlSearch->Width = 400;
+
+	txtSearch->Text = "<exception>";
+	btnFindAllClick( Sender );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnWarningsClick(TObject *Sender)
+{
+	if( pnlSearch->Width == 0 )
+		pnlSearch->Width = 400;
+
+	txtSearch->Text = "<warning>";
+	btnFindAllClick( Sender );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnErrorClick(TObject *Sender)
+{
+	if( pnlSearch->Width == 0 )
+		pnlSearch->Width = 400;
+
+	txtSearch->Text = "error";
+	btnFindAllClick( Sender );
+}
+//---------------------------------------------------------------------------
 

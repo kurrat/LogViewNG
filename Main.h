@@ -18,6 +18,7 @@
 #include "SawfishCaption.h"
 #include "drwatch.hpp"
 #include "ProgressCyl.hpp"
+#include <Buttons.hpp>
 //---------------------------------------------------------------------------
 class TMainForm : public TForm
 {
@@ -74,6 +75,9 @@ __published:	// Von der IDE verwaltete Komponenten
         TProgressCyl *Progress;
         TDropWatch *DropWatch1;
         TDropWatch *DropWatch2;
+	TBitBtn *btnExceptions;
+	TBitBtn *btnWarnings;
+	TBitBtn *btnError;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -104,6 +108,9 @@ __published:	// Von der IDE verwaltete Komponenten
         void __fastcall btnSyntaxClick(TObject *Sender);
         void __fastcall DropWatch1FilesDropped(TObject *Sender, int X,
           int Y, TStringList *Files);
+	void __fastcall btnExceptionsClick(TObject *Sender);
+	void __fastcall btnWarningsClick(TObject *Sender);
+	void __fastcall btnErrorClick(TObject *Sender);
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
         LogEntry * LogData;

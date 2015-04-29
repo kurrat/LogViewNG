@@ -1,33 +1,27 @@
 [Closed Files]
-File_0=SourceModule,'D:\MyLib\SawfishAppHook.cpp',0,1,1,112,9,0,0
-File_1=SourceModule,'C:\Projects\Pegasus LogView\Main.cpp',0,1,1,1,1,0,0
-File_2=SourceModule,'D:\MyLib\SawfishManager.cpp',0,1,1,1,1,0,0
-File_3=SourceModule,'D:\MyLib\SawfishCaption.cpp',0,1,1,1,1,0,0
-File_4=SourceModule,'C:\Projects\Pegasus LogView\Syntax.cpp',0,1,1,56,4,1,0
-File_5=SourceModule,'C:\MyLib\SawfishCaption.cpp',0,1,289,1,311,0,0
-File_6=SourceModule,'C:\MyLib\SawfishAppHook.cpp',0,1,1,44,33,0,0
-File_7=SourceModule,'C:\Projects\Pegasus LogView\SearchStatusForm.cpp',0,1,16,14,22,1,0
-File_8=SourceModule,'C:\MyLib\SawfishManager.cpp',0,1,1,1,1,0,0
+File_0=SourceModule,'D:\Projects\Pegasus LogView\Main.dfm',0,1,1,1,1,0,0
+File_1=SourceModule,'D:\MyLib\rbtree.cpp',0,1,1,1,1,0,0
+File_2=SourceModule,'D:\MyLib\CheckSum.cpp',0,1,130,40,166,0,0
+File_3=SourceModule,'D:\MyLib\SawfishAppHook.cpp',0,1,1,112,9,0,0
+File_4=SourceModule,'C:\Projects\Pegasus LogView\Main.cpp',0,1,1,1,1,0,0
+File_5=SourceModule,'D:\MyLib\SawfishManager.cpp',0,1,1,1,1,0,0
+File_6=SourceModule,'D:\MyLib\SawfishCaption.cpp',0,1,1,1,1,0,0
+File_7=SourceModule,'C:\Projects\Pegasus LogView\Syntax.cpp',0,1,1,56,4,1,0
+File_8=SourceModule,'C:\MyLib\SawfishCaption.cpp',0,1,289,1,311,0,0
+File_9=SourceModule,'C:\MyLib\SawfishAppHook.cpp',0,1,1,44,33,0,0
 
 [Modules]
 Module0=D:\Projects\Pegasus LogView\Main.cpp
-Module1=D:\MyLib\Utilities.cpp
-Module2=D:\MyLib\DStore.cpp
-Module3=D:\Projects\Pegasus LogView\LogEntryUnit.cpp
-Module4=D:\MyLib\rbtree.cpp
-Module5=D:\MyLib\CheckSum.cpp
-Module6=D:\Projects\Pegasus LogView\LogView.bpr
-Count=7
+Module1=D:\MyLib\DStore.cpp
+Module2=D:\Projects\Pegasus LogView\LogEntryUnit.cpp
+Module3=D:\Projects\Pegasus LogView\LogView.bpr
+Module4=D:\MyLib\Utilities.cpp
+Count=5
 EditWindowCount=1
 
 [D:\Projects\Pegasus LogView\Main.cpp]
 ModuleType=SourceModule
 FormState=1
-FormOnTop=0
-
-[D:\MyLib\Utilities.cpp]
-ModuleType=SourceModule
-FormState=0
 FormOnTop=0
 
 [D:\MyLib\DStore.cpp]
@@ -40,17 +34,12 @@ ModuleType=SourceModule
 FormState=0
 FormOnTop=0
 
-[D:\MyLib\rbtree.cpp]
-ModuleType=SourceModule
-FormState=0
-FormOnTop=0
-
-[D:\MyLib\CheckSum.cpp]
-ModuleType=SourceModule
-FormState=0
-FormOnTop=0
-
 [D:\Projects\Pegasus LogView\LogView.bpr]
+ModuleType=SourceModule
+FormState=0
+FormOnTop=0
+
+[D:\MyLib\Utilities.cpp]
 ModuleType=SourceModule
 FormState=0
 FormOnTop=0
@@ -60,7 +49,7 @@ FormState=0
 FormOnTop=0
 
 [EditWindow0]
-ViewCount=10
+ViewCount=7
 CurrentView=1
 View0=0
 View1=1
@@ -69,9 +58,6 @@ View3=3
 View4=4
 View5=5
 View6=6
-View7=7
-View8=8
-View9=9
 CodeExplorer=CodeExplorer@EditWindow0
 MessageView=MessageView@EditWindow0
 ClassHierarchy=ClassHierarchy@EditWindow0
@@ -103,61 +89,40 @@ LeftCol=1
 
 [View1]
 Module=D:\Projects\Pegasus LogView\Main.cpp
-CursorX=1
-CursorY=1074
-TopLine=1039
+CursorX=55
+CursorY=1804
+TopLine=1796
 LeftCol=1
 
 [View2]
-Module=D:\MyLib\CheckSum.cpp
-CursorX=40
-CursorY=166
-TopLine=130
-LeftCol=1
-
-[View3]
-Module=D:\MyLib\rbtree.cpp
-CursorX=1
-CursorY=1
-TopLine=1
-LeftCol=1
-
-[View4]
-Module=D:\Projects\Pegasus LogView\Main.h
-CursorX=80
-CursorY=107
-TopLine=85
-LeftCol=1
-
-[View5]
 Module=D:\Projects\Pegasus LogView\LogEntryUnit.cpp
 CursorX=1
 CursorY=1
 TopLine=1
 LeftCol=1
 
-[View6]
+[View3]
 Module=D:\Projects\Pegasus LogView\LogEntryUnit.h
 CursorX=12
 CursorY=17
 TopLine=1
 LeftCol=1
 
-[View7]
+[View4]
 Module=D:\MyLib\DStore.cpp
 CursorX=1
 CursorY=978
 TopLine=956
 LeftCol=1
 
-[View8]
+[View5]
 Module=D:\MyLib\DStore.h
 CursorX=1
 CursorY=356
 TopLine=334
 LeftCol=1
 
-[View9]
+[View6]
 Module=D:\MyLib\Utilities.cpp
 CursorX=14
 CursorY=808
@@ -341,7 +306,7 @@ LRDockWidth=358
 Dockable=1
 SplitPos=117
 ArrangeBy=Name
-SelectedItem=OnAdvancedDrawItem
+SelectedItem=Hint
 ExpandedItems=OptionsEx
 HiddenCategories=
 ShowStatusBar=1
