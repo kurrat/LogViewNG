@@ -78,6 +78,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	TBitBtn *btnExceptions;
 	TBitBtn *btnWarnings;
 	TBitBtn *btnError;
+	TCheckBox *chkIgnore;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -111,6 +112,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall btnExceptionsClick(TObject *Sender);
 	void __fastcall btnWarningsClick(TObject *Sender);
 	void __fastcall btnErrorClick(TObject *Sender);
+	void __fastcall chkIgnoreClick(TObject *Sender);
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
         LogEntry * LogData;

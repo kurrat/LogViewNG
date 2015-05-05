@@ -860,6 +860,8 @@ void TMainForm::FilterLogfile()
   bool HideLine;
   AnsiString LastThreadName = "";
   AnsiString ThreadName;
+  bool ignoreStyles = chkIgnore->Checked;
+
   while( Line )
   {
     ThreadName = Line->ThreadName;
@@ -877,11 +879,8 @@ void TMainForm::FilterLogfile()
       for( int i=0; i<IgnoreStyles->Count; i++ )
       {
         S = "<" + IgnoreStyles->Strings[i] + ">";
-        if( Line->Message.UpperCase().Pos( S ) )
-        {
-          HideLine = true;
-          break;
-        }
+		bool found = Line->Message.UpperCase().Pos( S );
+		HideLine = ( found && ignoreStyles ) || ( !found && !ignoreStyles );
       }
     }
 
@@ -1816,6 +1815,14 @@ void __fastcall TMainForm::btnErrorClick(TObject *Sender)
 
 	txtSearch->Text = "error";
 	btnFindAllClick( Sender );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::chkIgnoreClick(TObject *Sender)
+{
+	FilterLogfile();
+	PaintBox->Invalidate();
+  	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
 

@@ -1,8 +1,8 @@
 object MainForm: TMainForm
   Left = 186
-  Top = 241
+  Top = 156
   Width = 1199
-  Height = 688
+  Height = 773
   Caption = 'Pegasus Logfile Viewer'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -22,7 +22,7 @@ object MainForm: TMainForm
     Left = 120
     Top = 41
     Width = 3
-    Height = 573
+    Height = 658
     Cursor = crHSplit
     Color = clHighlight
     ParentColor = False
@@ -31,7 +31,7 @@ object MainForm: TMainForm
     Left = 888
     Top = 41
     Width = 3
-    Height = 573
+    Height = 658
     Cursor = crHSplit
     Align = alRight
     Color = clHighlight
@@ -211,23 +211,23 @@ object MainForm: TMainForm
     Left = 0
     Top = 41
     Width = 120
-    Height = 573
+    Height = 658
     Align = alLeft
     Caption = 'Panel2'
     TabOrder = 1
     object Splitter2: TSplitter
       Left = 1
-      Top = 427
+      Top = 301
       Width = 118
-      Height = 3
+      Height = 6
       Cursor = crVSplit
       Align = alBottom
     end
     object Panel5: TPanel
       Left = 1
-      Top = 430
+      Top = 307
       Width = 118
-      Height = 142
+      Height = 350
       Align = alBottom
       Caption = 'Panel5'
       TabOrder = 0
@@ -237,14 +237,24 @@ object MainForm: TMainForm
         Width = 116
         Height = 24
         Align = alTop
-        Caption = 'Ignore Style'
         TabOrder = 0
+        object chkIgnore: TCheckBox
+          Left = 8
+          Top = 4
+          Width = 97
+          Height = 17
+          Caption = 'Ignore Style'
+          Checked = True
+          State = cbChecked
+          TabOrder = 0
+          OnClick = chkIgnoreClick
+        end
       end
       object StyleBox: TCheckListBox
         Left = 1
         Top = 25
         Width = 116
-        Height = 116
+        Height = 324
         OnClickCheck = StyleBoxClickCheck
         Align = alClient
         ItemHeight = 13
@@ -255,7 +265,7 @@ object MainForm: TMainForm
       Left = 1
       Top = 1
       Width = 118
-      Height = 426
+      Height = 300
       Align = alClient
       Caption = 'Panel6'
       TabOrder = 1
@@ -263,7 +273,7 @@ object MainForm: TMainForm
         Left = 1
         Top = 25
         Width = 116
-        Height = 400
+        Height = 274
         OnClickCheck = ThreadBoxClickCheck
         Align = alClient
         ItemHeight = 13
@@ -282,7 +292,7 @@ object MainForm: TMainForm
   end
   object Panel3: TPanel
     Left = 0
-    Top = 614
+    Top = 699
     Width = 1191
     Height = 20
     Align = alBottom
@@ -343,14 +353,14 @@ object MainForm: TMainForm
     Left = 123
     Top = 41
     Width = 765
-    Height = 573
+    Height = 658
     Align = alClient
     TabOrder = 3
     object PaintBox: TPaintBox
       Left = 1
       Top = 1
       Width = 746
-      Height = 555
+      Height = 640
       Align = alClient
       Color = clWhite
       Font.Charset = ANSI_CHARSET
@@ -364,7 +374,7 @@ object MainForm: TMainForm
     end
     object ScrollH: TScrollBar
       Left = 1
-      Top = 556
+      Top = 641
       Width = 763
       Height = 16
       Align = alBottom
@@ -376,7 +386,7 @@ object MainForm: TMainForm
       Left = 747
       Top = 1
       Width = 17
-      Height = 555
+      Height = 640
       Align = alRight
       Kind = sbVertical
       LargeChange = 20
@@ -389,12 +399,12 @@ object MainForm: TMainForm
     Left = 891
     Top = 41
     Width = 300
-    Height = 573
+    Height = 658
     Align = alRight
     TabOrder = 4
     object Splitter4: TSplitter
       Left = 1
-      Top = 246
+      Top = 331
       Width = 298
       Height = 3
       Cursor = crVSplit
@@ -467,7 +477,7 @@ object MainForm: TMainForm
     end
     object FindList: TListBox
       Left = 1
-      Top = 249
+      Top = 334
       Width = 298
       Height = 323
       Align = alBottom
@@ -482,7 +492,7 @@ object MainForm: TMainForm
       Left = 1
       Top = 73
       Width = 298
-      Height = 173
+      Height = 258
       Align = alClient
       ItemHeight = 13
       TabOrder = 2
