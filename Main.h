@@ -74,6 +74,10 @@ __published:	// Von der IDE verwaltete Komponenten
 	TProgressBar *Progress;
 	TFileOpenDialog *OpenDialog;
 	TFileOpenDialog *SearchFolderDialog;
+	TMenuItem *Style1;
+	TMenuItem *Windows1;
+	TMenuItem *Windows101;
+	TMenuItem *Carbon1;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -108,6 +112,9 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall btnWarningsClick(TObject *Sender);
 	void __fastcall btnErrorClick(TObject *Sender);
 	void __fastcall chkIgnoreClick(TObject *Sender);
+	void __fastcall Windows1Click(TObject *Sender);
+	void __fastcall Windows101Click(TObject *Sender);
+	void __fastcall Carbon1Click(TObject *Sender);
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
         LogEntry * LogData;

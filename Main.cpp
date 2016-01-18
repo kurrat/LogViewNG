@@ -411,7 +411,7 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 								if( CRCData )
 								{
 									CRC ^= len;
-									CheckSum.BufferChecksum( buf, len, CRC, false );
+									CheckSum.BufferChecksum( (BYTE*)buf, len, CRC, false );
 
 									// CRCData auswerten und vergleichen
 									CRCCheck = 0;
@@ -1819,6 +1819,24 @@ void __fastcall TMainForm::chkIgnoreClick(TObject *Sender)
 	FilterLogfile();
 	PaintBox->Invalidate();
   	ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Windows1Click(TObject *Sender)
+{
+	TStyleManager::TrySetStyle( "Windows" );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Windows101Click(TObject *Sender)
+{
+	TStyleManager::TrySetStyle( "Windows10" );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Carbon1Click(TObject *Sender)
+{
+	TStyleManager::TrySetStyle( "Carbon" );
 }
 //---------------------------------------------------------------------------
 

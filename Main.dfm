@@ -497,6 +497,21 @@ object MainForm: TMainForm
         OnClick = RevertSelection1Click
       end
     end
+    object Style1: TMenuItem
+      Caption = 'Style'
+      object Windows1: TMenuItem
+        Caption = 'Windows'
+        OnClick = Windows1Click
+      end
+      object Windows101: TMenuItem
+        Caption = 'Windows10'
+        OnClick = Windows101Click
+      end
+      object Carbon1: TMenuItem
+        Caption = 'Carbon'
+        OnClick = Carbon1Click
+      end
+    end
   end
   object SaveDialog: TSaveDialog
     DefaultExt = 'rtf'
