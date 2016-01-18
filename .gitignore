@@ -11,3 +11,5 @@
 /bin/
 /Debug_Build/
 /Release_Build/
+/bin64/
+*.tmp
