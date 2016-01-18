@@ -12,7 +12,6 @@
 #include "SearchStatusForm.h"
 //---------------------------------------------------------------------------
 #pragma package(smart_init)
-#pragma link "SawfishCaption"
 #pragma resource "*.dfm"
 TMainForm *MainForm;
 

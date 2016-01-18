@@ -14,7 +14,6 @@
 #include "LogEntryUnit.h"
 #include "DStore.h"
 #include <CheckLst.hpp>
-#include "SawfishCaption.h"
 #include <Buttons.hpp>
 //---------------------------------------------------------------------------
 class TMainForm : public TForm
