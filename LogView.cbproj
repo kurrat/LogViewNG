@@ -143,6 +143,7 @@
         <ILINK_LibraryPath>$(BDS)\lib\release;$(ILINK_LibraryPath);$(ILINK_LibraryPath)</ILINK_LibraryPath>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
+        <ILINK_DelayLoadDll>borlndmm.dll;$(ILINK_DelayLoadDll)</ILINK_DelayLoadDll>
         <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib</LinkPackageStatics>
         <BCC_IntegerSizedEnums>false</BCC_IntegerSizedEnums>
         <FinalOutputDir>.\bin</FinalOutputDir>
