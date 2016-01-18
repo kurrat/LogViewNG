@@ -14,10 +14,7 @@
 #include "LogEntryUnit.h"
 #include "DStore.h"
 #include <CheckLst.hpp>
-#include "PBFolderDialog.hpp"
 #include "SawfishCaption.h"
-#include "drwatch.hpp"
-#include "ProgressCyl.hpp"
 #include <Buttons.hpp>
 //---------------------------------------------------------------------------
 class TMainForm : public TForm
@@ -32,7 +29,6 @@ __published:	// Von der IDE verwaltete Komponenten
         TMenuItem *N1;
         TMenuItem *Exit;
         TMenuItem *Open;
-        TOpenDialog *OpenDialog;
         TSaveDialog *SaveDialog;
         TPanel *Panel3;
         TPanel *Panel4;
@@ -70,15 +66,14 @@ __published:	// Von der IDE verwaltete Komponenten
         TSplitter *Splitter4;
         TListBox *FileList;
         TCheckBox *chkSub;
-        TPBFolderDialog *SearchFolderDialog;
         TButton *btnSyntax;
-        TProgressCyl *Progress;
-        TDropWatch *DropWatch1;
-        TDropWatch *DropWatch2;
 	TBitBtn *btnExceptions;
 	TBitBtn *btnWarnings;
 	TBitBtn *btnError;
 	TCheckBox *chkIgnore;
+	TProgressBar *Progress;
+	TFileOpenDialog *OpenDialog;
+	TFileOpenDialog *SearchFolderDialog;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);

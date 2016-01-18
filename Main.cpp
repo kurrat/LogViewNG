@@ -12,10 +12,7 @@
 #include "SearchStatusForm.h"
 //---------------------------------------------------------------------------
 #pragma package(smart_init)
-#pragma link "PBFolderDialog"
 #pragma link "SawfishCaption"
-#pragma link "drwatch"
-#pragma link "ProgressCyl"
 #pragma resource "*.dfm"
 TMainForm *MainForm;
 
@@ -88,8 +85,6 @@ void __fastcall TMainForm::FormCreate(TObject *Sender)
   IgnoreStyles = new TStringList();
 
   FindLine = 0;
-
-  Panel4->DoubleBuffered = true;
 
   pnlSearch->Width = 0;
   SetSearchPath( ParamStr(0) );
@@ -271,7 +266,7 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 
 				//SL->LoadFromFile( FileName );
 				//int Count = SL->Count;
-				int Count = filesize(TheFile)/80;
+				int Count = filesize( TheFile ) / 80;
 				Progress->Max = Count;
 				Progress->Position = 0;
 				// bestehende Daten löschen
@@ -630,7 +625,8 @@ void TMainForm::PrepareEdit(TStringList * SL)
       }
       LE = LE->Next;
       Count++;
-      if( (Count & 15) == 0 ) Progress->Position = Count;
+	  if( (Count & 15) == 0 )
+		Progress->Position = Count;
     }
   }
   catch( Exception &E )
@@ -900,7 +896,7 @@ void TMainForm::FilterLogfile()
 
     Line = Line->Next;
   }
-  ScrollV->Max = IDXcounter;
+  ScrollV->Max = IDXcounter < 100 ? 100 : IDXcounter;
   if( NewTopLine )
   {
     ScrollV->Position = NewTopLine->LineIdx;
@@ -1223,7 +1219,7 @@ void __fastcall TMainForm::LogListDrawItem(TCanvas *Control,
 
 void __fastcall TMainForm::ScrollVChange(TObject *Sender)
 {
-  PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 }
 //---------------------------------------------------------------------------
 
@@ -1642,7 +1638,7 @@ void __fastcall TMainForm::btnSelectClick(TObject *Sender)
 {
   if( SearchFolderDialog->Execute() )
   {
-    txtSearchPath->Text = SearchFolderDialog->Folder;
+	txtSearchPath->Text = SearchFolderDialog->FileName;
   }
 }
 //---------------------------------------------------------------------------

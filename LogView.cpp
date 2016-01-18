@@ -1,22 +1,19 @@
 //---------------------------------------------------------------------------
 
 #include <vcl.h>
-#include "SawfishAppHook.h"
 #pragma hdrstop
+#include <Vcl.Styles.hpp>
+#include <Vcl.Themes.hpp>
 USERES("LogView.res");
 USEFORM("Main.cpp", MainForm);
 USEUNIT("LogEntryUnit.cpp");
-USEUNIT("D:\MyLib\DStore.cpp");
-USEUNIT("D:\MyLib\Utilities.cpp");
-USEUNIT("D:\MyLib\ZLib.pas");
-USEUNIT("D:\MyLib\CheckSum.cpp");
+USEUNIT("D:\Projects\MyLib\DStore.cpp");
+USEUNIT("D:\Projects\MyLib\Utilities.cpp");
+USEUNIT("D:\Projects\MyLib\ZLib.pas");
+USEUNIT("D:\Projects\MyLib\CheckSum.cpp");
 USEFORM("UserLogStyles.cpp", UsrLogForm);
 USEFORM("Syntax.cpp", frmSyntax);
 USEFORM("SearchStatusForm.cpp", SearchStatus);
-USEUNIT("D:\MyLib\SawfishAppHook.cpp");
-USEUNIT("D:\MyLib\SawfishCaption.cpp");
-USEUNIT("D:\MyLib\SawfishManager.cpp");
-USEUNIT("D:\MyLib\rbtree.cpp");
 //---------------------------------------------------------------------------
 WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
@@ -25,7 +22,8 @@ WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         try
         {
                  Application->Initialize();
-                 Application->CreateForm(__classid(TMainForm), &MainForm);
+                 TStyleManager::TrySetStyle("Windows10");
+		Application->CreateForm(__classid(TMainForm), &MainForm);
 		Application->CreateForm(__classid(TUsrLogForm), &UsrLogForm);
 		Application->CreateForm(__classid(TfrmSyntax), &frmSyntax);
 		Application->CreateForm(__classid(TSearchStatus), &SearchStatus);

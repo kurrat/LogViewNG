@@ -1,9 +1,9 @@
 object MainForm: TMainForm
   Left = 186
   Top = 156
-  Width = 1199
-  Height = 773
   Caption = 'Pegasus Logfile Viewer'
+  ClientHeight = 715
+  ClientWidth = 1183
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -12,7 +12,6 @@ object MainForm: TMainForm
   Font.Style = []
   Menu = MainMenu
   OldCreateOrder = False
-  Position = poDefaultPosOnly
   Scaled = False
   OnCreate = FormCreate
   OnDestroy = FormDestroy
@@ -21,26 +20,25 @@ object MainForm: TMainForm
   object Splitter1: TSplitter
     Left = 120
     Top = 41
-    Width = 3
-    Height = 658
-    Cursor = crHSplit
+    Height = 654
     Color = clHighlight
     ParentColor = False
+    ExplicitHeight = 658
   end
   object Splitter3: TSplitter
-    Left = 888
+    Left = 880
     Top = 41
-    Width = 3
-    Height = 658
-    Cursor = crHSplit
+    Height = 654
     Align = alRight
     Color = clHighlight
     ParentColor = False
+    ExplicitLeft = 888
+    ExplicitHeight = 658
   end
   object Panel1: TPanel
     Left = 0
     Top = 0
-    Width = 1191
+    Width = 1183
     Height = 41
     Align = alTop
     TabOrder = 0
@@ -130,10 +128,6 @@ object MainForm: TMainForm
       Width = 33
       Height = 25
       Hint = 'Search for exceptions'
-      ParentShowHint = False
-      ShowHint = True
-      TabOrder = 9
-      OnClick = btnExceptionsClick
       Glyph.Data = {
         36030000424D3603000000000000360000002800000010000000100000000100
         18000000000000030000120B0000120B00000000000000000000FFFFFFCCCCCC
@@ -161,6 +155,10 @@ object MainForm: TMainForm
         FFFFFFFFFFFFFFFFFF5B4D41ACA29892887F675D55362A21FFFFFFFFFFFFFFFF
         FF74716DFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF8986824643423E
         3B3A37353483807FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 9
+      OnClick = btnExceptionsClick
     end
     object btnWarnings: TBitBtn
       Left = 912
@@ -168,8 +166,6 @@ object MainForm: TMainForm
       Width = 33
       Height = 25
       Hint = 'Search for warnings'
-      TabOrder = 10
-      OnClick = btnWarningsClick
       Glyph.Data = {
         42010000424D4201000000000000420000002800000010000000100000000100
         08000000000000010000120B0000120B000003000000030000000000000000FF
@@ -182,6 +178,8 @@ object MainForm: TMainForm
         0002020202020202020202000101010100020202020202020202020200010100
         0202020202020202020202020001010002020202020202020202020202000002
         020202020202}
+      TabOrder = 10
+      OnClick = btnWarningsClick
     end
     object btnError: TBitBtn
       Left = 952
@@ -189,10 +187,6 @@ object MainForm: TMainForm
       Width = 33
       Height = 25
       Hint = 'Search for Errors'
-      ParentShowHint = False
-      ShowHint = True
-      TabOrder = 11
-      OnClick = btnErrorClick
       Glyph.Data = {
         46010000424D4601000000000000460000002800000010000000100000000100
         08000000000000010000120B0000120B000004000000040000000000FF00FFFF
@@ -205,27 +199,32 @@ object MainForm: TMainForm
         0102020100010303030303030303010000010100000103030303030303030301
         0001010001030303030303030303030100000000010303030303030303030303
         01000001030303030303}
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 11
+      OnClick = btnErrorClick
     end
   end
   object Panel2: TPanel
     Left = 0
     Top = 41
     Width = 120
-    Height = 658
+    Height = 654
     Align = alLeft
     Caption = 'Panel2'
     TabOrder = 1
     object Splitter2: TSplitter
       Left = 1
-      Top = 301
+      Top = 297
       Width = 118
       Height = 6
       Cursor = crVSplit
       Align = alBottom
+      ExplicitTop = 301
     end
     object Panel5: TPanel
       Left = 1
-      Top = 307
+      Top = 303
       Width = 118
       Height = 350
       Align = alBottom
@@ -265,7 +264,7 @@ object MainForm: TMainForm
       Left = 1
       Top = 1
       Width = 118
-      Height = 300
+      Height = 296
       Align = alClient
       Caption = 'Panel6'
       TabOrder = 1
@@ -273,7 +272,7 @@ object MainForm: TMainForm
         Left = 1
         Top = 25
         Width = 116
-        Height = 274
+        Height = 270
         OnClickCheck = ThreadBoxClickCheck
         Align = alClient
         ItemHeight = 13
@@ -292,75 +291,35 @@ object MainForm: TMainForm
   end
   object Panel3: TPanel
     Left = 0
-    Top = 699
-    Width = 1191
+    Top = 695
+    Width = 1183
     Height = 20
     Align = alBottom
     Caption = 'Panel3'
     TabOrder = 2
-    object Progress: TProgressCyl
+    object Progress: TProgressBar
       Left = 1
       Top = 1
-      Width = 1189
+      Width = 1181
       Height = 18
       Align = alClient
-      BackBorderColor = clBlack
-      BackColor = clBtnFace
-      BackStyle.IntensityRGB = 255
-      BackStyle.Intensity = 4
-      BackStyle.IntensityFactor = -1
-      BackStyle.RangeRGB = 255
-      BackStyle.ColorRGB = 255
-      BackStyle.ColorFactor = -1
-      BackStyle.LightAngle = -3
-      BevelColor = clBtnFace
-      BevelInner = bvRaised
-      BevelOuter = bvLowered
-      BevelWidth = 1
-      BorderWidth = 0
-      Color = clBtnFace
-      CylinderEffect = ceMaximum
-      Font.Charset = DEFAULT_CHARSET
-      Font.Color = clBlack
-      Font.Height = -12
-      Font.Name = 'Arial'
-      Font.Style = [fsBold]
-      FontEffect = feShadowBottomRight
-      FontOrientation = foLeftToRight
-      FontShadowColor = clBtnFace
-      ForeColor = clBlue
-      ForeLineColor = clHighlight
-      ForeStyle.IntensityRGB = 255
-      ForeStyle.Intensity = 4
-      ForeStyle.IntensityFactor = -1
-      ForeStyle.RangeRGB = 255
-      ForeStyle.ColorRGB = 255
-      ForeStyle.ColorFactor = -1
-      ForeStyle.LightAngle = -3
-      Max = 100
-      Orientation = pbHorizontal
-      ParentFont = False
-      Position = 0
-      ProEffect = peCustom
-      ShowText = True
-      Text = '%'
-      TextDone = 'finished'
+      Smooth = True
       Step = 1
-      StopAtMax = True
+      TabOrder = 0
     end
   end
   object Panel4: TPanel
     Left = 123
     Top = 41
-    Width = 765
-    Height = 658
+    Width = 757
+    Height = 654
     Align = alClient
     TabOrder = 3
     object PaintBox: TPaintBox
       Left = 1
       Top = 1
-      Width = 746
-      Height = 640
+      Width = 738
+      Height = 636
       Align = alClient
       Color = clWhite
       Font.Charset = ANSI_CHARSET
@@ -371,11 +330,13 @@ object MainForm: TMainForm
       ParentColor = False
       ParentFont = False
       OnPaint = PaintBoxPaint
+      ExplicitWidth = 746
+      ExplicitHeight = 640
     end
     object ScrollH: TScrollBar
       Left = 1
-      Top = 641
-      Width = 763
+      Top = 637
+      Width = 755
       Height = 16
       Align = alBottom
       PageSize = 0
@@ -383,10 +344,10 @@ object MainForm: TMainForm
       OnChange = ScrollHChange
     end
     object ScrollV: TScrollBar
-      Left = 747
+      Left = 739
       Top = 1
       Width = 17
-      Height = 640
+      Height = 636
       Align = alRight
       Kind = sbVertical
       LargeChange = 20
@@ -396,21 +357,22 @@ object MainForm: TMainForm
     end
   end
   object pnlSearch: TPanel
-    Left = 891
+    Left = 883
     Top = 41
     Width = 300
-    Height = 658
+    Height = 654
     Align = alRight
     TabOrder = 4
     object Splitter4: TSplitter
       Left = 1
-      Top = 331
+      Top = 327
       Width = 298
       Height = 3
       Cursor = crVSplit
       Align = alBottom
       Color = clHighlight
       ParentColor = False
+      ExplicitTop = 331
     end
     object Panel9: TPanel
       Left = 1
@@ -477,12 +439,12 @@ object MainForm: TMainForm
     end
     object FindList: TListBox
       Left = 1
-      Top = 334
+      Top = 330
       Width = 298
       Height = 323
+      Style = lbOwnerDrawFixed
       Align = alBottom
       ItemHeight = 13
-      Style = lbOwnerDrawFixed
       TabOrder = 1
       OnClick = FindListClick
       OnDrawItem = FindListDrawItem
@@ -492,7 +454,7 @@ object MainForm: TMainForm
       Left = 1
       Top = 73
       Width = 298
-      Height = 258
+      Height = 254
       Align = alClient
       ItemHeight = 13
       TabOrder = 2
@@ -501,7 +463,7 @@ object MainForm: TMainForm
   end
   object MainMenu: TMainMenu
     Left = 264
-    Top = 136
+    Top = 128
     object File1: TMenuItem
       Caption = 'File'
       object Open: TMenuItem
@@ -536,92 +498,39 @@ object MainForm: TMainForm
       end
     end
   end
-  object OpenDialog: TOpenDialog
-    DefaultExt = 'log'
-    FileName = '*.log'
-    Filter = 'Logfiles|*.log'
-    Title = 'Open Logfile'
-    Left = 264
-    Top = 176
-  end
   object SaveDialog: TSaveDialog
     DefaultExt = 'rtf'
     FileName = '*.rtf'
     Filter = 'Rich Text Files|*.rtf'
     Title = 'Save formatted logfile'
-    Left = 304
+    Left = 328
     Top = 176
   end
   object StartUp: TTimer
     OnTimer = StartUpTimer
-    Left = 356
+    Left = 332
     Top = 129
   end
-  object SearchFolderDialog: TPBFolderDialog
-    Flags = [ShowPath]
-    NewFolderVisible = True
-    NewFolderEnabled = False
-    LabelCaptions.Strings = (
-      'Default=Current folder:'
-      '0009=Current folder:'
-      '0406=Valgt mappe:'
-      '0407=Ausgewählter Ordner:'
-      '0409=Current folder:'
-      '0410=Cartella selezionata:'
-      '0413=Huidige map'
-      '0416=Pasta Atual:'
-      '0807=Ausgewählter Ordner:'
-      '0809=Current folder:'
-      '0810=Cartella selezionata:'
-      '0C07=Ausgewählter Ordner:'
-      '0C09=Current folder:'
-      '1007=Ausgewählter Ordner:'
-      '1009=Current folder:'
-      '1407=Ausgewählter Ordner:'
-      '1409=Current folder:'
-      '1809=Current folder:'
-      '1C09=Current folder:'
-      '2009=Current folder:'
-      '2809=Current folder:'
-      '2C09=Current folder:')
-    NewFolderCaptions.Strings = (
-      'Default=New folder'
-      '0009=New folder'
-      '0406=Ny mappe'
-      '0407=Neuer Ordner'
-      '0409=New folder'
-      '0410=Nuova Cartella'
-      '0413=Nieuwe map'
-      '0416=Nova Pasta'
-      '0807=Neuer Ordner'
-      '0809=New folder'
-      '0810=Nuova Cartella'
-      '0C07=Neuer Ordner'
-      '0C09=New folder'
-      '1007=Neuer Ordner'
-      '1009=New folder'
-      '1407=Neuer Ordner'
-      '1409=New folder'
-      '1809=New folder'
-      '1C09=New folder'
-      '2009=New folder'
-      '2809=New folder'
-      '2C09=New folder')
-    Left = 363
-    Top = 185
+  object OpenDialog: TFileOpenDialog
+    DefaultExtension = '*.log'
+    FavoriteLinks = <>
+    FileTypes = <
+      item
+        DisplayName = 'Logfile'
+        FileMask = '*.log'
+      end>
+    Options = []
+    Title = 'Open Logfile'
+    Left = 264
+    Top = 176
   end
-  object DropWatch1: TDropWatch
-    WatchControl = FileList
-    Enabled = True
-    OnFilesDropped = DropWatch1FilesDropped
-    Left = 531
-    Top = 169
-  end
-  object DropWatch2: TDropWatch
-    WatchControl = ThreadBox
-    Enabled = True
-    OnFilesDropped = DropWatch1FilesDropped
-    Left = 499
-    Top = 233
+  object SearchFolderDialog: TFileOpenDialog
+    FavoriteLinks = <>
+    FileTypes = <>
+    OkButtonLabel = 'Use Folder'
+    Options = [fdoPickFolders]
+    Title = 'Logfile Folder'
+    Left = 264
+    Top = 240
   end
 end
