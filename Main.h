@@ -15,6 +15,7 @@
 #include "DStore.h"
 #include <CheckLst.hpp>
 #include <Buttons.hpp>
+#include "drwatch.hpp"
 //---------------------------------------------------------------------------
 class TMainForm : public TForm
 {
@@ -29,7 +30,7 @@ __published:	// Von der IDE verwaltete Komponenten
         TMenuItem *Exit;
         TMenuItem *Open;
         TSaveDialog *SaveDialog;
-        TPanel *Panel3;
+	TPanel *statusPanel;
         TPanel *Panel4;
         TScrollBar *ScrollH;
         TScrollBar *ScrollV;
@@ -77,6 +78,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	TMenuItem *Windows1;
 	TMenuItem *Windows101;
 	TMenuItem *Carbon1;
+	TDropWatch *DropWatch1;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -114,6 +116,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall Windows1Click(TObject *Sender);
 	void __fastcall Windows101Click(TObject *Sender);
 	void __fastcall Carbon1Click(TObject *Sender);
+
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
         LogEntry * LogData;
@@ -148,7 +151,9 @@ private:	// Anwender-Deklarationen
         void __fastcall SubClassWndProc(Messages::TMessage &Message);
         int SearchFolder( AnsiString BaseFolder, AnsiString SubFolder, char * pat,
                    TStrings * List, bool SubDir );
-        void SetSearchPath( AnsiString FN );
+		void SetSearchPath( AnsiString FN );
+		void SetStyle( AnsiString style );
+
 public:		// Anwender-Deklarationen
         __fastcall TMainForm(TComponent* Owner);
 };

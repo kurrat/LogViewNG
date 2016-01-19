@@ -4,6 +4,7 @@
 #pragma hdrstop
 #include <Vcl.Styles.hpp>
 #include <Vcl.Themes.hpp>
+#include "System.Win.Registry.hpp"
 USEFORM("Main.cpp", MainForm);
 USEFORM("UserLogStyles.cpp", UsrLogForm);
 USEFORM("Syntax.cpp", frmSyntax);
@@ -14,7 +15,22 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	try
 	{
 		Application->Initialize();
-		TStyleManager::TrySetStyle("Windows10");
+
+		TRegistry* reg = new TRegistry( KEY_READ );
+		reg->RootKey = HKEY_CURRENT_USER;
+		bool openResult = reg->OpenKey( "Software\\Tecan\\LogView\\", true );
+		if( openResult )
+		{
+			AnsiString style = reg->ReadString( "Style" );
+			if( style == "" )
+				style = "Windows10";
+
+			TStyleManager::TrySetStyle( style );
+		}
+
+		reg->CloseKey();
+		reg->Free();
+
 		Application->CreateForm(__classid(TMainForm), &MainForm);
 		Application->CreateForm(__classid(TUsrLogForm), &UsrLogForm);
 		Application->CreateForm(__classid(TfrmSyntax), &frmSyntax);

@@ -289,20 +289,19 @@ object MainForm: TMainForm
       end
     end
   end
-  object Panel3: TPanel
+  object statusPanel: TPanel
     Left = 0
     Top = 695
     Width = 1183
     Height = 20
     Align = alBottom
-    Caption = 'Panel3'
     TabOrder = 2
     object Progress: TProgressBar
       Left = 1
       Top = 1
-      Width = 1181
+      Width = 200
       Height = 18
-      Align = alClient
+      Align = alLeft
       Smooth = True
       Step = 1
       TabOrder = 0
@@ -546,6 +545,13 @@ object MainForm: TMainForm
     Options = [fdoPickFolders]
     Title = 'Logfile Folder'
     Left = 264
+    Top = 240
+  end
+  object DropWatch1: TDropWatch
+    WatchControl = Panel4
+    Enabled = True
+    OnFilesDropped = DropWatch1FilesDropped
+    Left = 376
     Top = 240
   end
 end
