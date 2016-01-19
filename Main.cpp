@@ -82,8 +82,12 @@ void __fastcall TMainForm::FormCreate(TObject *Sender)
 
 	CreateLogStyles();
 
-	Threads = new DataStore("Threads",dsCollection);
-	ThreadNames = new DataStore("ThreadNames",dsCollection);
+	Threads = new DataStore( "Threads", dsCollection );
+	Threads->Sort();
+
+	ThreadNames = new DataStore( "ThreadNames", dsCollection );
+	ThreadNames->Sort();
+
 	IgnoreStyles = new TStringList();
 
 	FindLine = 0;
@@ -196,6 +200,8 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("GEMINIOK",dsString)->String = "color=green;style=bold";
 	LogStyles->Use("GEMININOK",dsString)->String = "color=red;style=bold";
 	LogStyles->Use("GEMINIERROR",dsString)->String = "color=black;background=red;style=bold";
+
+	LogStyles->Sort();
 
 	if( FileExists( StyleFile ) )
 	{
@@ -324,11 +330,14 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 				LastTopLine = 0;
 				int maxlinelength = 0;
 
-				Threads->Sorted = true;
 				Threads->Type = dsEmpty;
 				Threads->Type = dsCollection;
+				Threads->Sort();
+
 				ThreadNames->Type = dsEmpty;
 				ThreadNames->Type = dsCollection;
+				ThreadNames->Sort();
+
 				DataStore * T;
 				AnsiString UL;
 				AnsiString ThreadName;
