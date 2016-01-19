@@ -7,7 +7,7 @@
         <Config Condition="'$(Config)'==''">Release</Config>
         <FrameworkType>VCL</FrameworkType>
         <ProjectVersion>18.0</ProjectVersion>
-        <Platform Condition="'$(Platform)'==''">Win64</Platform>
+        <Platform Condition="'$(Platform)'==''">Win32</Platform>
         <TargetedPlatforms>3</TargetedPlatforms>
         <AppType>Application</AppType>
     </PropertyGroup>
@@ -156,11 +156,12 @@
         <ILINK_LibraryPath>$(BDS)\lib\release;$(ILINK_LibraryPath);$(ILINK_LibraryPath)</ILINK_LibraryPath>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
+        <BCC_OptimizeForSpeed>true</BCC_OptimizeForSpeed>
         <BCC_UseClassicCompiler>false</BCC_UseClassicCompiler>
         <ILINK_DelayLoadDll>borlndmm.dll;$(ILINK_DelayLoadDll)</ILINK_DelayLoadDll>
         <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib</LinkPackageStatics>
         <BCC_IntegerSizedEnums>false</BCC_IntegerSizedEnums>
-        <FinalOutputDir>.\bin</FinalOutputDir>
+        <FinalOutputDir>.\bin32</FinalOutputDir>
         <VerInfo_MinorVer>0</VerInfo_MinorVer>
         <BCC_InstructionSet>6</BCC_InstructionSet>
         <VerInfo_Locale>1033</VerInfo_Locale>
@@ -172,6 +173,7 @@
         <AppEnableRuntimeThemes>true</AppEnableRuntimeThemes>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win64)'!=''">
+        <BCC_OptimizeForSpeed>true</BCC_OptimizeForSpeed>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <AppEnableRuntimeThemes>true</AppEnableRuntimeThemes>
@@ -224,6 +226,9 @@
         <CppCompile Include="..\Mylib\CheckSum.cpp">
             <BuildOrder>7</BuildOrder>
         </CppCompile>
+        <DelphiCompile Include="..\MyLib\drwatch.pas">
+            <BuildOrder>11</BuildOrder>
+        </DelphiCompile>
         <CppCompile Include="..\Mylib\DStore.cpp">
             <BuildOrder>4</BuildOrder>
             <BuildOrder>14</BuildOrder>
@@ -236,10 +241,10 @@
             <BuildOrder>5</BuildOrder>
             <BuildOrder>13</BuildOrder>
         </CppCompile>
-        <FormResources Include="Main.dfm"/>
         <FormResources Include="UserLogStyles.dfm"/>
         <FormResources Include="Syntax.dfm"/>
         <FormResources Include="SearchStatusForm.dfm"/>
+        <FormResources Include="Main.dfm"/>
         <BuildConfiguration Include="Release">
             <Key>Cfg_2</Key>
             <CfgParent>Base</CfgParent>
@@ -358,6 +363,18 @@
                 </DeployFile>
                 <DeployFile Condition="'$(DynamicRTL)'=='true' And '$(Multithreaded)'=='true'" LocalName="$(BDS)\bin\cc32230mt.dll" Class="DependencyModule">
                     <Platform Name="Win32">
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName=".\bin32\LogView.exe" Configuration="Release" Class="ProjectOutput">
+                    <Platform Name="Win32">
+                        <RemoteName>LogView.exe</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName="LogView.res" Configuration="Release" Class="ProjectFile">
+                    <Platform Name="Win32">
+                        <RemoteDir>.\</RemoteDir>
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>

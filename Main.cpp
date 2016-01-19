@@ -291,6 +291,7 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 	const int bufSize = 32768;
 	char buf[bufSize];
 	DWORD len;
+	LastTopLine = 0;
 
 	double t0 = Now();
 	int step = 0;
@@ -1139,9 +1140,9 @@ void __fastcall TMainForm::LogListDrawItem(
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
 
-	pCanvas->FillRect(Rect);
+	pCanvas->FillRect( Rect );
 	int tw = pCanvas->TextWidth( AnsiString(Line->Line) );
-	pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, AnsiString(Line->Line));
+	pCanvas->TextOut( Rect.Right - tw - 3, Rect.Top, AnsiString( Line->Line ) );
 	Rect.Left  = Rect.Right;
 	Rect.Right = Rect.Left + 90;
 
@@ -1151,9 +1152,9 @@ void __fastcall TMainForm::LogListDrawItem(
 		pCanvas->Brush->Color = (TColor)RGB(220,220,220);
 
 	pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
-	pCanvas->FillRect(Rect);
+	pCanvas->FillRect( Rect );
 	tw = pCanvas->TextWidth( ThreadName );
-	pCanvas->TextOut(Rect.Right-tw-3, Rect.Top, ThreadName);
+	pCanvas->TextOut( Rect.Right-tw-3, Rect.Top, ThreadName );
 	Rect.Left  = Rect.Right;
 	Rect.Right = Rect.Left + 125;
 
@@ -1163,22 +1164,24 @@ void __fastcall TMainForm::LogListDrawItem(
 		pCanvas->Brush->Color = (TColor)RGB(240,240,240);
 
 	pCanvas->Font->Style = TFontStyles();
-	pCanvas->FillRect(Rect);
-	pCanvas->TextOut(Rect.Left+3, Rect.Top, AnsiString(Line->Time));
+	pCanvas->FillRect( Rect );
+	pCanvas->TextOut( Rect.Left + 3, Rect.Top, AnsiString( Line->Time ) );
 	Rect.Left  = Rect.Right;
 	Rect.Right = OrgRight;
 
 	pCanvas->Brush->Color = OrgBg;
 	pCanvas->FillRect(Rect);
 
-	char linedata[8192];
-	strcpy( linedata, Line->Message.SubString(1,8191).c_str() );
+	char* linedata = new char[8192];
+	AnsiString l = Line->Message.SubString( 1, 8190 );
+	strcpy( linedata, l.c_str() );
+
 	char * line = linedata;
-	int p = Rect.Left+3;
+	int p = Rect.Left + 3;
 	char * next;
 	char * tag;
 	char * sep;
-	AnsiString TempTag;
+	AnsiString TempTag = "";
 	char ends = 0;
 	bool setfont = false;
 
@@ -1381,6 +1384,8 @@ void __fastcall TMainForm::LogListDrawItem(
 
 		line = next;
 	}
+
+	delete [] linedata;
 
 	Rect.Left = p;
 	pCanvas->FillRect(Rect);
