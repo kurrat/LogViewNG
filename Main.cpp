@@ -1325,101 +1325,122 @@ void __fastcall TMainForm::LogListDrawItem(
 				while( *sep && (*sep!=';') )
 					sep++;
 
-			if( Gleich( tag, "STYLE=", 6 ) )
-			{
-				tag += 6;
-				pCanvas->Font->Style = TFontStyles();
-				if( QPos( tag, "BOLD" ) )
-					pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+				if( (*sep == 0) && patmatch( tag, "CHR=*" ) )
+				{
+					TFontStyles currentStyle = pCanvas->Font->Style;
+					TColor currentFontColor = pCanvas->Font->Color;
+					TColor currentBrushColor = pCanvas->Brush->Color;
 
-				if( QPos( tag, "ITALIC" ) )
-					pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
+					pCanvas->Font->Style = currentStyle;
+					pCanvas->Font->Color = clWhite;
+					pCanvas->Brush->Color = clBlack;
 
-				if( QPos( tag, "UNDERLINE" ) )
-					pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
+					tag += 4;
+					AnsiString c = AnsiString( " " ) + getAsciiCode( AnsiString( tag ).ToInt() ) + " ";
+					pCanvas->TextOut( p, Rect.Top, c.c_str() );
+					p += pCanvas->TextWidth( c );
 
-				if( QPos( tag, "STRIKEOUT" ) )
-					pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
-			}
-			if( Gleich( tag, "/STYLE", 6 ) )
-				pCanvas->Font->Style = TFontStyles();
+					pCanvas->Font->Style = currentStyle;
+					pCanvas->Font->Color = currentFontColor;
+					pCanvas->Brush->Color = currentBrushColor;
+				}
 
-			if( Gleich( tag, "FONT=", 5 ) )
-			{
-				tag += 5;
-				AnsiString Name = AnsiString(tag);
-				if( Name.Pos(">") )
-					Name = Name.SubString( 1, Name.Pos(">") - 1 );
+				if( Gleich( tag, "STYLE=", 6 ) )
+				{
+					tag += 6;
+					pCanvas->Font->Style = TFontStyles();
+					if( QPos( tag, "BOLD" ) )
+						pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
 
-				if( Name.Pos(",") )
-					Name = Name.SubString( 1, Name.Pos(",") - 1 );
+					if( QPos( tag, "ITALIC" ) )
+						pCanvas->Font->Style = pCanvas->Font->Style<< fsItalic;
 
-				pCanvas->Font->Name = Name;
-				setfont = true;
-			}
+					if( QPos( tag, "UNDERLINE" ) )
+						pCanvas->Font->Style = pCanvas->Font->Style<< fsUnderline;
 
-			if( Gleich( tag, "/FONT", 5 ) )
-			{
-				pCanvas->Font->Name = "Arial";
-				setfont = false;
-			}
+					if( QPos( tag, "STRIKEOUT" ) )
+						pCanvas->Font->Style = pCanvas->Font->Style<< fsStrikeOut;
+				}
+				if( Gleich( tag, "/STYLE", 6 ) )
+					pCanvas->Font->Style = TFontStyles();
 
-			if( Gleich( tag, "COLOR=", 6 ) )
-			{
-			  tag += 6;
-			  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
-			  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
-			  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
-			  if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
-			  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
-			  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
-			  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
-			  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
-			  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
-			  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
-			  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
-			  if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
-			  if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
-			  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
-			  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
-			  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
-			  if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
-			  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
-			  if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
-			  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
-			  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
-			  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
-			}
-			if( Gleich( tag, "/COLOR", 6 ) )
-			{
-			  pCanvas->Font->Color = OrgColor;
-			}
-			if( Gleich( tag, "BACKGROUND=", 11 ) )
-			{
-			  tag += 11;
-			  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
-			  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
-			  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
-			  if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
-			  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
-			  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
-			  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
-			  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
-			  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
-			  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
-			  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
-			  if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
-			  if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
-			  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
-			  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
-			  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
-			  if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
-			  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
-			  if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
-			  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
-			  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
-			  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
-			}
+				if( Gleich( tag, "FONT=", 5 ) )
+				{
+					tag += 5;
+					AnsiString Name = AnsiString(tag);
+					if( Name.Pos(">") )
+						Name = Name.SubString( 1, Name.Pos(">") - 1 );
+
+					if( Name.Pos(",") )
+						Name = Name.SubString( 1, Name.Pos(",") - 1 );
+
+					pCanvas->Font->Name = Name;
+					setfont = true;
+				}
+
+				if( Gleich( tag, "/FONT", 5 ) )
+				{
+					pCanvas->Font->Name = "Arial";
+					setfont = false;
+				}
+
+				if( Gleich( tag, "COLOR=", 6 ) )
+				{
+				  tag += 6;
+				  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Font->Color = clAqua;
+				  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Font->Color = clBlack;
+				  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Font->Color = clBlue;
+				  if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Font->Color = clCream;
+				  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Font->Color = clDkGray;
+				  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Font->Color = clFuchsia;
+				  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Font->Color = clGray;
+				  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Font->Color = clGreen;
+				  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Font->Color = clLime;
+				  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Font->Color = clLtGray;
+				  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Font->Color = clMaroon;
+				  if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Font->Color = clMedGray;
+				  if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Font->Color = clMoneyGreen;
+				  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Font->Color = clNavy;
+				  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Font->Color = clOlive;
+				  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Font->Color = clPurple;
+				  if( Gleich( tag, "RED", 3 ) ) pCanvas->Font->Color = clRed;
+				  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Font->Color = clSilver;
+				  if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Font->Color = clSkyBlue;
+				  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Font->Color = clTeal;
+				  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Font->Color = clWhite;
+				  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Font->Color = clYellow;
+				}
+				if( Gleich( tag, "/COLOR", 6 ) )
+				{
+				  pCanvas->Font->Color = OrgColor;
+				}
+				if( Gleich( tag, "BACKGROUND=", 11 ) )
+				{
+				  tag += 11;
+				  if( Gleich( tag, "AQUA", 4 ) ) pCanvas->Brush->Color = clAqua;
+				  if( Gleich( tag, "BLACK", 5 ) ) pCanvas->Brush->Color = clBlack;
+				  if( Gleich( tag, "BLUE", 4 ) ) pCanvas->Brush->Color = clBlue;
+				  if( Gleich( tag, "CREAM", 0 ) ) pCanvas->Brush->Color = clCream;
+				  if( Gleich( tag, "DKGRAY", 6 ) ) pCanvas->Brush->Color = clDkGray;
+				  if( Gleich( tag, "FUCHSIA",7 ) ) pCanvas->Brush->Color = clFuchsia;
+				  if( Gleich( tag, "GRAY", 4 ) ) pCanvas->Brush->Color = clGray;
+				  if( Gleich( tag, "GREEN", 5 ) ) pCanvas->Brush->Color = clGreen;
+				  if( Gleich( tag, "LIME", 4 ) ) pCanvas->Brush->Color = clLime;
+				  if( Gleich( tag, "LTGRAY", 6 ) ) pCanvas->Brush->Color = clLtGray;
+				  if( Gleich( tag, "MAROON", 6 ) ) pCanvas->Brush->Color = clMaroon;
+				  if( Gleich( tag, "MEDGRAY", 7 ) ) pCanvas->Brush->Color = clMedGray;
+				  if( Gleich( tag, "MONEYGREEN", 10 ) ) pCanvas->Brush->Color = clMoneyGreen;
+				  if( Gleich( tag, "NAVY", 4 ) ) pCanvas->Brush->Color = clNavy;
+				  if( Gleich( tag, "OLIVE", 5 ) ) pCanvas->Brush->Color = clOlive;
+				  if( Gleich( tag, "PURPLE", 6 ) ) pCanvas->Brush->Color = clPurple;
+				  if( Gleich( tag, "RED", 3 ) ) pCanvas->Brush->Color = clRed;
+				  if( Gleich( tag, "SILVER", 6 ) ) pCanvas->Brush->Color = clSilver;
+				  if( Gleich( tag, "SKYBLUE", 7 ) ) pCanvas->Brush->Color = clSkyBlue;
+				  if( Gleich( tag, "TEAL", 4 ) ) pCanvas->Brush->Color = clTeal;
+				  if( Gleich( tag, "WHITE", 5 ) ) pCanvas->Brush->Color = clWhite;
+				  if( Gleich( tag, "YELLOW", 6 ) ) pCanvas->Brush->Color = clYellow;
+				}
+
 				if( Gleich( tag, "/BACKGROUND", 11 ) )
 				{
 					pCanvas->Brush->Color = OrgBg;
@@ -1446,6 +1467,112 @@ void __fastcall TMainForm::LogListDrawItem(
 	if( setfont )
 		pCanvas->Font->Name = "Arial";
 }
+//---------------------------------------------------------------------------
+
+char* TMainForm::getAsciiCode( UINT code )
+{
+	switch( code )
+	{
+		case 0:
+			return "NUL"; // Null character
+
+		case 1:
+			return "SOH";	// Start of heading
+
+		case 2:
+			return "STX";	// Start of text
+
+		case 3:
+			return "ETX";	// End of text
+
+		case 4:
+			return "EOT";	// End of transmission
+
+		case 5:
+			return "ENQ";	// Enquiry, goes with ACK; old HP flow control
+
+		case 6:
+			return "ACK";	// Acknowledge, clears ENQ logon hand
+
+		case 7:
+			return "BEL";	// Bell, rings the bell...
+
+		case 8:
+			return "BS";	// Backspace
+
+		case 9:
+			return "HT";	// Horizontal tab
+
+		case 10:
+			return "LF";	// Line Feed
+
+		case 11:
+			return "VT";	// Vertical tab
+
+		case 12:
+			return "FF";	// Form Feed, page eject
+
+		case 13:
+			return "CR";	// Carriage Return
+
+		case 14:
+			return "SO";	// Shift Out
+
+		case 15:
+			return "SI";	// Shift In
+
+		case 16:
+			return "DLE";	// Data link escape
+
+		case 17:
+			return "DC1";	// Device control 1
+
+		case 18:
+			return "DC2";	// Device control 2
+
+		case 19:
+			return "DC3";	// Device control 3
+
+		case 20:
+			return "DC4";	// Device control 4
+
+		case 21:
+			return "NAK";	// Negative acknowledge
+
+		case 22:
+			return "SYN";	// Synchronous idle
+
+		case 23:
+			return "ETB";	// End transmission block
+
+		case 24:
+			return "CAN";	// Cancel
+
+		case 25:
+			return "EM";	// End of medium, Control-Y interrupt
+
+		case 26:
+			return "SUB";	// Substitute
+
+		case 27:
+			return "ESC";	// Escape, next character is not echoed
+
+		case 28:
+			return "FS";	// File separator
+
+		case 29:
+			return "GS";	// Group separator
+
+		case 30:
+			return "RS";	// Record separator
+
+		case 31:
+			return "US";	// Unit separator
+	}
+
+	return "";
+}
+
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::ScrollVChange(TObject *Sender)

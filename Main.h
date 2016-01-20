@@ -196,6 +196,7 @@ private:	// Anwender-Deklarationen
 
 		void SetSearchPath( AnsiString FN );
 		void SetStyle( AnsiString style );
+		char* getAsciiCode( UINT code );
 
 public:		// Anwender-Deklarationen
         __fastcall TMainForm(TComponent* Owner);

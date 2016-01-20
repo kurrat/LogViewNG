@@ -320,8 +320,6 @@ object MainForm: TMainForm
         Align = alClient
         ItemHeight = 13
         TabOrder = 1
-        ExplicitTop = 88
-        ExplicitHeight = 261
       end
     end
     object Panel6: TPanel
@@ -364,7 +362,7 @@ object MainForm: TMainForm
       Left = 1159
       Top = 1
       Width = 23
-      Height = 22
+      Height = 23
       Align = alRight
       AutoSize = True
       Picture.Data = {
@@ -444,7 +442,6 @@ object MainForm: TMainForm
       About = 
         'Version 1.0, 2001'#174' Mats Asplund, EMail: masprod@telia.com, Site:' +
         ' http://go.to/masdp'
-      ExplicitHeight = 23
     end
     object Progress: TProgressBar
       Left = 1
