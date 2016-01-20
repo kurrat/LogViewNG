@@ -224,6 +224,7 @@ object MainForm: TMainForm
       ParentShowHint = False
       ShowHint = True
       TabOrder = 12
+      OnClick = chkFollowClick
     end
     object btnEnd: TBitBtn
       Left = 1051
@@ -270,7 +271,6 @@ object MainForm: TMainForm
     Width = 120
     Height = 650
     Align = alLeft
-    Caption = 'Panel2'
     TabOrder = 1
     object Splitter2: TSplitter
       Left = 1
@@ -320,6 +320,8 @@ object MainForm: TMainForm
         Align = alClient
         ItemHeight = 13
         TabOrder = 1
+        ExplicitTop = 88
+        ExplicitHeight = 261
       end
     end
     object Panel6: TPanel

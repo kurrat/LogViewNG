@@ -188,7 +188,11 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("WARNING",dsString)->String = "background=yellow;color=black;style=bold";
 	LogStyles->Use("ERROR",dsString)->String = "background=red;color=white;style=bold";
 	LogStyles->Use("IDLE",dsString)->String = "background=white;color=black;style=bold";
+
 	LogStyles->Use("DEVICESTATUS",dsString)->String = "background=blue;color=white;style=bold";
+	LogStyles->Use("DEVICEINFO",dsString)->String = "background=silver;color=black;/style";
+	LogStyles->Use("DEVICEMARK",dsString)->String = "background=silver;color=red;style=bold";
+	LogStyles->Use("LOGSTYLEDEF",dsString)->String = "background=white;color=black;/style";
 
 	LogStyles->Use("TRACE",dsString)->String = "color=teal";
 	LogStyles->Use("MESSAGE",dsString)->String = "color=yellow;background=black";
@@ -211,12 +215,12 @@ void TMainForm::CreateLogStyles()
 		for( int i=0; i<L->Count; i++ )
 		{
 			AnsiString line = L->Strings[i];
-			int p = line.Pos("<");
+			int p = line.Pos( "<" );
 			if( p )
 			{
-				AnsiString name  = line.SubString(1,p-1);
-				AnsiString value = line.SubString(p+1,line.Length()-p-1);
-				LogStyles->Use(name.UpperCase(),dsString)->String = value;
+				AnsiString name  = line.SubString( 1, p- 1 );
+				AnsiString value = line.SubString( p + 1, line.Length() - p - 1 );
+				LogStyles->Use( name.UpperCase(), dsString)->String = value;
 			}
 		}
 		delete L;
@@ -1154,7 +1158,12 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 			Line = Line->NextLine;
 		}
 		else
+		{
+			TColor OrgBg = PaintBox->Canvas->Brush->Color;
+			PaintBox->Canvas->Brush->Color = clMedGray;
 			PaintBox->Canvas->FillRect( Rect );
+			PaintBox->Canvas->Brush->Color = OrgBg;
+		}
 
 		TopPos = Rect.Bottom;
 	}
@@ -2146,6 +2155,13 @@ void __fastcall TMainForm::btnEndClick(TObject *Sender)
 	PaintBoxPaint( Sender );
 
 	ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::chkFollowClick(TObject *Sender)
+{
+	if( !chkFollow->Checked )
+		ledActive->State = lsOFF;
 }
 //---------------------------------------------------------------------------
 

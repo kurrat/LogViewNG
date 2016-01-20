@@ -1,9 +1,9 @@
 object UsrLogForm: TUsrLogForm
   Left = 95
   Top = 117
-  Width = 625
-  Height = 459
   Caption = 'User Log Styles'
+  ClientHeight = 421
+  ClientWidth = 609
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -15,8 +15,8 @@ object UsrLogForm: TUsrLogForm
   TextHeight = 13
   object Panel1: TPanel
     Left = 0
-    Top = 360
-    Width = 617
+    Top = 349
+    Width = 609
     Height = 72
     Align = alBottom
     TabOrder = 0
@@ -65,8 +65,8 @@ object UsrLogForm: TUsrLogForm
   object Memo1: TMemo
     Left = 0
     Top = 0
-    Width = 617
-    Height = 360
+    Width = 609
+    Height = 349
     Align = alClient
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -76,6 +76,7 @@ object UsrLogForm: TUsrLogForm
     Lines.Strings = (
       'Debug<color=maroon;style=italic;/background>')
     ParentFont = False
+    ScrollBars = ssVertical
     TabOrder = 1
   end
 end

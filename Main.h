@@ -128,6 +128,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall Copper1Click(TObject *Sender);
 	void __fastcall followTimerTimer(TObject *Sender);
 	void __fastcall btnEndClick(TObject *Sender);
+	void __fastcall chkFollowClick(TObject *Sender);
 
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
