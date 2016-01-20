@@ -362,7 +362,7 @@ object MainForm: TMainForm
       Left = 1159
       Top = 1
       Width = 23
-      Height = 23
+      Height = 22
       Align = alRight
       AutoSize = True
       Picture.Data = {
@@ -442,6 +442,7 @@ object MainForm: TMainForm
       About = 
         'Version 1.0, 2001'#174' Mats Asplund, EMail: masprod@telia.com, Site:' +
         ' http://go.to/masdp'
+      ExplicitHeight = 23
     end
     object Progress: TProgressBar
       Left = 1
@@ -475,6 +476,7 @@ object MainForm: TMainForm
       Font.Style = []
       ParentColor = False
       ParentFont = False
+      OnClick = PaintBoxClick
       OnPaint = PaintBoxPaint
       ExplicitLeft = 9
       ExplicitTop = 9

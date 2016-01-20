@@ -134,6 +134,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall chkFollowClick(TObject *Sender);
 	void __fastcall Name1Click(TObject *Sender);
 	void __fastcall Number1Click(TObject *Sender);
+	void __fastcall PaintBoxClick(TObject *Sender);
 
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;

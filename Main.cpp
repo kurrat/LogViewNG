@@ -2322,3 +2322,9 @@ void __fastcall TMainForm::Number1Click(TObject *Sender)
 }
 //---------------------------------------------------------------------------
 
+void __fastcall TMainForm::PaintBoxClick(TObject *Sender)
+{
+	ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
