@@ -23,7 +23,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		{
 			AnsiString style = reg->ReadString( "Style" );
 			if( style == "" )
-				style = "Windows10";
+				style = "Copper";
 
 			Application->Title = "Tecan Integration Group Log Viewer";
 		TStyleManager::TrySetStyle( style );

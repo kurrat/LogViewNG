@@ -663,6 +663,22 @@ object MainForm: TMainForm
         OnClick = Copper1Click
       end
     end
+    object CharMode1: TMenuItem
+      Caption = 'Char Mode'
+      object Name1: TMenuItem
+        AutoCheck = True
+        Caption = 'Name'
+        Checked = True
+        RadioItem = True
+        OnClick = Name1Click
+      end
+      object Number1: TMenuItem
+        AutoCheck = True
+        Caption = 'Number'
+        RadioItem = True
+        OnClick = Number1Click
+      end
+    end
   end
   object SaveDialog: TSaveDialog
     DefaultExt = 'rtf'

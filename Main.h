@@ -86,6 +86,9 @@ __published:	// Von der IDE verwaltete Komponenten
 		TPaintBox *PaintBox;
 		TmLED *ledActive;
 		TBitBtn *btnEnd;
+	TMenuItem *CharMode1;
+	TMenuItem *Name1;
+	TMenuItem *Number1;
 
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
@@ -129,6 +132,8 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall followTimerTimer(TObject *Sender);
 	void __fastcall btnEndClick(TObject *Sender);
 	void __fastcall chkFollowClick(TObject *Sender);
+	void __fastcall Name1Click(TObject *Sender);
+	void __fastcall Number1Click(TObject *Sender);
 
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
@@ -196,7 +201,7 @@ private:	// Anwender-Deklarationen
 
 		void SetSearchPath( AnsiString FN );
 		void SetStyle( AnsiString style );
-		char* getAsciiCode( UINT code );
+		AnsiString getAsciiCode( UINT code );
 
 public:		// Anwender-Deklarationen
         __fastcall TMainForm(TComponent* Owner);

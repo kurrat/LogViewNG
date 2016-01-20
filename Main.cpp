@@ -153,7 +153,9 @@ void __fastcall TMainForm::SubClassWndProc(Messages::TMessage &Message)
 void TMainForm::CreateLogStyles()
 {
 	// standard log styles
-	LogStyles = new DataStore("LOGSTYLES",dsCollection);
+	LogStyles = new DataStore( "LOGSTYLES", dsCollection );
+	LogStyles->Sort();
+
 	LogStyles->Use("ERROR",dsString)->String = "color=red;background=ltgray;style=bold";
 	LogStyles->Use("WARNING",dsString)->String = "color=black;background=yellow";
 	LogStyles->Use("EXCEPTION",dsString)->String = "color=black;background=red;style=bold";
@@ -192,7 +194,7 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("DEVICESTATUS",dsString)->String = "background=blue;color=white;style=bold";
 	LogStyles->Use("DEVICEINFO",dsString)->String = "background=silver;color=black;/style";
 	LogStyles->Use("DEVICEMARK",dsString)->String = "background=silver;color=red;style=bold";
-	LogStyles->Use("LOGSTYLEDEF",dsString)->String = "background=white;color=black;/style";
+	LogStyles->Use("LOGSTYLEDEF",dsString)->String = "background=skyblue;color=black;/style";
 
 	LogStyles->Use("TRACE",dsString)->String = "color=teal";
 	LogStyles->Use("MESSAGE",dsString)->String = "color=yellow;background=black";
@@ -205,8 +207,6 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("GEMINIOK",dsString)->String = "color=green;style=bold";
 	LogStyles->Use("GEMININOK",dsString)->String = "color=red;style=bold";
 	LogStyles->Use("GEMINIERROR",dsString)->String = "color=black;background=red;style=bold";
-
-	LogStyles->Sort();
 
 	if( FileExists( StyleFile ) )
 	{
@@ -523,6 +523,22 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 							Line.Delete( 1, p + 24 );
 						}
 
+						lineno++;
+
+						if( lineno < 3000 )
+						{
+							if( patmatch( Line.c_str(), "<logstyledef>", true ) )
+							{
+								Line.Delete( 1, 13 );
+								int p = Line.Pos( "<" );
+								int p2 = Line.Pos( ">" );
+								AnsiString tagName = Line.SubString( 1, p - 1 ).UpperCase();
+								AnsiString tagValue = Line.SubString( p + 1, p2 - p - 1 );
+								LogStyles->Use( tagName, dsString )->String = tagValue;
+								// Line = "";
+							}
+						}
+
 						lineLength = Line.Length();
 						if( lineLength > 0 )
 						{
@@ -577,7 +593,6 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 
 							if( cll > 0 )
 							{
-								lineno++;
 								Base = AddEntry( Base, lineno, Thread, Time, Line, CRCOK, ThreadName );
 
 								if( ( lineno & 4095 ) == 0 )
@@ -1333,11 +1348,11 @@ void __fastcall TMainForm::LogListDrawItem(
 
 					pCanvas->Font->Style = currentStyle;
 					pCanvas->Font->Color = clWhite;
-					pCanvas->Brush->Color = clBlack;
+					pCanvas->Brush->Color = clGray;
 
 					tag += 4;
-					AnsiString c = AnsiString( " " ) + getAsciiCode( AnsiString( tag ).ToInt() ) + " ";
-					pCanvas->TextOut( p, Rect.Top, c.c_str() );
+					UnicodeString c = " " + getAsciiCode( AnsiString( tag ).ToInt() ) + " ";
+					pCanvas->TextOut( p, Rect.Top, c );
 					p += pCanvas->TextWidth( c );
 
 					pCanvas->Font->Style = currentStyle;
@@ -1469,8 +1484,11 @@ void __fastcall TMainForm::LogListDrawItem(
 }
 //---------------------------------------------------------------------------
 
-char* TMainForm::getAsciiCode( UINT code )
+AnsiString TMainForm::getAsciiCode( UINT code )
 {
+	if( Number1->Checked )
+		return AnsiString( code );
+
 	switch( code )
 	{
 		case 0:
@@ -1570,7 +1588,7 @@ char* TMainForm::getAsciiCode( UINT code )
 			return "US";	// Unit separator
 	}
 
-	return "";
+	return AnsiString( code );
 }
 
 //---------------------------------------------------------------------------
@@ -2289,6 +2307,18 @@ void __fastcall TMainForm::chkFollowClick(TObject *Sender)
 {
 	if( !chkFollow->Checked )
 		ledActive->State = lsOFF;
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Name1Click(TObject *Sender)
+{
+	PaintBoxPaint( 0 );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Number1Click(TObject *Sender)
+{
+	PaintBoxPaint( 0 );
 }
 //---------------------------------------------------------------------------
 
