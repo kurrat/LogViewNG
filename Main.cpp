@@ -292,15 +292,14 @@ long filesize(FILE *stream)
 }
 //---------------------------------------------------------------------------
 
-void TMainForm::LoadLogFile( AnsiString FileName )
+void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 {
 	const int bufSize = 32768;
-	char buf[bufSize];
+	char* buf = 0;
 	DWORD len;
 	LastTopLine = 0;
 
 	double t0 = Now();
-	int step = 0;
 	try
 	{
 		_loading = true;
@@ -310,15 +309,15 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 			FILE * TheFile = fopen( FileName.c_str(), "rt" );
 			if( TheFile )
 			{
-				step = 10;
-
-				//SL->LoadFromFile( FileName );
-				//int Count = SL->Count;
-				int Count = filesize( TheFile ) / 80;
+				int Count = filesize( TheFile );
 				Progress->Max = Count;
 				Progress->Position = 0;
+
+				buf = new char[bufSize];
+
 				// bestehende Daten löschen
 				ClearList();
+
 				// now parse the logfile
 				LogEntry * Base = LogData;
 				AnsiString Line,t,h;
@@ -328,7 +327,8 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 				AnsiString Time = "";
 				int lineno = 0;
 				LastTopLine = 0;
-				int maxlinelength = 0;
+				maxlinelength = 0;
+				readBytes = 0;
 
 				Threads->Type = dsEmpty;
 				Threads->Type = dsCollection;
@@ -349,10 +349,10 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 				DWORD CRC = 0;
 				bool CRCOK;
 				DWORD CRCCheck;
-				bool AddLine;
 				bool GeminiCheck = true;
 				bool IsGemini = false;
 				int curline = 0;
+				int lineLength = 0;
 
 				while ( !feof( TheFile ) )
 				{
@@ -360,25 +360,13 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 					if( fgets( buf, bufSize - 1, TheFile ) )
 					{
 						if( GeminiCheck )
-						{
-							if( patpos(buf," Gemini, Version [1-9].[0-9]") )
+							if( patpos( buf, " Gemini, Version [1-9].[0-9]" ) || patpos( buf, " EVOware, Version [1-9]" ) )
 							{
 								IsGemini = true;
 								GeminiCheck = false;
 							}
 							if( ++curline > 10 )
 								GeminiCheck = false;
-						}
-						if( GeminiCheck )
-						{
-							if( patpos(buf," EVOware, Version [1-9]") )
-							{
-								IsGemini = true;
-								GeminiCheck = false;
-							}
-							if( ++curline > 10 )
-								GeminiCheck = false;
-						}
 
 						// find position of CRC or line end
 						if( IsGemini )
@@ -421,7 +409,7 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 							if( patpos(buf,"           [*] [A-Z][1-9],") )
 								pre = "<GEMINIERROR>";
 
-							Line = pre + Line.SubString(1,Line.Length()-1);
+							Line = pre + Line.SubString( 1, Line.Length() - 1 );
 							CRCOK = true;
 						}
 						else
@@ -429,7 +417,6 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 							ch = buf;
 							if( *ch )
 							{
-								step = 20;
 								// neu CRC von hinten suchen
 								ch = StrEnd( ch );
 								while( ( ch > buf ) && ( *ch != 2 ) )
@@ -458,7 +445,6 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 									*ch = 0;
 								}
 
-								step = 30;
 								if( CRCData )
 								{
 									CRC ^= len;
@@ -481,13 +467,11 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 							}
 						}
 
-						step = 40;
-						//Line = SL->Strings[i];
 						p = Line.Pos(" : ");
 
 						if( ( p > 0 ) && ( p < 30 ) )
 						{
-							t = Line.SubString(1,p-1);
+							t = Line.SubString( 1, p - 1 );
 							if( patmatch( t.c_str(), "[0-9|1-10]", false ) )
 							{
 								Thread = t.ToInt();
@@ -502,18 +486,18 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 									Threads->Use( ThreadName, dsBool )->Bool = true;
 								}
 							}
-							Time = Line.SubString(p+3,19);
-							Line.Delete(1,p+24);
+							Time = Line.SubString( p + 3, 19 );
+							Line.Delete( 1, p + 24 );
 						}
 
-						step = 50;
-						AddLine = Line.Length() > 0;
-						if( AddLine )
+						lineLength = Line.Length();
+						if( lineLength > 0 )
 						{
-							int cll = 0;
+							readBytes += lineLength + 12;
+							int cll = lineLength;
+
 							if( Thread != LastThread )
 							{
-								step = 60;
 								T = ThreadNames->Get( t );
 								if( !T )
 									ThreadName = "." + t;
@@ -521,18 +505,16 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 									ThreadName = T->String;
 
 								int p;
-								UL = Line.UpperCase();
-								if( (p=UL.Pos("<THREADDEF>")) > 0 )
+								if( ( p = Line.Pos( "<threaddef>" ) ) > 0 )
 								{
-									ThreadName = Line.SubString(p+11,15);
+									ThreadName = Line.SubString( p + 11, 15 );
 									if( ThreadName.Length() == 0 )
 										ThreadName = "unknown";
 
 									Line.Delete( p, 9000 );
 									cll = Line.Length();
-									AddLine =  cll > 0;
 								}
-								if( ThreadName.SubString(1,1) != "." )
+								if( ThreadName.SubString( 1, 1 ) != "." )
 									LastThread = Thread;
 								else
 									LastThread = 0;
@@ -542,33 +524,26 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 							}
 							else
 							{
-								step = 70;
-								UL = Line.UpperCase();
-								if( (p=UL.Pos("<THREADDEF>")) > 0 )
+								if( ( p = Line.Pos( "<threaddef>" ) ) > 0 )
 								{
-									ThreadName = Line.SubString(p+11,15);
+									ThreadName = Line.SubString( p + 11, 15 );
 									if( ThreadName.Length() == 0 )
 										ThreadName = "unknown";
 
 									Line.Delete( p, 9000 );
 									cll = Line.Length();
-									AddLine =  cll > 0;
 									ThreadNames->Use( t, dsString )->String = ThreadName;
 									Threads->Use( ThreadName, dsBool )->Bool = true;
 								}
 							}
 
-							if( AddLine )
+							if( cll > 0 )
 							{
-								step = 80;
 								lineno++;
 								Base = AddEntry( Base, lineno, Thread, Time, Line, CRCOK, ThreadName );
 
-								if( (lineno & 15) == 0 )
-									Progress->Position = lineno;
-
-								if( !cll )
-									cll = Line.Length();
+								if( ( lineno & 4095 ) == 0 )
+									Progress->Position = readBytes;
 
 								if( cll > maxlinelength )
 									maxlinelength = cll;
@@ -577,34 +552,35 @@ void TMainForm::LoadLogFile( AnsiString FileName )
 					}
 				}
 
-				step = 90;
+				fclose(TheFile);
+				LoadedLogFile = FileName;
+				statusPanel->Caption = "File " + FileName + " loaded in " + FormatDateTime( "nn:ss.zzz", Now() - t0 );
+
 				Progress->Position = 0;
 				ScrollV->Position = 0;
+				ScrollV->Invalidate();
 				ScrollH->Position = 0;
 				ScrollH->Max = maxlinelength;
 				PrepareThreadList();
 				PaintBox->Invalidate();
+
 				MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
 				SetSearchPath( FileName );
 			}
 			else
 				MessageBeep(0);
-
-			step = 100;
-			fclose(TheFile);
 		}
-		LoadedLogFile = FileName;
 		_loading = false;
-		ScrollV->Invalidate();
-
-		statusPanel->Caption = "File " + FileName + " loaded in " + FormatDateTime( "nn:ss.zzz", Now() - t0 );
 	}
 	catch( Exception &E )
 	{
-		statusPanel->Caption = "Error while loading log file: " + E.Message + " in step " + AnsiString( step );
+		statusPanel->Caption = "Error while loading log file: " + E.Message;
 		AnsiString lineBuf = AnsiString( buf ).SubString( 1, len );
-		ShowMessage( "Error while loading log file: " + E.Message + " in step " + AnsiString( step ) + " with data: " + lineBuf + " length: " + len );
+		ShowMessage( "Error while loading log file: " + E.Message + " with data: " + lineBuf + " length: " + len );
 	}
+
+	if( buf )
+		delete [] buf;
 }
 //---------------------------------------------------------------------------
 void TMainForm::PrepareThreadList()
@@ -1861,10 +1837,12 @@ void __fastcall TMainForm::btnFindInFilesClick(TObject *Sender)
 	FSearchString = txtSearch->Text;
 	FileList->Items->Clear();
 	FileList->Items->BeginUpdate();
+	double t0 = Now();
 	int found = SearchFolder( BaseDir, "", FSearchString.UpperCase().c_str(), FileList->Items, chkSub->Checked );
+	double t1 = Now();
 	FileList->Items->EndUpdate();
 	SearchStatus->Close();
-	statusPanel->Caption = "Search finished, " + AnsiString(found) + " files found";
+	statusPanel->Caption = "Search finished, " + AnsiString(found) + " files found in " + FormatDateTime( "nn:ss.zzz", t1 - t0 );
 	MessageBeep(0);
 }
 //---------------------------------------------------------------------------

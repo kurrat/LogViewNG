@@ -79,6 +79,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	TMenuItem *Windows101;
 	TMenuItem *Carbon1;
 	TDropWatch *DropWatch1;
+	TCheckBox *chkFollow;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -135,22 +136,43 @@ private:	// Anwender-Deklarationen
 		AnsiString LoadedLogFile;
 		bool _loading;
 		bool DoIgnoreStyle;
-		
+		int maxlinelength;
+		int readBytes;
+
 		void ClearList();
-        LogEntry * AddEntry( LogEntry * Base, int Line, int Thread, AnsiString Time,
-                     AnsiString& Message, bool CRCOK, AnsiString ThreadName);
-        void PrepareEdit(TStringList * SL);
-        void PrepareThreadList();
-        void PrepareIgnoreList();
-        void FilterLogfile();
-        void LoadLogFile( AnsiString FileName );
-        AnsiString __fastcall FormatMessage( AnsiString &Msg );
-        void __fastcall LogListDrawItem(TCanvas *Control, LogEntry * Line,
-                     AnsiString &ThreadName, int FirstChar, TRect &Rect);
-        void CreateLogStyles();
-        void __fastcall SubClassWndProc(Messages::TMessage &Message);
-        int SearchFolder( AnsiString BaseFolder, AnsiString SubFolder, char * pat,
-                   TStrings * List, bool SubDir );
+		LogEntry * AddEntry(
+			LogEntry * Base,
+			int Line,
+			int Thread,
+			AnsiString Time,
+			AnsiString& Message,
+			bool CRCOK,
+			AnsiString ThreadName );
+
+		void PrepareEdit(TStringList * SL);
+		void PrepareThreadList();
+		void PrepareIgnoreList();
+		void FilterLogfile();
+		void LoadLogFile( AnsiString FileName, unsigned int offset = 0 );
+		AnsiString __fastcall FormatMessage( AnsiString &Msg );
+
+		void __fastcall LogListDrawItem(
+			TCanvas *Control,
+			LogEntry * Line,
+			AnsiString &ThreadName,
+			int FirstChar,
+			TRect &Rect );
+
+		void CreateLogStyles();
+		void __fastcall SubClassWndProc(Messages::TMessage &Message);
+
+		int SearchFolder(
+			AnsiString BaseFolder,
+			AnsiString SubFolder,
+			char * pat,
+			TStrings * List,
+			bool SubDir );
+
 		void SetSearchPath( AnsiString FN );
 		void SetStyle( AnsiString style );
 

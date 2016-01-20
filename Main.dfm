@@ -87,7 +87,7 @@ object MainForm: TMainForm
       OnClick = btnSearchClick
     end
     object btnSearchNext: TButton
-      Left = 638
+      Left = 637
       Top = 8
       Width = 65
       Height = 25
@@ -203,6 +203,17 @@ object MainForm: TMainForm
       ShowHint = True
       TabOrder = 11
       OnClick = btnErrorClick
+    end
+    object chkFollow: TCheckBox
+      Left = 996
+      Top = 12
+      Width = 49
+      Height = 17
+      Hint = 'search also in sub folders'
+      Caption = 'follow'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 12
     end
   end
   object Panel2: TPanel
@@ -427,7 +438,7 @@ object MainForm: TMainForm
       object chkSub: TCheckBox
         Left = 144
         Top = 12
-        Width = 97
+        Width = 49
         Height = 17
         Hint = 'search also in sub folders'
         Caption = 'sub'
@@ -461,8 +472,8 @@ object MainForm: TMainForm
     end
   end
   object MainMenu: TMainMenu
-    Left = 264
-    Top = 128
+    Left = 240
+    Top = 112
     object File1: TMenuItem
       Caption = 'File'
       object Open: TMenuItem
@@ -517,13 +528,13 @@ object MainForm: TMainForm
     FileName = '*.rtf'
     Filter = 'Rich Text Files|*.rtf'
     Title = 'Save formatted logfile'
-    Left = 328
-    Top = 176
+    Left = 240
+    Top = 208
   end
   object StartUp: TTimer
     OnTimer = StartUpTimer
-    Left = 332
-    Top = 129
+    Left = 244
+    Top = 161
   end
   object OpenDialog: TFileOpenDialog
     DefaultExtension = '*.log'
@@ -535,8 +546,8 @@ object MainForm: TMainForm
       end>
     Options = []
     Title = 'Open Logfile'
-    Left = 264
-    Top = 176
+    Left = 240
+    Top = 256
   end
   object SearchFolderDialog: TFileOpenDialog
     FavoriteLinks = <>
@@ -544,14 +555,14 @@ object MainForm: TMainForm
     OkButtonLabel = 'Use Folder'
     Options = [fdoPickFolders]
     Title = 'Logfile Folder'
-    Left = 264
-    Top = 240
+    Left = 240
+    Top = 304
   end
   object DropWatch1: TDropWatch
     WatchControl = Panel4
     Enabled = True
     OnFilesDropped = DropWatch1FilesDropped
-    Left = 376
-    Top = 240
+    Left = 240
+    Top = 352
   end
 end
