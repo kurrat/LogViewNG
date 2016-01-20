@@ -79,7 +79,7 @@ void __fastcall TMainForm::FormCreate(TObject *Sender)
 	Footer  = "}}\n";
 
 	StyleFile = ParamStr(0);
-	StyleFile = StyleFile.SubString(1,StyleFile.Length()-3) + ".style.txt";
+	StyleFile = StyleFile.SubString( 1, StyleFile.Length() - 3 ) + ".style.txt";
 
 	CreateLogStyles();
 
@@ -617,7 +617,8 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 				}
 
 				ScrollV->Invalidate();
-				PaintBox->Invalidate();
+				_loading = false;
+				PaintBoxPaint( 0 );
 			}
 			else
 			{
@@ -1452,7 +1453,7 @@ void __fastcall TMainForm::ThreadBoxClickCheck(TObject *Sender)
 	}
 
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
@@ -1466,7 +1467,7 @@ void __fastcall TMainForm::SelectAll1Click(TObject *Sender)
 	}
 
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 }
 //---------------------------------------------------------------------------
 
@@ -1479,7 +1480,7 @@ void __fastcall TMainForm::SelectNone1Click(TObject *Sender)
 	}
 
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 }
 //---------------------------------------------------------------------------
 
@@ -1492,7 +1493,7 @@ void __fastcall TMainForm::RevertSelection1Click(TObject *Sender)
 	}
 
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 }
 //---------------------------------------------------------------------------
 
@@ -1513,7 +1514,7 @@ void __fastcall TMainForm::StartUpTimer(TObject *Sender)
 
 void __fastcall TMainForm::ScrollHChange(TObject *Sender)
 {
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 }
 //---------------------------------------------------------------------------
 
@@ -1528,7 +1529,7 @@ void __fastcall TMainForm::btnSearchClick(TObject *Sender)
 		if( patpos( S.c_str(), Search.c_str() ) )
 		{
 			ScrollV->Position = FindLine->LineIdx;
-			PaintBox->Invalidate();
+			PaintBoxPaint( Sender );
 			return;
 		}
 		FindLine = FindLine->NextLine;
@@ -1550,7 +1551,7 @@ void __fastcall TMainForm::btnSearchNextClick(TObject *Sender)
 		if( patpos( S.c_str(), Search.c_str() ) )
 		{
 			ScrollV->Position = FindLine->LineIdx;
-			PaintBox->Invalidate();
+			PaintBoxPaint( Sender );
 			return;
 		}
 		FindLine = FindLine->NextLine;
@@ -1579,7 +1580,7 @@ void __fastcall TMainForm::btnUserLogStylesClick(TObject *Sender)
 		UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
 		delete LogStyles;
 		CreateLogStyles();
-		PaintBox->Invalidate();
+		PaintBoxPaint( Sender );
 	}
 	else
 	{
@@ -1605,7 +1606,7 @@ void __fastcall TMainForm::StyleBoxClickCheck(TObject *Sender)
 		}
 	}
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
   	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
@@ -1866,7 +1867,7 @@ void __fastcall TMainForm::FindListClick(TObject *Sender)
 			if( Line->Line >= lnr )
 			{
 				ScrollV->Position = Line->LineIdx;
-				PaintBox->Invalidate();
+				PaintBoxPaint( Sender );
 				return;
 			}
 			Line = Line->NextLine;
@@ -2069,7 +2070,7 @@ void __fastcall TMainForm::btnErrorClick(TObject *Sender)
 void __fastcall TMainForm::chkIgnoreClick(TObject *Sender)
 {
 	FilterLogfile();
-	PaintBox->Invalidate();
+	PaintBoxPaint( Sender );
 	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
@@ -2089,6 +2090,12 @@ void __fastcall TMainForm::Windows101Click(TObject *Sender)
 void __fastcall TMainForm::Carbon1Click(TObject *Sender)
 {
 	SetStyle( "Carbon" );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Copper1Click(TObject *Sender)
+{
+	SetStyle( "Copper" );
 }
 //---------------------------------------------------------------------------
 

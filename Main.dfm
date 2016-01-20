@@ -272,7 +272,6 @@ object MainForm: TMainForm
     Align = alLeft
     Caption = 'Panel2'
     TabOrder = 1
-    ExplicitHeight = 654
     object Splitter2: TSplitter
       Left = 1
       Top = 293
@@ -290,7 +289,6 @@ object MainForm: TMainForm
       Align = alBottom
       Caption = 'Panel5'
       TabOrder = 0
-      ExplicitTop = 303
       object Panel8: TPanel
         Left = 1
         Top = 1
@@ -332,7 +330,6 @@ object MainForm: TMainForm
       Align = alClient
       Caption = 'Panel6'
       TabOrder = 1
-      ExplicitHeight = 296
       object ThreadBox: TCheckListBox
         Left = 1
         Top = 25
@@ -342,7 +339,6 @@ object MainForm: TMainForm
         Align = alClient
         ItemHeight = 13
         TabOrder = 0
-        ExplicitHeight = 270
       end
       object Panel7: TPanel
         Left = 1
@@ -457,7 +453,6 @@ object MainForm: TMainForm
       Smooth = True
       Step = 1
       TabOrder = 0
-      ExplicitHeight = 18
     end
   end
   object Panel4: TPanel
@@ -467,7 +462,6 @@ object MainForm: TMainForm
     Height = 650
     Align = alClient
     TabOrder = 3
-    ExplicitHeight = 654
     object PaintBox: TPaintBox
       Left = 1
       Top = 1
@@ -496,7 +490,6 @@ object MainForm: TMainForm
       PageSize = 0
       TabOrder = 0
       OnChange = ScrollHChange
-      ExplicitTop = 637
     end
     object ScrollV: TScrollBar
       Left = 739
@@ -509,7 +502,6 @@ object MainForm: TMainForm
       PageSize = 20
       TabOrder = 1
       OnChange = ScrollVChange
-      ExplicitHeight = 636
     end
   end
   object pnlSearch: TPanel
@@ -519,7 +511,6 @@ object MainForm: TMainForm
     Height = 650
     Align = alRight
     TabOrder = 4
-    ExplicitHeight = 654
     object Splitter4: TSplitter
       Left = 1
       Top = 323
@@ -606,7 +597,6 @@ object MainForm: TMainForm
       OnClick = FindListClick
       OnDrawItem = FindListDrawItem
       OnKeyPress = FindListKeyPress
-      ExplicitTop = 330
     end
     object FileList: TListBox
       Left = 1
@@ -617,7 +607,6 @@ object MainForm: TMainForm
       ItemHeight = 13
       TabOrder = 2
       OnClick = FileListClick
-      ExplicitHeight = 254
     end
   end
   object MainMenu: TMainMenu
@@ -663,12 +652,16 @@ object MainForm: TMainForm
         OnClick = Windows1Click
       end
       object Windows101: TMenuItem
-        Caption = 'Windows10'
+        Caption = 'Windows 10'
         OnClick = Windows101Click
       end
       object Carbon1: TMenuItem
         Caption = 'Carbon'
         OnClick = Carbon1Click
+      end
+      object Copper1: TMenuItem
+        Caption = 'Copper'
+        OnClick = Copper1Click
       end
     end
   end

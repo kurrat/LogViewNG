@@ -25,7 +25,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			if( style == "" )
 				style = "Windows10";
 
-			TStyleManager::TrySetStyle( style );
+			Application->Title = "Tecan Integration Group Log Viewer";
+		TStyleManager::TrySetStyle( style );
 		}
 
 		reg->CloseKey();

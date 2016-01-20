@@ -32,7 +32,7 @@ __published:	// Von der IDE verwaltete Komponenten
         TMenuItem *Exit;
         TMenuItem *Open;
         TSaveDialog *SaveDialog;
-	TPanel *statusPanel;
+		TPanel *statusPanel;
         TPanel *Panel4;
         TScrollBar *ScrollH;
         TScrollBar *ScrollV;
@@ -68,23 +68,25 @@ __published:	// Von der IDE verwaltete Komponenten
         TListBox *FileList;
         TCheckBox *chkSub;
         TButton *btnSyntax;
-	TBitBtn *btnExceptions;
-	TBitBtn *btnWarnings;
-	TBitBtn *btnError;
-	TCheckBox *chkIgnore;
-	TProgressBar *Progress;
-	TFileOpenDialog *OpenDialog;
-	TFileOpenDialog *SearchFolderDialog;
-	TMenuItem *Style1;
-	TMenuItem *Windows1;
-	TMenuItem *Windows101;
-	TMenuItem *Carbon1;
-	TDropWatch *DropWatch1;
-	TCheckBox *chkFollow;
-	TTimer *followTimer;
-	TPaintBox *PaintBox;
-	TmLED *ledActive;
-	TBitBtn *btnEnd;
+		TBitBtn *btnExceptions;
+		TBitBtn *btnWarnings;
+		TBitBtn *btnError;
+		TCheckBox *chkIgnore;
+		TProgressBar *Progress;
+		TFileOpenDialog *OpenDialog;
+		TFileOpenDialog *SearchFolderDialog;
+		TMenuItem *Style1;
+		TMenuItem *Windows1;
+		TMenuItem *Windows101;
+		TMenuItem *Carbon1;
+		TMenuItem *Copper1;
+		TDropWatch *DropWatch1;
+		TCheckBox *chkFollow;
+		TTimer *followTimer;
+		TPaintBox *PaintBox;
+		TmLED *ledActive;
+		TBitBtn *btnEnd;
+
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -113,8 +115,9 @@ __published:	// Von der IDE verwaltete Komponenten
         void __fastcall btnFindInFilesClick(TObject *Sender);
         void __fastcall FileListClick(TObject *Sender);
         void __fastcall btnSyntaxClick(TObject *Sender);
-        void __fastcall DropWatch1FilesDropped(TObject *Sender, int X,
-          int Y, TStringList *Files);
+		void __fastcall DropWatch1FilesDropped(TObject *Sender, int X,
+		  int Y, TStringList *Files);
+
 	void __fastcall btnExceptionsClick(TObject *Sender);
 	void __fastcall btnWarningsClick(TObject *Sender);
 	void __fastcall btnErrorClick(TObject *Sender);
@@ -122,6 +125,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall Windows1Click(TObject *Sender);
 	void __fastcall Windows101Click(TObject *Sender);
 	void __fastcall Carbon1Click(TObject *Sender);
+	void __fastcall Copper1Click(TObject *Sender);
 	void __fastcall followTimerTimer(TObject *Sender);
 	void __fastcall btnEndClick(TObject *Sender);
 
