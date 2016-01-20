@@ -20,7 +20,7 @@ object MainForm: TMainForm
   object Splitter1: TSplitter
     Left = 120
     Top = 41
-    Height = 654
+    Height = 650
     Color = clHighlight
     ParentColor = False
     ExplicitHeight = 658
@@ -28,7 +28,7 @@ object MainForm: TMainForm
   object Splitter3: TSplitter
     Left = 880
     Top = 41
-    Height = 654
+    Height = 650
     Align = alRight
     Color = clHighlight
     ParentColor = False
@@ -47,6 +47,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 33
       Height = 25
+      Hint = 'Select all threads'
       Caption = 'all'
       TabOrder = 0
       OnClick = SelectAll1Click
@@ -56,6 +57,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 33
       Height = 25
+      Hint = 'Remove all thread selections'
       Caption = 'none'
       TabOrder = 1
       OnClick = SelectNone1Click
@@ -65,6 +67,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 49
       Height = 25
+      Hint = 'Reverse the thread selection'
       Caption = 'reverse'
       TabOrder = 2
       OnClick = RevertSelection1Click
@@ -82,6 +85,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 65
       Height = 25
+      Hint = 'Find the string in the current file'
       Caption = 'find'
       TabOrder = 4
       OnClick = btnSearchClick
@@ -91,6 +95,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 65
       Height = 25
+      Hint = 'Find next match in file'
       Caption = 'find next'
       TabOrder = 5
       OnClick = btnSearchNextClick
@@ -100,6 +105,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 75
       Height = 25
+      Hint = 'Define or update the log formatting styles'
       Caption = 'Style Def'
       TabOrder = 6
       OnClick = btnUserLogStylesClick
@@ -109,6 +115,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 65
       Height = 25
+      Hint = 'Show or hide the search side bar'
       Caption = 'search'
       TabOrder = 7
       OnClick = btnSerachBarClick
@@ -118,6 +125,7 @@ object MainForm: TMainForm
       Top = 8
       Width = 83
       Height = 25
+      Hint = 'Display a window with the search syntax'
       Caption = 'search syntax'
       TabOrder = 8
       OnClick = btnSyntaxClick
@@ -209,24 +217,65 @@ object MainForm: TMainForm
       Top = 12
       Width = 49
       Height = 17
-      Hint = 'search also in sub folders'
+      Hint = 
+        'Automatically update the log view if new data is written to the ' +
+        'log file'
       Caption = 'follow'
       ParentShowHint = False
       ShowHint = True
       TabOrder = 12
+    end
+    object btnEnd: TBitBtn
+      Left = 1051
+      Top = 8
+      Width = 33
+      Height = 25
+      Hint = 'Goto end of file and follow tail'
+      Glyph.Data = {
+        36030000424D3603000000000000360000002800000010000000100000000100
+        1800000000000003000000000000000000000000000000000000FFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        4234FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFF533AFF4A36FF4234FFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF663FFF5C3CFF
+        533AFF4A36FF4234FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5C3CFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        663FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7041FFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        7A43FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF8346FFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE
+        8B49FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF0000FF0000F300
+        00E40000D70000CAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFF1616FE0909FE0000FA0000EB0000DEFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF2A2AFF1D1DFF10
+        10FE0000FF0000F3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFF3939FF2F2FFF2222FF1616FE0909FEFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+        FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 13
+      OnClick = btnEndClick
     end
   end
   object Panel2: TPanel
     Left = 0
     Top = 41
     Width = 120
-    Height = 654
+    Height = 650
     Align = alLeft
     Caption = 'Panel2'
     TabOrder = 1
+    ExplicitHeight = 654
     object Splitter2: TSplitter
       Left = 1
-      Top = 297
+      Top = 293
       Width = 118
       Height = 6
       Cursor = crVSplit
@@ -235,12 +284,13 @@ object MainForm: TMainForm
     end
     object Panel5: TPanel
       Left = 1
-      Top = 303
+      Top = 299
       Width = 118
       Height = 350
       Align = alBottom
       Caption = 'Panel5'
       TabOrder = 0
+      ExplicitTop = 303
       object Panel8: TPanel
         Left = 1
         Top = 1
@@ -253,6 +303,9 @@ object MainForm: TMainForm
           Top = 4
           Width = 97
           Height = 17
+          Hint = 
+            'If selected the styles marked below are hidden from the log. Oth' +
+            'erwise only these styles are shown.'
           Caption = 'Ignore Style'
           Checked = True
           State = cbChecked
@@ -275,19 +328,21 @@ object MainForm: TMainForm
       Left = 1
       Top = 1
       Width = 118
-      Height = 296
+      Height = 292
       Align = alClient
       Caption = 'Panel6'
       TabOrder = 1
+      ExplicitHeight = 296
       object ThreadBox: TCheckListBox
         Left = 1
         Top = 25
         Width = 116
-        Height = 270
+        Height = 266
         OnClickCheck = ThreadBoxClickCheck
         Align = alClient
         ItemHeight = 13
         TabOrder = 0
+        ExplicitHeight = 270
       end
       object Panel7: TPanel
         Left = 1
@@ -302,34 +357,122 @@ object MainForm: TMainForm
   end
   object statusPanel: TPanel
     Left = 0
-    Top = 695
+    Top = 691
     Width = 1183
-    Height = 20
+    Height = 24
     Align = alBottom
     TabOrder = 2
+    object ledActive: TmLED
+      Left = 1159
+      Top = 1
+      Width = 23
+      Height = 22
+      Align = alRight
+      AutoSize = True
+      Picture.Data = {
+        07544269746D61707A080000424D7A0800000000000036000000280000001700
+        0000170000000100200000000000440800000000000000000000000000000000
+        0000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C00000000000000000000000
+        00000000000000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C00000000000000000000000000000000000000000000000
+        0000000000000000000000008000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000000000000000800000000000008000000080000000800000008000000080
+        0000000000000000800000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000000000000000
+        8000000000000080000000800000008000000080000000800000008000000080
+        0000000000000000800000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C00000000000000000000080
+        0000008000000080000000800000008000000080000080808000008000000080
+        00000000000000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000000000000000000000800000008000000080
+        0000008000000080000000800000008000000080000080808000008000000080
+        00000000000000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C00000000000000000000080000000800000008000000080
+        0000008000000080000000800000008000000080000080808000008000000000
+        000000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000000000000000000000800000C0C0C00000800000008000000080
+        0000008000000080000000800000008000000080000000800000000000000000
+        0000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000000080000000000000800000C0C0C0000080000000800000008000000080
+        000000800000008000000080000000800000008000000000000000000000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C0000000
+        8000000000000080000000800000FFFFFF000080000000800000008000000080
+        0000008000000080000000800000008000000000000000000000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C0000000
+        00000000000000800000FFFFFF00FFFFFF000080000000800000008000000080
+        000000800000008000000000000000000000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000000080000000
+        8000000000000080000000800000C0C0C000C0C0C00000800000008000000080
+        0000000000000000800000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000000080000000
+        8000000000000080000000800000008000000080000000800000000000000000
+        800000000000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000000080000000
+        000000000000000000000000000000000000000000000000000000000000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C0000000
+        800000008000000000000000000000000000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000C0C0
+        C000C0C0C000}
+      Transparent = True
+      Size = lzNormal
+      State = lsOFF
+      Color = lcGreen
+      About = 
+        'Version 1.0, 2001'#174' Mats Asplund, EMail: masprod@telia.com, Site:' +
+        ' http://go.to/masdp'
+      ExplicitHeight = 23
+    end
     object Progress: TProgressBar
       Left = 1
       Top = 1
       Width = 200
-      Height = 18
+      Height = 22
       Align = alLeft
       Smooth = True
       Step = 1
       TabOrder = 0
+      ExplicitHeight = 18
     end
   end
   object Panel4: TPanel
     Left = 123
     Top = 41
     Width = 757
-    Height = 654
+    Height = 650
     Align = alClient
     TabOrder = 3
+    ExplicitHeight = 654
     object PaintBox: TPaintBox
       Left = 1
       Top = 1
       Width = 738
-      Height = 636
+      Height = 632
       Align = alClient
       Color = clWhite
       Font.Charset = ANSI_CHARSET
@@ -340,42 +483,46 @@ object MainForm: TMainForm
       ParentColor = False
       ParentFont = False
       OnPaint = PaintBoxPaint
-      ExplicitWidth = 746
-      ExplicitHeight = 640
+      ExplicitLeft = 9
+      ExplicitTop = 9
+      ExplicitHeight = 636
     end
     object ScrollH: TScrollBar
       Left = 1
-      Top = 637
+      Top = 633
       Width = 755
       Height = 16
       Align = alBottom
       PageSize = 0
       TabOrder = 0
       OnChange = ScrollHChange
+      ExplicitTop = 637
     end
     object ScrollV: TScrollBar
       Left = 739
       Top = 1
       Width = 17
-      Height = 636
+      Height = 632
       Align = alRight
       Kind = sbVertical
       LargeChange = 20
       PageSize = 20
       TabOrder = 1
       OnChange = ScrollVChange
+      ExplicitHeight = 636
     end
   end
   object pnlSearch: TPanel
     Left = 883
     Top = 41
     Width = 300
-    Height = 654
+    Height = 650
     Align = alRight
     TabOrder = 4
+    ExplicitHeight = 654
     object Splitter4: TSplitter
       Left = 1
-      Top = 327
+      Top = 323
       Width = 298
       Height = 3
       Cursor = crVSplit
@@ -449,7 +596,7 @@ object MainForm: TMainForm
     end
     object FindList: TListBox
       Left = 1
-      Top = 330
+      Top = 326
       Width = 298
       Height = 323
       Style = lbOwnerDrawFixed
@@ -459,16 +606,18 @@ object MainForm: TMainForm
       OnClick = FindListClick
       OnDrawItem = FindListDrawItem
       OnKeyPress = FindListKeyPress
+      ExplicitTop = 330
     end
     object FileList: TListBox
       Left = 1
       Top = 73
       Width = 298
-      Height = 254
+      Height = 250
       Align = alClient
       ItemHeight = 13
       TabOrder = 2
       OnClick = FileListClick
+      ExplicitHeight = 254
     end
   end
   object MainMenu: TMainMenu
@@ -564,5 +713,10 @@ object MainForm: TMainForm
     OnFilesDropped = DropWatch1FilesDropped
     Left = 240
     Top = 352
+  end
+  object followTimer: TTimer
+    OnTimer = followTimerTimer
+    Left = 240
+    Top = 400
   end
 end

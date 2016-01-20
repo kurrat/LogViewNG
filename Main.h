@@ -16,6 +16,8 @@
 #include <CheckLst.hpp>
 #include <Buttons.hpp>
 #include "drwatch.hpp"
+#include "mLED.hpp"
+#include <Vcl.Graphics.hpp>
 //---------------------------------------------------------------------------
 class TMainForm : public TForm
 {
@@ -34,7 +36,6 @@ __published:	// Von der IDE verwaltete Komponenten
         TPanel *Panel4;
         TScrollBar *ScrollH;
         TScrollBar *ScrollV;
-        TPaintBox *PaintBox;
         TMenuItem *Thread1;
         TMenuItem *SelectAll1;
         TMenuItem *SelectNone1;
@@ -80,6 +81,10 @@ __published:	// Von der IDE verwaltete Komponenten
 	TMenuItem *Carbon1;
 	TDropWatch *DropWatch1;
 	TCheckBox *chkFollow;
+	TTimer *followTimer;
+	TPaintBox *PaintBox;
+	TmLED *ledActive;
+	TBitBtn *btnEnd;
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
         void __fastcall FormDestroy(TObject *Sender);
@@ -117,6 +122,8 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall Windows1Click(TObject *Sender);
 	void __fastcall Windows101Click(TObject *Sender);
 	void __fastcall Carbon1Click(TObject *Sender);
+	void __fastcall followTimerTimer(TObject *Sender);
+	void __fastcall btnEndClick(TObject *Sender);
 
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;
@@ -137,7 +144,16 @@ private:	// Anwender-Deklarationen
 		bool _loading;
 		bool DoIgnoreStyle;
 		int maxlinelength;
+
+		int lastFilePosition;
 		int readBytes;
+		int lineno;
+		DWORD CRC;
+
+		bool GeminiCheck;
+		bool IsGemini;
+
+		LogEntry * lastLogEntry;
 
 		void ClearList();
 		LogEntry * AddEntry(

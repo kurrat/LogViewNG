@@ -14,6 +14,7 @@
 //---------------------------------------------------------------------------
 #pragma package(smart_init)
 #pragma link "drwatch"
+#pragma link "mLED"
 #pragma resource "*.dfm"
 TMainForm *MainForm;
 
@@ -297,60 +298,88 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 	const int bufSize = 32768;
 	char* buf = 0;
 	DWORD len;
-	LastTopLine = 0;
 
 	double t0 = Now();
 	try
 	{
 		_loading = true;
 
-		if( FileName != LoadedLogFile )
+		if( ( FileName != LoadedLogFile ) || ( offset > 0 ) )
 		{
 			FILE * TheFile = fopen( FileName.c_str(), "rt" );
 			if( TheFile )
 			{
 				int Count = filesize( TheFile );
+				if( Count == offset )
+				{
+					fclose( TheFile );
+					_loading = false;
+					ledActive->State = lsOFF;
+					return;
+				}
+
+				if( offset > 0 )
+				{
+					fseek( TheFile, lastFilePosition, SEEK_SET );
+					ledActive->State = lsON;
+				}
+				else
+					ledActive->State = lsOFF;
+
 				Progress->Max = Count;
 				Progress->Position = 0;
+				bool isTailing = false;
 
 				buf = new char[bufSize];
 
-				// bestehende Daten löschen
-				ClearList();
+				if( offset == 0 )
+				{
+					// bestehende Daten löschen
+					ClearList();
+					lineno = 0;
+					readBytes = 0;
+					LastTopLine = 0;
+					maxlinelength = 0;
+					LastTopLine = 0;
+
+					Threads->Type = dsEmpty;
+					Threads->Type = dsCollection;
+					Threads->Sort();
+
+					ThreadNames->Type = dsEmpty;
+					ThreadNames->Type = dsCollection;
+					ThreadNames->Sort();
+
+					bool GeminiCheck = true;
+					bool IsGemini = false;
+
+					CRC = 0;
+				}
+				else
+				{
+					int Height     = PaintBox->Height;
+					int LineHeight = PaintBox->Canvas->TextHeight( "Xy" );
+					isTailing = ( ScrollV->Max - ScrollV->Position ) < ( Height / LineHeight );
+				}
 
 				// now parse the logfile
-				LogEntry * Base = LogData;
-				AnsiString Line,t,h;
+				LogEntry * Base = ( offset == 0 ) ? LogData : lastLogEntry;
+				AnsiString Line, t, h;
 				int p;
 				int Thread = 0;
 				int LastThread = 0;
 				AnsiString Time = "";
-				int lineno = 0;
-				LastTopLine = 0;
-				maxlinelength = 0;
-				readBytes = 0;
-
-				Threads->Type = dsEmpty;
-				Threads->Type = dsCollection;
-				Threads->Sort();
-
-				ThreadNames->Type = dsEmpty;
-				ThreadNames->Type = dsCollection;
-				ThreadNames->Sort();
 
 				DataStore * T;
-				AnsiString UL;
 				AnsiString ThreadName;
 
 				char * ch;
 				char * CRCData;
 
 				CChecksum CheckSum;
-				DWORD CRC = 0;
 				bool CRCOK;
 				DWORD CRCCheck;
-				bool GeminiCheck = true;
-				bool IsGemini = false;
+
 				int curline = 0;
 				int lineLength = 0;
 
@@ -513,14 +542,19 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 
 									Line.Delete( p, 9000 );
 									cll = Line.Length();
+									T = 0;
 								}
+
 								if( ThreadName.SubString( 1, 1 ) != "." )
 									LastThread = Thread;
 								else
 									LastThread = 0;
 
-								ThreadNames->Use( t, dsString )->String = ThreadName;
-								Threads->Use( ThreadName, dsBool )->Bool = true;
+								if( !T )
+								{
+									ThreadNames->Use( t, dsString )->String = ThreadName;
+									Threads->Use( ThreadName, dsBool )->Bool = true;
+								}
 							}
 							else
 							{
@@ -552,23 +586,44 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 					}
 				}
 
-				fclose(TheFile);
-				LoadedLogFile = FileName;
-				statusPanel->Caption = "File " + FileName + " loaded in " + FormatDateTime( "nn:ss.zzz", Now() - t0 );
+				lastFilePosition = ftell( TheFile );
+				fclose( TheFile );
 
-				Progress->Position = 0;
-				ScrollV->Position = 0;
+				lastLogEntry = Base;
+
+				if( offset == 0 )
+				{
+					LoadedLogFile = FileName;
+					statusPanel->Caption = "File " + FileName + " loaded in " + FormatDateTime( "nn:ss.zzz", Now() - t0 );
+
+					Progress->Position = 0;
+					ScrollV->Position = 0;
+
+					ScrollH->Position = 0;
+					ScrollH->Max = maxlinelength;
+
+					PrepareThreadList();
+
+					MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
+					SetSearchPath( FileName );
+				}
+				else
+				{
+					int p = ScrollV->Position;
+					int m = ScrollV->Max;
+					FilterLogfile();
+					if( isTailing )
+						ScrollV->Position = p + ScrollV->Max - m;
+				}
+
 				ScrollV->Invalidate();
-				ScrollH->Position = 0;
-				ScrollH->Max = maxlinelength;
-				PrepareThreadList();
 				PaintBox->Invalidate();
-
-				MainForm->Caption = "Pegasus Logfile Viewer - " + FileName;
-				SetSearchPath( FileName );
 			}
 			else
+			{
+				LoadedLogFile = "";
 				MessageBeep(0);
+			}
 		}
 		_loading = false;
 	}
@@ -1089,7 +1144,7 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 		if( ( TopPos + LineHeight + 1) > Height )
 			Rect.Bottom = Height;
 		else
-			Rect.Bottom = TopPos+LineHeight;
+			Rect.Bottom = TopPos + LineHeight;
 
 		if( Line )
 		{
@@ -1391,141 +1446,148 @@ void __fastcall TMainForm::ScrollVChange(TObject *Sender)
 
 void __fastcall TMainForm::ThreadBoxClickCheck(TObject *Sender)
 {
-  for( int i=0; i<ThreadBox->Items->Count; i++ )
-  {
-    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
-  }
-  FilterLogfile();
-  PaintBox->Invalidate();
-  ScrollV->SetFocus();
+	for( int i=0; i<ThreadBox->Items->Count; i++ )
+	{
+		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+	}
+
+	FilterLogfile();
+	PaintBox->Invalidate();
+	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::SelectAll1Click(TObject *Sender)
 {
-  for( int i=0; i<ThreadBox->Items->Count; i++ )
-  {
-    ThreadBox->Checked[i] = true;
-    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
-  }
-  FilterLogfile();
-  PaintBox->Invalidate();
+	for( int i=0; i<ThreadBox->Items->Count; i++ )
+	{
+		ThreadBox->Checked[i] = true;
+		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+	}
+
+	FilterLogfile();
+	PaintBox->Invalidate();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::SelectNone1Click(TObject *Sender)
 {
-  for( int i=0; i<ThreadBox->Items->Count; i++ )
-  {
-    ThreadBox->Checked[i] = false;
-    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
-  }
-  FilterLogfile();
-  PaintBox->Invalidate();
+	for( int i=0; i<ThreadBox->Items->Count; i++ )
+	{
+		ThreadBox->Checked[i] = false;
+		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+	}
+
+	FilterLogfile();
+	PaintBox->Invalidate();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::RevertSelection1Click(TObject *Sender)
 {
-  for( int i=0; i<ThreadBox->Items->Count; i++ )
-  {
-    ThreadBox->Checked[i] = !ThreadBox->Checked[i];
-    Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
-  }
-  FilterLogfile();
-  PaintBox->Invalidate();
+	for( int i=0; i<ThreadBox->Items->Count; i++ )
+	{
+		ThreadBox->Checked[i] = !ThreadBox->Checked[i];
+		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+	}
+
+	FilterLogfile();
+	PaintBox->Invalidate();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::ExitClick(TObject *Sender)
 {
-  Close();
+	Close();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::StartUpTimer(TObject *Sender)
 {
-  StartUp->Enabled = false;
-  AnsiString Param = ParamStr( 1 );
-  if( Param != "" )
-	LoadLogFile( Param );
+	StartUp->Enabled = false;
+	AnsiString Param = ParamStr( 1 );
+	if( Param != "" )
+		LoadLogFile( Param );
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::ScrollHChange(TObject *Sender)
 {
-  PaintBox->Invalidate();
+	PaintBox->Invalidate();
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::btnSearchClick(TObject *Sender)
 {
-  // search for text from begin
-  AnsiString Search = txtSearch->Text.UpperCase();
-  FindLine = FirstLine;
-  while( FindLine )
-  {
-    AnsiString S = FindLine->Message.UpperCase();
-    if( patpos( S.c_str(), Search.c_str() ) )
-    {
-      ScrollV->Position = FindLine->LineIdx;
-      PaintBox->Invalidate();
-      return;
-    }
-    FindLine = FindLine->NextLine;
-  }
-  MessageBeep(0);
+	// search for text from begin
+	AnsiString Search = txtSearch->Text.UpperCase();
+	FindLine = FirstLine;
+	while( FindLine )
+	{
+		AnsiString S = FindLine->Message.UpperCase();
+		if( patpos( S.c_str(), Search.c_str() ) )
+		{
+			ScrollV->Position = FindLine->LineIdx;
+			PaintBox->Invalidate();
+			return;
+		}
+		FindLine = FindLine->NextLine;
+	}
+	MessageBeep(0);
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::btnSearchNextClick(TObject *Sender)
 {
-  // search next occurance
-  AnsiString Search = txtSearch->Text.UpperCase();
-  if( FindLine ) FindLine = FindLine->NextLine;
-  while( FindLine )
-  {
-    AnsiString S = FindLine->Message.UpperCase();
-    if( patpos( S.c_str(), Search.c_str() ) )
-    {
-      ScrollV->Position = FindLine->LineIdx;
-      PaintBox->Invalidate();
-      return;
-    }
-    FindLine = FindLine->NextLine;
-  }
-  MessageBeep(0);
+	// search next occurance
+	AnsiString Search = txtSearch->Text.UpperCase();
+	if( FindLine )
+		FindLine = FindLine->NextLine;
+
+	while( FindLine )
+	{
+		AnsiString S = FindLine->Message.UpperCase();
+		if( patpos( S.c_str(), Search.c_str() ) )
+		{
+			ScrollV->Position = FindLine->LineIdx;
+			PaintBox->Invalidate();
+			return;
+		}
+		FindLine = FindLine->NextLine;
+	}
+	MessageBeep(0);
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::txtSearchKeyPress(TObject *Sender, char &Key)
 {
-  if( Key == 13 )
-  {
-    btnSearchClick(Sender);
-    Key = 0;
-  }
+	if( Key == 13 )
+	{
+		btnSearchClick(Sender);
+		Key = 0;
+	}
 }
 //---------------------------------------------------------------------------
 
 void __fastcall TMainForm::btnUserLogStylesClick(TObject *Sender)
 {
-  if( FileExists( StyleFile ) )
-       UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
-  if( UsrLogForm->ShowModal() == mrOk )
-  {
-    UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
-    delete LogStyles;
-    CreateLogStyles();
-    PaintBox->Invalidate();
-  }
-  else
-  {
-    if( FileExists( StyleFile ) )
-         UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
-    else
-      UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
-  }
+	if( FileExists( StyleFile ) )
+		UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
+
+	if( UsrLogForm->ShowModal() == mrOk )
+	{
+		UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
+		delete LogStyles;
+		CreateLogStyles();
+		PaintBox->Invalidate();
+	}
+	else
+	{
+		if( FileExists( StyleFile ) )
+			UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
+		else
+			UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
+	}
 }
 //---------------------------------------------------------------------------
 
@@ -2008,7 +2070,7 @@ void __fastcall TMainForm::chkIgnoreClick(TObject *Sender)
 {
 	FilterLogfile();
 	PaintBox->Invalidate();
-  	ScrollV->SetFocus();
+	ScrollV->SetFocus();
 }
 //---------------------------------------------------------------------------
 
@@ -2043,3 +2105,40 @@ void TMainForm::SetStyle( AnsiString style )
 	reg->CloseKey();
 	reg->Free();
 }
+void __fastcall TMainForm::followTimerTimer(TObject *Sender)
+{
+	if( !chkFollow->Checked )
+		return;
+
+	if( _loading )
+		return;
+
+	if( LoadedLogFile == "" )
+		return;
+
+	LoadLogFile( LoadedLogFile, lastFilePosition );
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::btnEndClick(TObject *Sender)
+{
+	if( _loading )
+		return;
+
+	if( LoadedLogFile == "" )
+		return;
+
+	int Height     = PaintBox->Height;
+	int LineHeight = PaintBox->Canvas->TextHeight( "Xy" );
+	int newPos     = ScrollV->Max - ( Height / LineHeight ) + 2;
+	if( newPos < ScrollV->Min )
+		return;
+
+	ScrollV->Position = newPos;
+	chkFollow->Checked = true;
+	PaintBoxPaint( Sender );
+
+	ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
