@@ -2022,6 +2022,7 @@ void __fastcall TMainForm::FindListClick(TObject *Sender)
 			{
 				ScrollV->Position = Line->LineIdx;
 				PaintBoxPaint( Sender );
+				ScrollV->SetFocus();
 				return;
 			}
 			Line = Line->NextLine;
