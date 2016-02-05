@@ -89,6 +89,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	TMenuItem *CharMode1;
 	TMenuItem *Name1;
 	TMenuItem *Number1;
+	TMenuItem *Amakrits1;
 
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
@@ -135,6 +136,7 @@ __published:	// Von der IDE verwaltete Komponenten
 	void __fastcall Name1Click(TObject *Sender);
 	void __fastcall Number1Click(TObject *Sender);
 	void __fastcall PaintBoxClick(TObject *Sender);
+	void __fastcall Amakrits1Click(TObject *Sender);
 
 private:	// Anwender-Deklarationen
         TWndMethod _orgwinproc;

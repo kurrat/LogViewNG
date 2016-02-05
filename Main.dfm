@@ -664,6 +664,10 @@ object MainForm: TMainForm
         Caption = 'Copper'
         OnClick = Copper1Click
       end
+      object Amakrits1: TMenuItem
+        Caption = 'Charcoal'
+        OnClick = Amakrits1Click
+      end
     end
     object CharMode1: TMenuItem
       Caption = 'Char Mode'

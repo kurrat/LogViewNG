@@ -662,8 +662,8 @@ void TMainForm::PrepareThreadList()
 {
 	ThreadBox->Items->BeginUpdate();
 	ThreadBox->Items->Clear();
-	TStringList * SL = new TStringList();
-	Threads->EnumerateChilds(SL,dsBool,false,"");
+	TAnsiStringList * SL = new TAnsiStringList();
+	Threads->EnumerateChilds( SL, dsBool, false, "" );
 	SL->Sort();
 	for( int i=0; i<SL->Count; i++ )
 	{
@@ -681,8 +681,8 @@ void TMainForm::PrepareIgnoreList()
 {
 	StyleBox->Items->BeginUpdate();
 	StyleBox->Items->Clear();
-	TStringList * SL = new TStringList();
-	LogStyles->EnumerateChilds(SL,dsString,false,"");
+	TAnsiStringList * SL = new TAnsiStringList();
+	LogStyles->EnumerateChilds( SL, dsString, false, "" );
 	SL->Sort();
 	for( int i=0; i<SL->Count; i++ )
 	{
@@ -1166,6 +1166,9 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 		else
 			Rect.Bottom = TopPos + LineHeight;
 
+		PaintBox->Canvas->Brush->Color = TStyleManager::ActiveStyle->GetSystemColor( clWindow );
+		PaintBox->Canvas->Font->Color = TStyleManager::ActiveStyle->GetSystemColor( clWindowText );
+
 		if( Line )
 		{
 			ThreadName = Line->ThreadName;
@@ -1174,10 +1177,8 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 		}
 		else
 		{
-			TColor OrgBg = PaintBox->Canvas->Brush->Color;
 			PaintBox->Canvas->Brush->Color = clMedGray;
 			PaintBox->Canvas->FillRect( Rect );
-			PaintBox->Canvas->Brush->Color = OrgBg;
 		}
 
 		TopPos = Rect.Bottom;
@@ -1213,28 +1214,31 @@ void __fastcall TMainForm::LogListDrawItem(
 
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
-	else
-		pCanvas->Brush->Color = (TColor)RGB(220,220,220);
+//	else
+//		pCanvas->Brush->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnShadow );
 
-	pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+//	pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
+	pCanvas->Font->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnText );
+
 	pCanvas->FillRect( Rect );
 	tw = pCanvas->TextWidth( ThreadName );
 	pCanvas->TextOut( Rect.Right-tw-3, Rect.Top, ThreadName );
 	Rect.Left  = Rect.Right;
-	Rect.Right = Rect.Left + 125;
+	Rect.Right = Rect.Left + 130;
 
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
 	else
-		pCanvas->Brush->Color = (TColor)RGB(240,240,240);
+		pCanvas->Brush->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnFace );
 
 	pCanvas->Font->Style = TFontStyles();
 	pCanvas->FillRect( Rect );
-	pCanvas->TextOut( Rect.Left + 3, Rect.Top, AnsiString( Line->Time ) );
+	pCanvas->TextOut( Rect.Left + 5, Rect.Top, AnsiString( Line->Time ) );
 	Rect.Left  = Rect.Right;
 	Rect.Right = OrgRight;
 
 	pCanvas->Brush->Color = OrgBg;
+	pCanvas->Font->Color = OrgColor;
 	pCanvas->FillRect(Rect);
 
 	char* linedata = new char[8192];
@@ -2326,6 +2330,12 @@ void __fastcall TMainForm::Number1Click(TObject *Sender)
 void __fastcall TMainForm::PaintBoxClick(TObject *Sender)
 {
 	ScrollV->SetFocus();
+}
+//---------------------------------------------------------------------------
+
+void __fastcall TMainForm::Amakrits1Click(TObject *Sender)
+{
+	SetStyle( "Charcoal Dark Slate" );
 }
 //---------------------------------------------------------------------------
 

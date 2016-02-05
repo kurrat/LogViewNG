@@ -59,7 +59,7 @@
         <Base>true</Base>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base)'!=''">
-        <Custom_Styles>Carbon|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Carbon.vsf;Copper|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Copper.vsf;Windows10|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Windows10.vsf</Custom_Styles>
+        <Custom_Styles>Carbon|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Carbon.vsf;&quot;Charcoal Dark Slate|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\CharcoalDarkSlate.vsf&quot;;Copper|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Copper.vsf;Windows10|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Windows10.vsf</Custom_Styles>
         <IncludePath>..\Mylib\;$(IncludePath)</IncludePath>
         <VerInfo_Release>7</VerInfo_Release>
         <VerInfo_MinorVer>3</VerInfo_MinorVer>
@@ -156,6 +156,7 @@
         <ILINK_LibraryPath>$(BDS)\lib\release;$(ILINK_LibraryPath);$(ILINK_LibraryPath)</ILINK_LibraryPath>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
+        <VerInfo_MajorVer>4</VerInfo_MajorVer>
         <BCC_OptimizeForSpeed>true</BCC_OptimizeForSpeed>
         <BCC_UseClassicCompiler>false</BCC_UseClassicCompiler>
         <ILINK_DelayLoadDll>borlndmm.dll;$(ILINK_DelayLoadDll)</ILINK_DelayLoadDll>
@@ -167,7 +168,7 @@
         <VerInfo_Locale>1033</VerInfo_Locale>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Release>0</VerInfo_Release>
-        <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=1.0.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=4.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=4.0.0.0;Comments=</VerInfo_Keys>
         <AppEnableHighDPI>true</AppEnableHighDPI>
         <BCC_Defines>NDEBUG;$(BCC_Defines);$(BCC_Defines)</BCC_Defines>
         <AppEnableRuntimeThemes>true</AppEnableRuntimeThemes>
@@ -223,6 +224,10 @@
             <DependentOn>UserLogStyles.h</DependentOn>
             <BuildOrder>2</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\MyLib\AnsiStringList.cpp">
+            <DependentOn>..\MyLib\AnsiStringList.h</DependentOn>
+            <BuildOrder>13</BuildOrder>
+        </CppCompile>
         <CppCompile Include="..\Mylib\CheckSum.cpp">
             <BuildOrder>7</BuildOrder>
         </CppCompile>
@@ -244,10 +249,10 @@
             <BuildOrder>5</BuildOrder>
             <BuildOrder>13</BuildOrder>
         </CppCompile>
+        <FormResources Include="Main.dfm"/>
         <FormResources Include="UserLogStyles.dfm"/>
         <FormResources Include="Syntax.dfm"/>
         <FormResources Include="SearchStatusForm.dfm"/>
-        <FormResources Include="Main.dfm"/>
         <BuildConfiguration Include="Release">
             <Key>Cfg_2</Key>
             <CfgParent>Base</CfgParent>
