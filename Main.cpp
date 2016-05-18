@@ -354,8 +354,8 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 					ThreadNames->Type = dsCollection;
 					ThreadNames->Sort();
 
-					bool GeminiCheck = true;
-					bool IsGemini = false;
+					GeminiCheck = true;
+					IsGemini = false;
 
 					CRC = 0;
 				}
@@ -387,6 +387,13 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 				int curline = 0;
 				int lineLength = 0;
 
+				if( IsGemini )
+				{
+					Thread = 0;
+					t = "Pipetting";
+					Time = "";
+				}
+
 				while ( !feof( TheFile ) )
 				{
 					memset( buf, 0, bufSize );
@@ -404,8 +411,6 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 						// find position of CRC or line end
 						if( IsGemini )
 						{
-							Thread = 0;
-							t = "Gemini";
 							Line = AnsiString( buf );
 
 							if( patmatch( Line.c_str(), "[A-Z] [0-9|2]:[0-9|2]:[0-9|2]", true ) )
@@ -417,7 +422,6 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 							}
 							else
 							{
-								Time = "";
 								if( Line.Pos( "          " ) )
 									Line.Delete( 1, 10 );
 							}
@@ -500,7 +504,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 							}
 						}
 
-						p = Line.Pos(" : ");
+						p = IsGemini ? 0 : Line.Pos(" : ");
 
 						if( ( p > 0 ) && ( p < 30 ) )
 						{
