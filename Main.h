@@ -2,6 +2,30 @@
 
 #ifndef MainH
 #define MainH
+#include "drwatch.hpp"
+#include "mLED.hpp"
+#include <System.Classes.hpp>
+#include <Vcl.Buttons.hpp>
+#include <Vcl.CheckLst.hpp>
+#include <Vcl.ComCtrls.hpp>
+#include <Vcl.Controls.hpp>
+#include <Vcl.Dialogs.hpp>
+#include <Vcl.ExtCtrls.hpp>
+#include <Vcl.Graphics.hpp>
+#include <Vcl.Menus.hpp>
+#include <Vcl.StdCtrls.hpp>
+#include "drwatch.hpp"
+#include "mLED.hpp"
+#include <System.Classes.hpp>
+#include <Vcl.Buttons.hpp>
+#include <Vcl.CheckLst.hpp>
+#include <Vcl.ComCtrls.hpp>
+#include <Vcl.Controls.hpp>
+#include <Vcl.Dialogs.hpp>
+#include <Vcl.ExtCtrls.hpp>
+#include <Vcl.Graphics.hpp>
+#include <Vcl.Menus.hpp>
+#include <Vcl.StdCtrls.hpp>
 //---------------------------------------------------------------------------
 #include <Classes.hpp>
 #include <Controls.hpp>
@@ -144,16 +168,16 @@ private:	// Anwender-Deklarationen
         LogEntry * FindLine;
         LogEntry * LastTopLine;
         LogEntry * FirstLine;
-        AnsiString Header;
-        AnsiString Footer;
-        AnsiString StyleFile;
+        CString Header;
+        CString Footer;
+        CString StyleFile;
         DataStore * LogStyles;
         DataStore * Threads;
         DataStore * ThreadNames;
         TStringList * IgnoreStyles;
-        AnsiString BaseDir;
-        AnsiString FSearchString;
-		AnsiString LoadedLogFile;
+        CString BaseDir;
+        CString FSearchString;
+		CString LoadedLogFile;
 		bool _loading;
 		bool DoIgnoreStyle;
 		int maxlinelength;
@@ -173,22 +197,22 @@ private:	// Anwender-Deklarationen
 			LogEntry * Base,
 			int Line,
 			int Thread,
-			AnsiString Time,
-			AnsiString& Message,
+			CString Time,
+			CString& Message,
 			bool CRCOK,
-			AnsiString ThreadName );
+			CString ThreadName );
 
 		void PrepareEdit(TStringList * SL);
 		void PrepareThreadList();
 		void PrepareIgnoreList();
 		void FilterLogfile();
-		void LoadLogFile( AnsiString FileName, unsigned int offset = 0 );
-		AnsiString __fastcall FormatMessage( AnsiString &Msg );
+		void LoadLogFile( CString FileName, unsigned int offset = 0 );
+		CString __fastcall FormatMessage( CString &Msg );
 
 		void __fastcall LogListDrawItem(
 			TCanvas *Control,
 			LogEntry * Line,
-			AnsiString &ThreadName,
+			CString &ThreadName,
 			int FirstChar,
 			TRect &Rect );
 
@@ -196,15 +220,15 @@ private:	// Anwender-Deklarationen
 		void __fastcall SubClassWndProc(Messages::TMessage &Message);
 
 		int SearchFolder(
-			AnsiString BaseFolder,
-			AnsiString SubFolder,
+			CString BaseFolder,
+			CString SubFolder,
 			char * pat,
 			TStrings * List,
 			bool SubDir );
 
-		void SetSearchPath( AnsiString FN );
-		void SetStyle( AnsiString style );
-		AnsiString getAsciiCode( UINT code );
+		void SetSearchPath( CString FN );
+		void SetStyle( CString style );
+		CString getAsciiCode( UINT code );
 
 public:		// Anwender-Deklarationen
         __fastcall TMainForm(TComponent* Owner);

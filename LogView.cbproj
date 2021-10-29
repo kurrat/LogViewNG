@@ -59,8 +59,7 @@
         <Base>true</Base>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base)'!=''">
-        <Custom_Styles>Carbon|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Carbon.vsf;&quot;Charcoal Dark Slate|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\CharcoalDarkSlate.vsf&quot;;Copper|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Copper.vsf;Windows10|VCLSTYLE|$(PUBLIC)\Documents\Embarcadero\Studio\17.0\Styles\Windows10.vsf</Custom_Styles>
-        <IncludePath>..\Mylib\;$(IncludePath)</IncludePath>
+        <IncludePath>..\MyLib\DataStore\;..\Mylib\;$(IncludePath)</IncludePath>
         <VerInfo_Release>7</VerInfo_Release>
         <VerInfo_MinorVer>3</VerInfo_MinorVer>
         <VerInfo_Keys>CompanyName=Tecan Schweiz AG;FileDescription=Pegasus Logfile Viewer;FileVersion=1.3.7.0;InternalName=Logview.exe;LegalCopyright=Tecan Schweiz AG;LegalTrademarks=;OriginalFilename=logview.exe;ProductName=;ProductVersion=1.0;Comments=</VerInfo_Keys>
@@ -70,7 +69,7 @@
         <BRCC_IncludePath>C:\MyLib\;C:\Program Files\Borland\CBuilder5\Projects\;D:\Program Files\Borland\CBuilder5\Projects\;D:\Projects\Mylib\;C:\Programme\Borland\CBuilder5\Projects\;$(BDS)\include;$(BDS)\include\vcl;$(BRCC_IncludePath)</BRCC_IncludePath>
         <TASM_Debugging>None</TASM_Debugging>
         <DCC_IncludePath>.\;$(BDS)\lib;$(BDS)\lib\obj;$(DCC_IncludePath)</DCC_IncludePath>
-        <AllPackageLibs>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib</AllPackageLibs>
+        <AllPackageLibs>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib;MyLib10.lib</AllPackageLibs>
         <PackageImports>rtl.bpi;vcl.bpi;vclx.bpi;bcbsmp.bpi;dbrtl.bpi;vcldb.bpi;bdertl.bpi;ibsmp.bpi;vcldbx.bpi;teeui.bpi;teedb.bpi;tee.bpi;ibxpress.bpi;bcbie.bpi;vclie.bpi;inetdb.bpi;inet.bpi;bcboffice2k.bpi;$(PackageImports)</PackageImports>
         <DCC_AdditionalSwitches> -M</DCC_AdditionalSwitches>
         <DCC_CBuilderOutput>JPHNE</DCC_CBuilderOutput>
@@ -85,7 +84,7 @@
         <BCC_IncludePath>C:\MyLib\;C:\Program Files\Borland\CBuilder5\Projects\;D:\Program Files\Borland\CBuilder5\Projects\;D:\Projects\Mylib\;C:\Programme\Borland\CBuilder5\Projects\;$(BDS)\include;$(BDS)\include\vcl;$(BCC_IncludePath)</BCC_IncludePath>
         <ILINK_HeapReserveSize>0x200000</ILINK_HeapReserveSize>
         <FinalOutputDir>.</FinalOutputDir>
-        <ILINK_LibraryPath>..\Mylib\;$(BDS)\lib;$(ILINK_LibraryPath)</ILINK_LibraryPath>
+        <ILINK_LibraryPath>..\MyLib\DataStore\;..\Mylib\;D:\ProjectsMyLib\;$(BDS)\Projects\Lib;C:\Programme\Borland\CBuilder5\Projects\;$(BDS)\lib\obj;$(BDS)\lib;$(BDS)\lib\psdk;$(ILINK_LibraryPath)</ILINK_LibraryPath>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base_Win32)'!=''">
         <Debugger_RunParams>C:\temp\LOG01449.LOG</Debugger_RunParams>
@@ -129,7 +128,7 @@
         <BCC_UserSuppliedOptions> -tWM -a4 -5 -Vx -Ve -k</BCC_UserSuppliedOptions>
         <AppEnableHighDPI>true</AppEnableHighDPI>
         <VerInfo_Locale>1033</VerInfo_Locale>
-        <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib</LinkPackageStatics>
+        <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib;MyLib10.lib</LinkPackageStatics>
         <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=1.0.0.0;Comments=</VerInfo_Keys>
         <BCC_InstructionSet>6</BCC_InstructionSet>
         <BCC_Defines>_DEBUG;$(BCC_Defines);$(BCC_Defines)</BCC_Defines>
@@ -156,22 +155,21 @@
         <ILINK_LibraryPath>$(BDS)\lib\release;$(ILINK_LibraryPath);$(ILINK_LibraryPath)</ILINK_LibraryPath>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
-        <BCC_DefaultCharUnsigned>true</BCC_DefaultCharUnsigned>
+        <Defines>NDEBUG;$(Defines)</Defines>
         <VerInfo_MajorVer>4</VerInfo_MajorVer>
         <BCC_OptimizeForSpeed>true</BCC_OptimizeForSpeed>
-        <BCC_UseClassicCompiler>false</BCC_UseClassicCompiler>
-        <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib</LinkPackageStatics>
+        <ILINK_DelayLoadDll>borlndmm.dll;$(ILINK_DelayLoadDll)</ILINK_DelayLoadDll>
+        <LinkPackageStatics>rtl.lib;vcl.lib;vclx.lib;dbrtl.lib;vcldb.lib;MyLib10.lib</LinkPackageStatics>
         <BCC_IntegerSizedEnums>false</BCC_IntegerSizedEnums>
         <FinalOutputDir>.\bin32</FinalOutputDir>
-        <VerInfo_MinorVer>0</VerInfo_MinorVer>
+        <VerInfo_MinorVer>1</VerInfo_MinorVer>
         <BCC_InstructionSet>6</BCC_InstructionSet>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Release>0</VerInfo_Release>
-        <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=4.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=4.0.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=4.1.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=4.0.0.0;Comments=</VerInfo_Keys>
         <AppEnableHighDPI>true</AppEnableHighDPI>
-        <BCC_Defines>NDEBUG;$(BCC_Defines);$(BCC_Defines)</BCC_Defines>
-        <AppEnableRuntimeThemes>true</AppEnableRuntimeThemes>
+        <BCC_Defines>$(BCC_Defines);noZLIB;$(BCC_Defines)</BCC_Defines>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win64)'!=''">
         <BCC_OptimizeForSpeed>true</BCC_OptimizeForSpeed>
@@ -224,38 +222,78 @@
             <DependentOn>UserLogStyles.h</DependentOn>
             <BuildOrder>2</BuildOrder>
         </CppCompile>
-        <CppCompile Include="..\MyLib\AnsiStringList.cpp">
-            <DependentOn>..\MyLib\AnsiStringList.h</DependentOn>
+        <CppCompile Include="..\MyLib\DataStore\AsciiString.cpp">
+            <DependentOn>..\MyLib\DataStore\AsciiString.h</DependentOn>
+            <BuildOrder>9</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\AsciiStringList.cpp">
+            <DependentOn>..\MyLib\DataStore\AsciiStringList.h</DependentOn>
+            <BuildOrder>10</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\CheckSum.cpp">
+            <DependentOn>..\MyLib\DataStore\CheckSum.h</DependentOn>
+            <BuildOrder>11</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\City.cpp">
+            <BuildOrder>12</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\DataTree.cpp">
+            <DependentOn>..\MyLib\DataStore\DataTree.h</DependentOn>
             <BuildOrder>13</BuildOrder>
         </CppCompile>
-        <CppCompile Include="..\Mylib\CheckSum.cpp">
-            <BuildOrder>7</BuildOrder>
-        </CppCompile>
-        <CppCompile Include="..\MyLib\City.cpp">
+        <CppCompile Include="..\MyLib\DataStore\DateTimeVal.cpp">
+            <DependentOn>..\MyLib\DataStore\DateTimeVal.h</DependentOn>
             <BuildOrder>14</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\DStore.cpp">
+            <DependentOn>..\MyLib\DataStore\DStore.h</DependentOn>
+            <BuildOrder>15</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\Fraction.cpp">
+            <DependentOn>..\MyLib\DataStore\Fraction.h</DependentOn>
+            <BuildOrder>16</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\LockObjects.cpp">
+            <DependentOn>..\MyLib\DataStore\LockObjects.h</DependentOn>
+            <BuildOrder>17</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\LogWriter.cpp">
+            <DependentOn>..\MyLib\DataStore\LogWriter.h</DependentOn>
+            <BuildOrder>18</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\MemBuffer.cpp">
+            <DependentOn>..\MyLib\DataStore\MemBuffer.h</DependentOn>
+            <BuildOrder>19</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\MemoryPool.cpp">
+            <DependentOn>..\MyLib\DataStore\MemoryPool.h</DependentOn>
+            <BuildOrder>20</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\qsort.cpp">
+            <BuildOrder>21</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\rbtree.cpp">
+            <DependentOn>..\MyLib\DataStore\rbtree.h</DependentOn>
+            <BuildOrder>22</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\ThreadBase.cpp">
+            <DependentOn>..\MyLib\DataStore\ThreadBase.h</DependentOn>
+            <BuildOrder>23</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\MyLib\DataStore\Utilities.cpp">
+            <DependentOn>..\MyLib\DataStore\Utilities.h</DependentOn>
+            <BuildOrder>24</BuildOrder>
         </CppCompile>
         <DelphiCompile Include="..\MyLib\drwatch.pas">
             <BuildOrder>11</BuildOrder>
         </DelphiCompile>
-        <CppCompile Include="..\Mylib\DStore.cpp">
-            <BuildOrder>4</BuildOrder>
-            <BuildOrder>14</BuildOrder>
-        </CppCompile>
         <DelphiCompile Include="..\MyLib\mLED.pas">
             <BuildOrder>12</BuildOrder>
         </DelphiCompile>
-        <CppCompile Include="..\Mylib\rbtree.cpp">
-            <BuildOrder>4</BuildOrder>
-            <BuildOrder>14</BuildOrder>
-        </CppCompile>
-        <CppCompile Include="..\Mylib\Utilities.cpp">
-            <BuildOrder>5</BuildOrder>
-            <BuildOrder>13</BuildOrder>
-        </CppCompile>
         <FormResources Include="Main.dfm"/>
-        <FormResources Include="UserLogStyles.dfm"/>
-        <FormResources Include="Syntax.dfm"/>
         <FormResources Include="SearchStatusForm.dfm"/>
+        <FormResources Include="Syntax.dfm"/>
+        <FormResources Include="UserLogStyles.dfm"/>
         <BuildConfiguration Include="Release">
             <Key>Cfg_2</Key>
             <CfgParent>Base</CfgParent>
@@ -337,6 +375,10 @@
                 <Excluded_Packages>
                     <Excluded_Packages Name="$(BDSBIN)\bcboffice2k230.bpl">Embarcadero C++Builder Office 2000 Servers Package</Excluded_Packages>
                     <Excluded_Packages Name="$(BDSBIN)\bcbofficexp230.bpl">Embarcadero C++Builder Office XP Servers Package</Excluded_Packages>
+                    <Excluded_Packages Name="C:\Program Files (x86)\FastReports\LibD23\dclfrx23.bpl">File C:\Program Files (x86)\FastReports\LibD23\dclfrx23.bpl not found</Excluded_Packages>
+                    <Excluded_Packages Name="C:\Program Files (x86)\FastReports\LibD23\dclfrxDB23.bpl">File C:\Program Files (x86)\FastReports\LibD23\dclfrxDB23.bpl not found</Excluded_Packages>
+                    <Excluded_Packages Name="C:\Program Files (x86)\FastReports\LibD23\dclfrxe23.bpl">File C:\Program Files (x86)\FastReports\LibD23\dclfrxe23.bpl not found</Excluded_Packages>
+                    <Excluded_Packages Name="C:\Program Files (x86)\FastReports\LibD23\dclfrxtee23.bpl">File C:\Program Files (x86)\FastReports\LibD23\dclfrxtee23.bpl not found</Excluded_Packages>
                 </Excluded_Packages>
                 <Source>
                     <Source Name="MainSource">LogView.cpp</Source>
@@ -423,12 +465,27 @@
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>
-                <DeployClass Name="ProjectiOSDeviceResourceRules">
+                <DeployClass Name="DependencyModule">
+                    <Platform Name="Win32">
+                        <Operation>0</Operation>
+                        <Extensions>.dll;.bpl</Extensions>
+                    </Platform>
                     <Platform Name="iOSDevice64">
                         <Operation>1</Operation>
+                        <Extensions>.dylib</Extensions>
+                    </Platform>
+                    <Platform Name="OSX32">
+                        <RemoteDir>Contents\MacOS</RemoteDir>
+                        <Operation>1</Operation>
+                        <Extensions>.dylib</Extensions>
                     </Platform>
                     <Platform Name="iOSDevice32">
                         <Operation>1</Operation>
+                        <Extensions>.dylib</Extensions>
+                    </Platform>
+                    <Platform Name="iOSSimulator">
+                        <Operation>1</Operation>
+                        <Extensions>.dylib</Extensions>
                     </Platform>
                 </DeployClass>
                 <DeployClass Name="ProjectOSXResource">
@@ -782,27 +839,12 @@
                         <Operation>1</Operation>
                     </Platform>
                 </DeployClass>
-                <DeployClass Name="DependencyModule">
-                    <Platform Name="Win32">
-                        <Operation>0</Operation>
-                        <Extensions>.dll;.bpl</Extensions>
-                    </Platform>
+                <DeployClass Name="ProjectiOSDeviceResourceRules">
                     <Platform Name="iOSDevice64">
                         <Operation>1</Operation>
-                        <Extensions>.dylib</Extensions>
-                    </Platform>
-                    <Platform Name="OSX32">
-                        <RemoteDir>Contents\MacOS</RemoteDir>
-                        <Operation>1</Operation>
-                        <Extensions>.dylib</Extensions>
                     </Platform>
                     <Platform Name="iOSDevice32">
                         <Operation>1</Operation>
-                        <Extensions>.dylib</Extensions>
-                    </Platform>
-                    <Platform Name="iOSSimulator">
-                        <Operation>1</Operation>
-                        <Extensions>.dylib</Extensions>
                     </Platform>
                 </DeployClass>
                 <ProjectRoot Platform="iOSDevice64" Name="$(PROJECTNAME).app"/>

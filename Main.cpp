@@ -15,6 +15,10 @@
 #pragma package(smart_init)
 #pragma link "drwatch"
 #pragma link "mLED"
+#pragma link "drwatch"
+#pragma link "mLED"
+#pragma link "drwatch"
+#pragma link "mLED"
 #pragma resource "*.dfm"
 TMainForm *MainForm;
 
@@ -101,7 +105,7 @@ void __fastcall TMainForm::FormCreate(TObject *Sender)
 }
 //---------------------------------------------------------------------------
 
-void TMainForm::SetSearchPath( AnsiString FN )
+void TMainForm::SetSearchPath( CString FN )
 {
 	while( FN.SubString( FN.Length() , 1 ) != "\\" )
 		FN.Delete( FN.Length(), 1 );
@@ -156,57 +160,57 @@ void TMainForm::CreateLogStyles()
 	LogStyles = new DataStore( "LOGSTYLES", dsCollection );
 	LogStyles->Sort();
 
-	LogStyles->Use("ERROR",dsString)->String = "color=red;background=ltgray;style=bold";
-	LogStyles->Use("WARNING",dsString)->String = "color=black;background=yellow";
-	LogStyles->Use("EXCEPTION",dsString)->String = "color=black;background=red;style=bold";
-	LogStyles->Use("EXCEPTIONLINE",dsString)->String = "color=black;background=red;/style";
-	LogStyles->Use("NOTE",dsString)->String = "color=gray;style=italic";
-	LogStyles->Use("NOTEB",dsString)->String = "color=gray;style=italic;style=bold";
-	LogStyles->Use("CLEAR",dsString)->String = "/color;/background;/style";
-	LogStyles->Use("MARK",dsString)->String = "style=bold";
-	LogStyles->Use("DEBUG",dsString)->String = "color=maroon;style=italic;/background";
-	LogStyles->Use("WEB",dsString)->String = "color=navy;Style=ITALIC;Background=white";
+	LogStyles->Use("ERROR",dsString)->SetString( "color=red;background=ltgray;style=bold" );
+	LogStyles->Use("WARNING",dsString)->SetString( "color=black;background=yellow");
+	LogStyles->Use("EXCEPTION",dsString)->SetString ( "color=black;background=red;style=bold");
+	LogStyles->Use("EXCEPTIONLINE",dsString)->SetString ( "color=black;background=red;/style");
+	LogStyles->Use("NOTE",dsString)->SetString ( "color=gray;style=italic");
+	LogStyles->Use("NOTEB",dsString)->SetString ( "color=gray;style=italic;style=bold");
+	LogStyles->Use("CLEAR",dsString)->SetString ( "/color;/background;/style");
+	LogStyles->Use("MARK",dsString)->SetString ( "style=bold");
+	LogStyles->Use("DEBUG",dsString)->SetString ( "color=maroon;style=italic;/background");
+	LogStyles->Use("WEB",dsString)->SetString ( "color=navy;Style=ITALIC;Background=white");
 
-	LogStyles->Use("OK",dsString)->String = "color=green;style=bold";
-	LogStyles->Use("NOK",dsString)->String = "color=red;style=bold";
+	LogStyles->Use("OK",dsString)->SetString ( "color=green;style=bold");
+	LogStyles->Use("NOK",dsString)->SetString ( "color=red;style=bold");
 
-	LogStyles->Use("RSP",dsString)->String = "color=gray";
-	LogStyles->Use("RSPOK",dsString)->String = "color=green";
-	LogStyles->Use("RSPNOK",dsString)->String = "color=red";
+	LogStyles->Use("RSP",dsString)->SetString ( "color=gray");
+	LogStyles->Use("RSPOK",dsString)->SetString ( "color=green");
+	LogStyles->Use("RSPNOK",dsString)->SetString ( "color=red");
 
-	LogStyles->Use("PIPE",dsString)->String = "color=gray;style=italic";
-	LogStyles->Use("PIPEOK",dsString)->String = "color=green;style=bold";
-	LogStyles->Use("PIPENOK",dsString)->String = "color=red;style=bold";
-	LogStyles->Use("PIPEANS",dsString)->String = "color=gray;style=bold";
+	LogStyles->Use("PIPE",dsString)->SetString ( "color=gray;style=italic");
+	LogStyles->Use("PIPEOK",dsString)->SetString ( "color=green;style=bold");
+	LogStyles->Use("PIPENOK",dsString)->SetString ( "color=red;style=bold");
+	LogStyles->Use("PIPEANS",dsString)->SetString ( "color=gray;style=bold");
 
-	LogStyles->Use("HIDDEN",dsString)->String = "color=skyblue";
-	LogStyles->Use("EVENT",dsString)->String = "color=navy";
+	LogStyles->Use("HIDDEN",dsString)->SetString ( "color=skyblue");
+	LogStyles->Use("EVENT",dsString)->SetString ( "color=navy");
 
-	LogStyles->Use("STATUS",dsString)->String = "color=olive";
-	LogStyles->Use("STATUSOK",dsString)->String = "color=green;style=italic";
-	LogStyles->Use("STATUSNOK",dsString)->String = "color=red;style=italic";
-	LogStyles->Use("RUNNING",dsString)->String = "background=green;color=white;style=bold";
-	LogStyles->Use("INITIALIZING",dsString)->String = "background=aqua;color=black;style=bold";
-	LogStyles->Use("WARNING",dsString)->String = "background=yellow;color=black;style=bold";
-	LogStyles->Use("ERROR",dsString)->String = "background=red;color=white;style=bold";
-	LogStyles->Use("IDLE",dsString)->String = "background=white;color=black;style=bold";
+	LogStyles->Use("STATUS",dsString)->SetString ( "color=olive");
+	LogStyles->Use("STATUSOK",dsString)->SetString ( "color=green;style=italic");
+	LogStyles->Use("STATUSNOK",dsString)->SetString ( "color=red;style=italic");
+	LogStyles->Use("RUNNING",dsString)->SetString ( "background=green;color=white;style=bold");
+	LogStyles->Use("INITIALIZING",dsString)->SetString ( "background=aqua;color=black;style=bold");
+	LogStyles->Use("WARNING",dsString)->SetString ( "background=yellow;color=black;style=bold");
+	LogStyles->Use("ERROR",dsString)->SetString ( "background=red;color=white;style=bold");
+	LogStyles->Use("IDLE",dsString)->SetString ( "background=white;color=black;style=bold");
 
-	LogStyles->Use("DEVICESTATUS",dsString)->String = "background=blue;color=white;style=bold";
-	LogStyles->Use("DEVICEINFO",dsString)->String = "background=silver;color=black;/style";
-	LogStyles->Use("DEVICEMARK",dsString)->String = "background=silver;color=red;style=bold";
-	LogStyles->Use("LOGSTYLEDEF",dsString)->String = "background=skyblue;color=black;/style";
+	LogStyles->Use("DEVICESTATUS",dsString)->SetString ( "background=blue;color=white;style=bold");
+	LogStyles->Use("DEVICEINFO",dsString)->SetString ( "background=silver;color=black;/style");
+	LogStyles->Use("DEVICEMARK",dsString)->SetString ( "background=silver;color=red;style=bold");
+	LogStyles->Use("LOGSTYLEDEF",dsString)->SetString ( "background=skyblue;color=black;/style");
 
-	LogStyles->Use("TRACE",dsString)->String = "color=teal";
-	LogStyles->Use("MESSAGE",dsString)->String = "color=yellow;background=black";
-	LogStyles->Use("SQL",dsString)->String = "color=green";
-	LogStyles->Use("SYNC",dsString)->String = "color=teal";
+	LogStyles->Use("TRACE",dsString)->SetString ( "color=teal");
+	LogStyles->Use("MESSAGE",dsString)->SetString ( "color=yellow;background=black");
+	LogStyles->Use("SQL",dsString)->SetString ( "color=green");
+	LogStyles->Use("SYNC",dsString)->SetString ( "color=teal");
 
-	LogStyles->Use("GEMINI",dsString)->String = "color=black";
-	LogStyles->Use("GEMINILINE",dsString)->String = "color=black;style=bold";
-	LogStyles->Use("GEMINIFWCMD",dsString)->String = "color=black;style=italic";
-	LogStyles->Use("GEMINIOK",dsString)->String = "color=green;style=bold";
-	LogStyles->Use("GEMININOK",dsString)->String = "color=red;style=bold";
-	LogStyles->Use("GEMINIERROR",dsString)->String = "color=black;background=red;style=bold";
+	LogStyles->Use("GEMINI",dsString)->SetString ( "color=black");
+	LogStyles->Use("GEMINILINE",dsString)->SetString ( "color=black;style=bold");
+	LogStyles->Use("GEMINIFWCMD",dsString)->SetString ( "color=black;style=italic");
+	LogStyles->Use("GEMINIOK",dsString)->SetString ( "color=green;style=bold");
+	LogStyles->Use("GEMININOK",dsString)->SetString ( "color=red;style=bold");
+	LogStyles->Use("GEMINIERROR",dsString)->SetString ( "color=black;background=red;style=bold");
 
 	if( FileExists( StyleFile ) )
 	{
@@ -214,13 +218,13 @@ void TMainForm::CreateLogStyles()
 		L->LoadFromFile( StyleFile );
 		for( int i=0; i<L->Count; i++ )
 		{
-			AnsiString line = L->Strings[i];
+			CString line = L->Strings[i];
 			int p = line.Pos( "<" );
 			if( p )
 			{
-				AnsiString name  = line.SubString( 1, p- 1 );
-				AnsiString value = line.SubString( p + 1, line.Length() - p - 1 );
-				LogStyles->Use( name.UpperCase(), dsString)->String = value;
+				CString name  = line.SubString( 1, p- 1 );
+				CString value = line.SubString( p + 1, line.Length() - p - 1 );
+				LogStyles->Use( name.UpperCase(), dsString)->SetString( value );
 			}
 		}
 		delete L;
@@ -249,10 +253,10 @@ LogEntry * TMainForm::AddEntry(
 	LogEntry * Base,
 	int Line,
 	int Thread,
-	AnsiString Time,
-	AnsiString& Message,
+	CString Time,
+	CString& Message,
 	bool CRCOK,
-	AnsiString ThreadName )
+	CString ThreadName )
 {
 	LogEntry * LE = new LogEntry();
 	LE->Thread = Thread;
@@ -297,7 +301,7 @@ long filesize(FILE *stream)
 }
 //---------------------------------------------------------------------------
 
-void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
+void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 {
 	const int bufSize = 32768;
 	char* buf = 0;
@@ -346,12 +350,12 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 					maxlinelength = 0;
 					LastTopLine = 0;
 
-					Threads->Type = dsEmpty;
-					Threads->Type = dsCollection;
+					Threads->SetType ( dsEmpty );
+					Threads->SetType ( dsCollection );
 					Threads->Sort();
 
-					ThreadNames->Type = dsEmpty;
-					ThreadNames->Type = dsCollection;
+					ThreadNames->SetType ( dsEmpty );
+					ThreadNames->SetType ( dsCollection );
 					ThreadNames->Sort();
 
 					GeminiCheck = true;
@@ -368,14 +372,14 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 
 				// now parse the logfile
 				LogEntry * Base = ( offset == 0 ) ? LogData : lastLogEntry;
-				AnsiString Line, t, h;
+				CString Line, t, h;
 				int p;
 				int Thread = 0;
 				int LastThread = 0;
-				AnsiString Time = "";
+				CString Time = "";
 
 				DataStore * T;
-				AnsiString ThreadName;
+				CString ThreadName;
 
 				char * ch;
 				char * CRCData;
@@ -411,7 +415,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 						// find position of CRC or line end
 						if( IsGemini )
 						{
-							Line = AnsiString( buf );
+							Line = CString( buf );
 
 							if( patmatch( Line.c_str(), "[A-Z] [0-9|2]:[0-9|2]:[0-9|2]", true ) )
 							{
@@ -426,7 +430,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 									Line.Delete( 1, 10 );
 							}
 
-							AnsiString pre = "<GEMINI>";
+							CString pre = "<GEMINI>";
 							if( patpos(buf,"Zeile[ |1-10][0-9|1-5] : ") )
 								pre = "<GEMINILINE>";
 
@@ -500,7 +504,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 								else
 									CRCOK = false;
 
-								Line = AnsiString( buf );
+								Line = CString( buf );
 							}
 						}
 
@@ -519,8 +523,8 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 								ThreadName = t;
 								if( !Threads->Get( ThreadName ) )
 								{
-									ThreadNames->Use( t, dsString )->String = ThreadName;
-									Threads->Use( ThreadName, dsBool )->Bool = true;
+									ThreadNames->Use( t, dsString )->SetString ( ThreadName );
+									Threads->Use( ThreadName, dsBool )->SetBool ( true );
 								}
 							}
 							Time = Line.SubString( p + 3, 19 );
@@ -536,9 +540,9 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 								Line.Delete( 1, 13 );
 								int p = Line.Pos( "<" );
 								int p2 = Line.Pos( ">" );
-								AnsiString tagName = Line.SubString( 1, p - 1 ).UpperCase();
-								AnsiString tagValue = Line.SubString( p + 1, p2 - p - 1 );
-								LogStyles->Use( tagName, dsString )->String = tagValue;
+								CString tagName = Line.SubString( 1, p - 1 ).UpperCase();
+								CString tagValue = Line.SubString( p + 1, p2 - p - 1 );
+								LogStyles->Use( tagName, dsString )->SetString ( tagValue );
 								// Line = "";
 							}
 						}
@@ -555,7 +559,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 								if( !T )
 									ThreadName = "." + t;
 								else
-									ThreadName = T->String;
+									ThreadName = T->GetString();
 
 								int p;
 								if( ( p = Line.Pos( "<threaddef>" ) ) > 0 )
@@ -576,8 +580,8 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 
 								if( !T )
 								{
-									ThreadNames->Use( t, dsString )->String = ThreadName;
-									Threads->Use( ThreadName, dsBool )->Bool = true;
+									ThreadNames->Use( t, dsString )->SetString ( ThreadName );
+									Threads->Use( ThreadName, dsBool )->SetBool ( true );
 								}
 							}
 							else
@@ -590,8 +594,8 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 
 									Line.Delete( p, 9000 );
 									cll = Line.Length();
-									ThreadNames->Use( t, dsString )->String = ThreadName;
-									Threads->Use( ThreadName, dsBool )->Bool = true;
+									ThreadNames->Use( t, dsString )->SetString ( ThreadName );
+									Threads->Use( ThreadName, dsBool )->SetBool ( true );
 								}
 							}
 
@@ -654,7 +658,7 @@ void TMainForm::LoadLogFile( AnsiString FileName, unsigned int offset )
 	catch( Exception &E )
 	{
 		statusPanel->Caption = "Error while loading log file: " + E.Message;
-		AnsiString lineBuf = AnsiString( buf ).SubString( 1, len );
+		CString lineBuf = CString( buf ).SubString( 1, len );
 		ShowMessage( "Error while loading log file: " + E.Message + " with data: " + lineBuf + " length: " + len );
 	}
 
@@ -666,12 +670,12 @@ void TMainForm::PrepareThreadList()
 {
 	ThreadBox->Items->BeginUpdate();
 	ThreadBox->Items->Clear();
-	TAnsiStringList * SL = new TAnsiStringList();
+	CStringList * SL = new CStringList();
 	Threads->EnumerateChilds( SL, dsBool, false, "" );
 	SL->Sort();
-	for( int i=0; i<SL->Count; i++ )
+	for( int i=0; i<SL->Count(); i++ )
 	{
-		ThreadBox->Items->Add(SL->Strings[i]);
+		ThreadBox->Items->Add(SL->Get(i));
 		ThreadBox->Checked[i] = true;
 	}
 	delete SL;
@@ -685,12 +689,12 @@ void TMainForm::PrepareIgnoreList()
 {
 	StyleBox->Items->BeginUpdate();
 	StyleBox->Items->Clear();
-	TAnsiStringList * SL = new TAnsiStringList();
+	CStringList * SL = new CStringList();
 	LogStyles->EnumerateChilds( SL, dsString, false, "" );
 	SL->Sort();
-	for( int i=0; i<SL->Count; i++ )
+	for( int i=0; i<SL->Count(); i++ )
 	{
-		StyleBox->Items->Add(SL->Strings[i]);
+		StyleBox->Items->Add(SL->Get(i));
 		StyleBox->Checked[i] = false;
 	}
 	delete SL;
@@ -704,15 +708,15 @@ void TMainForm::PrepareIgnoreList()
 void TMainForm::PrepareEdit(TStringList * SL)
 {
 	// create an RTF text out of the log file
-	AnsiString Text = Header;
+	CString Text = Header;
 	Text += "{\\f2\\fs20\n";
 	LogEntry * LE = LogData;
-	AnsiString Line;
+	CString Line;
 	int Count = 0;
 	Progress->Position = 0;
 	bool ShowLine = false;
-	AnsiString ThreadName;
-	AnsiString LastThreadName = "";
+	CString ThreadName;
+	CString LastThreadName = "";
 	try
 	{
 		while( LE )
@@ -721,7 +725,7 @@ void TMainForm::PrepareEdit(TStringList * SL)
 
 			if( ThreadName != LastThreadName )
 			{
-				ShowLine = Threads->Get( ThreadName )->Bool;
+				ShowLine = Threads->Get( ThreadName )->GetBool();
 				LastThreadName = ThreadName;
 			}
 
@@ -755,17 +759,17 @@ void TMainForm::PrepareEdit(TStringList * SL)
 
 //---------------------------------------------------------------------------
 
-AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
+CString __fastcall TMainForm::FormatMessage( CString &Msg )
 {
 	// apply RTF formatting to the message string
-	AnsiString Result = "";
+	CString Result = "";
 	char * msg = new char[Msg.Length()+1];
 	strcpy( msg, Msg.c_str() );
 	char * line = msg;
 	char * next;
 	char * tag;
 	char * sep;
-	AnsiString TempTag;
+	CString TempTag;
 	char ends = 0;
 	int ob = 0; // open brackets
 	bool styles[4];
@@ -791,10 +795,10 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 			// paint line
 			if( *line )
 			{
-				AnsiString S = AnsiString(line);
+				CString S = CString(line);
 				if( S.Pos("{") || S.Pos("}") || S.Pos("\\") )
 				{
-					AnsiString S2 = "";
+					CString S2 = "";
 					char * c = S.c_str();
 					while( *c )
 					{
@@ -822,7 +826,7 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 					DataStore * DS = 0;
 
 					if( strlen( tag ) > 0 )
-						DS = LogStyles->Get( AnsiString(tag) );
+						DS = LogStyles->Get( CString(tag) );
 
 					if( DS )
 						TempTag = UpperCase( DS->AsString() );
@@ -832,7 +836,7 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 
 					if( !DS )
 					{
-						TempTag = "<" + AnsiString( tag ) + ">";
+						TempTag = "<" + CString( tag ) + ">";
 						Result += TempTag;
 						tag = &ends;
 					}
@@ -1067,8 +1071,8 @@ void TMainForm::FilterLogfile()
 	int IDXcounter = 0;
 	bool ShowLine = true;
 	bool HideLine;
-	AnsiString LastThreadName = "";
-	AnsiString ThreadName;
+	CString LastThreadName = "";
+	CString ThreadName;
 	bool ignoreStyles = chkIgnore->Checked;
 
 	while( Line )
@@ -1078,13 +1082,13 @@ void TMainForm::FilterLogfile()
 
 		if( ThreadName != LastThreadName )
 		{
-			ShowLine = Threads->Get( ThreadName )->Bool;
+			ShowLine = Threads->Get( ThreadName )->GetBool();
 			LastThreadName = ThreadName;
 		}
 
 		if( DoIgnoreStyle && ShowLine )
 		{
-			AnsiString S;
+			CString S;
 			for( int i=0; i<IgnoreStyles->Count; i++ )
 			{
 				S = "<" + IgnoreStyles->Strings[i] + ">";
@@ -1160,7 +1164,7 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 	// die draw routine für jede Zeile aufrufen
 	int TopPos = 0;
 	TRect Rect;
-	AnsiString ThreadName;
+	CString ThreadName;
 	while( TopPos < Height )
 	{
 		Rect.Left  = 0;
@@ -1195,7 +1199,7 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 void __fastcall TMainForm::LogListDrawItem(
 	TCanvas *Control,
 	LogEntry * Line,
-	AnsiString &ThreadName,
+	CString &ThreadName,
 	int FirstChar,
 	TRect &Rect)
 {
@@ -1213,8 +1217,8 @@ void __fastcall TMainForm::LogListDrawItem(
 		pCanvas->Brush->Color = clRed;
 
 	pCanvas->FillRect( Rect );
-	int tw = pCanvas->TextWidth( AnsiString(Line->Line) );
-	pCanvas->TextOut( Rect.Right - tw - 3, Rect.Top, AnsiString( Line->Line ) );
+	int tw = pCanvas->TextWidth( CString(Line->Line) );
+	pCanvas->TextOut( Rect.Right - tw - 3, Rect.Top, CString( Line->Line ) );
 	Rect.Left  = Rect.Right;
 	Rect.Right = Rect.Left + 90;
 
@@ -1239,7 +1243,7 @@ void __fastcall TMainForm::LogListDrawItem(
 
 	pCanvas->Font->Style = TFontStyles();
 	pCanvas->FillRect( Rect );
-	pCanvas->TextOut( Rect.Left + 5, Rect.Top, AnsiString( Line->Time ) );
+	pCanvas->TextOut( Rect.Left + 5, Rect.Top, CString( Line->Time ) );
 	Rect.Left  = Rect.Right;
 	Rect.Right = OrgRight;
 
@@ -1248,7 +1252,7 @@ void __fastcall TMainForm::LogListDrawItem(
 	pCanvas->FillRect(Rect);
 
 	char* linedata = new char[8192];
-	AnsiString l = Line->Message.SubString( 1, 8190 );
+	CString l = Line->Message.SubString( 1, 8190 );
 	strcpy( linedata, l.c_str() );
 
 	char * line = linedata;
@@ -1256,7 +1260,7 @@ void __fastcall TMainForm::LogListDrawItem(
 	char * next;
 	char * tag;
 	char * sep;
-	AnsiString TempTag = "";
+	CString TempTag = "";
 	char ends = 0;
 	bool setfont = false;
 
@@ -1271,13 +1275,11 @@ void __fastcall TMainForm::LogListDrawItem(
 				line++;
 				FirstChar--;
 			}
-			// pCanvas->TextOut(p, Rect.Top, line);
-			// p += pCanvas->TextWidth(line);
 
-			AnsiString s = StringAsUTF8(line);
-			int len = Utf8Len( s.c_str() );
+			CString s = CString(line).asUTF8();
+			int len = CString::Utf8Len( s.c_str() );
 			wchar_t* str = new wchar_t[len+1];
-			Utf8ToWordStr((WORD*)str, s.c_str(), len);
+			CString::Utf8ToWordStr((WORD*)str, s.c_str(), len);
 			TextOutW(pCanvas->Handle, p, Rect.Top, str, len);
 			SIZE textsize;
 			GetTextExtentPoint32W(pCanvas->Handle,str,len,&textsize);
@@ -1294,7 +1296,7 @@ void __fastcall TMainForm::LogListDrawItem(
 			if( ( *tag == '#' ) )
 			{
 				tag++;
-				AnsiString NUM = AnsiString( tag );
+				CString NUM = CString( tag );
 				int num = 32;
 				try
 				{
@@ -1318,7 +1320,7 @@ void __fastcall TMainForm::LogListDrawItem(
 				try
 				{
 					if( *tag )
-						DS = LogStyles->Get( AnsiString(tag) );
+						DS = LogStyles->Get( CString(tag) );
 				}
 				catch(...)
 				{
@@ -1332,7 +1334,7 @@ void __fastcall TMainForm::LogListDrawItem(
 					tag = TempTag.c_str();
 				else
 				{
-					TempTag = "<" + AnsiString(tag) + ">";
+					TempTag = "<" + CString(tag) + ">";
 					while( TempTag.Length() && FirstChar )
 					{
 						TempTag.Delete(1,1);
@@ -1361,7 +1363,7 @@ void __fastcall TMainForm::LogListDrawItem(
 					pCanvas->Brush->Color = clGray;
 
 					tag += 4;
-					UnicodeString c = " " + getAsciiCode( AnsiString( tag ).ToInt() ) + " ";
+					UnicodeString c = " " + getAsciiCode( CString( tag ).ToInt() ) + " ";
 					pCanvas->TextOut( p, Rect.Top, c );
 					p += pCanvas->TextWidth( c );
 
@@ -1392,7 +1394,7 @@ void __fastcall TMainForm::LogListDrawItem(
 				if( Gleich( tag, "FONT=", 5 ) )
 				{
 					tag += 5;
-					AnsiString Name = AnsiString(tag);
+					CString Name = CString(tag);
 					if( Name.Pos(">") )
 						Name = Name.SubString( 1, Name.Pos(">") - 1 );
 
@@ -1494,10 +1496,10 @@ void __fastcall TMainForm::LogListDrawItem(
 }
 //---------------------------------------------------------------------------
 
-AnsiString TMainForm::getAsciiCode( UINT code )
+CString TMainForm::getAsciiCode( UINT code )
 {
 	if( Number1->Checked )
-		return AnsiString( code );
+		return CString( code );
 
 	switch( code )
 	{
@@ -1598,7 +1600,7 @@ AnsiString TMainForm::getAsciiCode( UINT code )
 			return "US";	// Unit separator
 	}
 
-	return AnsiString( code );
+	return CString( code );
 }
 
 //---------------------------------------------------------------------------
@@ -1613,7 +1615,7 @@ void __fastcall TMainForm::ThreadBoxClickCheck(TObject *Sender)
 {
 	for( int i=0; i<ThreadBox->Items->Count; i++ )
 	{
-		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+		Threads->Get( CString( ThreadBox->Items->Strings[i] ) )->SetBool ( ThreadBox->Checked[i] );
 	}
 
 	FilterLogfile();
@@ -1627,7 +1629,7 @@ void __fastcall TMainForm::SelectAll1Click(TObject *Sender)
 	for( int i=0; i<ThreadBox->Items->Count; i++ )
 	{
 		ThreadBox->Checked[i] = true;
-		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+		Threads->Get( CString( ThreadBox->Items->Strings[i] ) )->SetBool ( ThreadBox->Checked[i] );
 	}
 
 	FilterLogfile();
@@ -1640,7 +1642,7 @@ void __fastcall TMainForm::SelectNone1Click(TObject *Sender)
 	for( int i=0; i<ThreadBox->Items->Count; i++ )
 	{
 		ThreadBox->Checked[i] = false;
-		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+		Threads->Get( CString( ThreadBox->Items->Strings[i] ) )->SetBool ( ThreadBox->Checked[i] );
 	}
 
 	FilterLogfile();
@@ -1653,7 +1655,7 @@ void __fastcall TMainForm::RevertSelection1Click(TObject *Sender)
 	for( int i=0; i<ThreadBox->Items->Count; i++ )
 	{
 		ThreadBox->Checked[i] = !ThreadBox->Checked[i];
-		Threads->Get( ThreadBox->Items->Strings[i] )->Bool = ThreadBox->Checked[i];
+		Threads->Get( CString( ThreadBox->Items->Strings[i] ) )->SetBool ( ThreadBox->Checked[i] );
 	}
 
 	FilterLogfile();
@@ -1670,7 +1672,7 @@ void __fastcall TMainForm::ExitClick(TObject *Sender)
 void __fastcall TMainForm::StartUpTimer(TObject *Sender)
 {
 	StartUp->Enabled = false;
-	AnsiString Param = ParamStr( 1 );
+	CString Param = ParamStr( 1 );
 	if( Param != "" )
 		LoadLogFile( Param );
 }
@@ -1685,11 +1687,11 @@ void __fastcall TMainForm::ScrollHChange(TObject *Sender)
 void __fastcall TMainForm::btnSearchClick(TObject *Sender)
 {
 	// search for text from begin
-	AnsiString Search = txtSearch->Text.UpperCase();
+	CString Search = txtSearch->Text.UpperCase();
 	FindLine = FirstLine;
 	while( FindLine )
 	{
-		AnsiString S = FindLine->Message.UpperCase();
+		CString S = FindLine->Message.UpperCase();
 		if( patpos( S.c_str(), Search.c_str() ) )
 		{
 			ScrollV->Position = FindLine->LineIdx;
@@ -1705,13 +1707,13 @@ void __fastcall TMainForm::btnSearchClick(TObject *Sender)
 void __fastcall TMainForm::btnSearchNextClick(TObject *Sender)
 {
 	// search next occurance
-	AnsiString Search = txtSearch->Text.UpperCase();
+	CString Search = txtSearch->Text.UpperCase();
 	if( FindLine )
 		FindLine = FindLine->NextLine;
 
 	while( FindLine )
 	{
-		AnsiString S = FindLine->Message.UpperCase();
+		CString S = FindLine->Message.UpperCase();
 		if( patpos( S.c_str(), Search.c_str() ) )
 		{
 			ScrollV->Position = FindLine->LineIdx;
@@ -1787,16 +1789,16 @@ void __fastcall TMainForm::btnSerachBarClick(TObject *Sender)
 void __fastcall TMainForm::btnFindAllClick(TObject *Sender)
 {
 	// search for text from begin
-	AnsiString Search = txtSearch->Text.UpperCase();
+	CString Search = txtSearch->Text.UpperCase();
 	LogEntry * Line = FirstLine;
 	FindList->Items->Clear();
 	FindList->Items->BeginUpdate();
 	while( Line )
 	{
-		AnsiString S = Line->Message.UpperCase();
+		CString S = Line->Message.UpperCase();
 		if( patpos( S.c_str(), Search.c_str() ) )
 		{
-			AnsiString S = AnsiString( Line->Line ) + ": " + Line->Message;
+			CString S = CString( Line->Line ) + ": " + Line->Message;
 			FindList->Items->Add( S );
 		}
 		Line = Line->NextLine;
@@ -1815,13 +1817,13 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 
 	//pCanvas->FillRect(Rect);
 
-	AnsiString Line = ((TListBox *)Control)->Items->Strings[Index];
+	CString Line = ((TListBox *)Control)->Items->Strings[Index];
 	char * line = Line.c_str();
 	int p = Rect.Left;
 	char * next;
 	char * tag;
 	char * sep;
-	AnsiString TempTag;
+	CString TempTag;
 	char ends = 0;
 	int FirstChar = 0;
 	bool setfont = false;
@@ -1851,7 +1853,7 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 			if( ( *tag == '#' ) )
 			{
 				tag++;
-				AnsiString NUM = AnsiString( tag );
+				CString NUM = CString( tag );
 				int num = 32;
 				try
 				{
@@ -1869,7 +1871,7 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 				// this is a pre-defined token
 				DataStore * DS = 0;
 				if( *tag )
-					DS = LogStyles->Get( AnsiString( tag ) );
+					DS = LogStyles->Get( CString( tag ) );
 
 				if( DS )
 					TempTag = UpperCase(DS->AsString());
@@ -1878,7 +1880,7 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 					tag = TempTag.c_str();
 				else
 				{
-					TempTag = "<" + AnsiString(tag) + ">";
+					TempTag = "<" + CString(tag) + ">";
 					while( TempTag.Length() && FirstChar )
 					{
 						TempTag.Delete(1,1);
@@ -1918,7 +1920,7 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 				if( Gleich( tag, "FONT=", 5 ) )
 				{
 					tag += 5;
-					AnsiString Name = AnsiString(tag);
+					CString Name = CString(tag);
 					if( Name.Pos(">") )
 						Name = Name.SubString( 1, Name.Pos(">") - 1 );
 
@@ -2019,10 +2021,10 @@ void __fastcall TMainForm::FindListDrawItem(TWinControl *Control,
 
 void __fastcall TMainForm::FindListClick(TObject *Sender)
 {
-	AnsiString LineNr, Waste;
+	CString LineNr, Waste;
 	if( FindList->ItemIndex >= 0 )
 	{
-		AnsiString S = FindList->Items->Strings[FindList->ItemIndex];
+		CString S = FindList->Items->Strings[FindList->ItemIndex];
 		StrSplit( S, ':', LineNr, Waste );
 		int lnr = LineNr.ToInt();
 		LogEntry * Line = FirstLine;
@@ -2070,13 +2072,13 @@ void __fastcall TMainForm::btnFindInFilesClick(TObject *Sender)
 	double t1 = Now();
 	FileList->Items->EndUpdate();
 	SearchStatus->Close();
-	statusPanel->Caption = "Search finished, " + AnsiString(found) + " files found in " + FormatDateTime( "nn:ss.zzz", t1 - t0 );
+	statusPanel->Caption = "Search finished, " + CString(found) + " files found in " + FormatDateTime( "nn:ss.zzz", t1 - t0 );
 	MessageBeep(0);
 }
 //---------------------------------------------------------------------------
 int TMainForm::SearchFolder(
-	AnsiString BaseFolder,
-	AnsiString SubFolder,
+	CString BaseFolder,
+	CString SubFolder,
 	char * pat,
 	TStrings * List,
 	bool SubDir )
@@ -2093,14 +2095,14 @@ int TMainForm::SearchFolder(
 		{
 			if( !(bool)(sr.Attr&faDirectory) )
 			{
-				AnsiString ext = ExtractFileExt( sr.Name );
+				CString ext = ExtractFileExt( sr.Name );
 				ext = ext.UpperCase();
 				if( ( ext == ".LOG" ) )
 				{
 					char * buf;
 					try
 					{
-						AnsiString FN = BaseFolder+"\\"+SubFolder+sr.Name;
+						CString FN = BaseFolder+"\\"+SubFolder+sr.Name;
 						FILE * TheFile = fopen(FN.c_str(), "rt");
 						if( TheFile )
 						{
@@ -2141,7 +2143,7 @@ int TMainForm::SearchFolder(
 				{
 					try
 					{
-						AnsiString NewSubFolder = SubFolder + sr.Name + "\\";
+						CString NewSubFolder = SubFolder + sr.Name + "\\";
 						int subfound = SearchFolder( BaseFolder, NewSubFolder, pat, List, SubDir );
 						if( subfound )
 							found += subfound;
@@ -2163,10 +2165,10 @@ int TMainForm::SearchFolder(
 void __fastcall TMainForm::FileListClick(TObject *Sender)
 {
 	// load corresponding file and search again within file
-	AnsiString LineNr, Waste;
+	CString LineNr, Waste;
 	if( FileList->ItemIndex >= 0 )
 	{
-		AnsiString S = FileList->Items->Strings[FileList->ItemIndex];
+		CString S = FileList->Items->Strings[FileList->ItemIndex];
 		if( !patmatch( S.c_str(), "[A-Z]:*", false) && (S.SubString(1,2)!="\\\\") )
 			S = BaseDir + "\\" + S;
 
@@ -2264,7 +2266,7 @@ void __fastcall TMainForm::Copper1Click(TObject *Sender)
 }
 //---------------------------------------------------------------------------
 
-void TMainForm::SetStyle( AnsiString style )
+void TMainForm::SetStyle( CString style )
 {
 	TStyleManager::TrySetStyle( style );
 

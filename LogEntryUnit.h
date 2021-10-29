@@ -2,15 +2,17 @@
 
 #ifndef LogEntryUnitH
 #define LogEntryUnitH
+#include "AsciiString.h"
+
 //---------------------------------------------------------------------------
 
 class LogEntry
 {
   public:
     int Thread;
-    AnsiString Time;
-    AnsiString Message;
-    AnsiString ThreadName;
+	CString Time;
+    CString Message;
+	CString ThreadName;
     LogEntry * Prev;
     LogEntry * Next;
     LogEntry * NextLine;
