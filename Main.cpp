@@ -703,6 +703,7 @@ void TMainForm::PrepareIgnoreList()
 
 void TMainForm::PrepareEdit(TStringList * SL)
 {
+	// create an RTF text out of the log file
 	AnsiString Text = Header;
 	Text += "{\\f2\\fs20\n";
 	LogEntry * LE = LogData;
@@ -729,7 +730,7 @@ void TMainForm::PrepareEdit(TStringList * SL)
 				Line = "{\\i\\cf6 {\\b " + ThreadName + "} "
 					+ LE->Time
 					+ " | }"
-					+ FormatMessage(LE->Message)
+					+ FormatMessage( LE->Message )
 					+ "\\par \n";
 
 				Text += Line;
@@ -756,6 +757,7 @@ void TMainForm::PrepareEdit(TStringList * SL)
 
 AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 {
+	// apply RTF formatting to the message string
 	AnsiString Result = "";
 	char * msg = new char[Msg.Length()+1];
 	strcpy( msg, Msg.c_str() );
@@ -790,13 +792,13 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 			if( *line )
 			{
 				AnsiString S = AnsiString(line);
-				if( S.Pos("{") || S.Pos("}") )
+				if( S.Pos("{") || S.Pos("}") || S.Pos("\\") )
 				{
 					AnsiString S2 = "";
 					char * c = S.c_str();
 					while( *c )
 					{
-						if( (*c=='{') || (*c=='}') )
+						if( (*c=='{') || (*c=='}') || (*c=='\\' ) )
 							S2 += "\\";
 
 						S2 += *c;
@@ -811,10 +813,10 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 			if( tag )
 			{
 				sep = tag;
-				while( *sep && (*sep!='=') )
+				while( *sep && ( *sep != '=' ) )
 					sep++;
 
-				if( (*sep==0) && (*tag!='/') )
+				if( ( *sep == 0 ) && ( *tag != '/' ) )
 				{
 					// this is a pre-defined token
 					DataStore * DS = 0;
@@ -839,7 +841,7 @@ AnsiString __fastcall TMainForm::FormatMessage( AnsiString &Msg )
 				while( *tag )
 				{
 					sep = tag;
-					while( *sep && (*sep!=';') )
+					while( *sep && ( *sep != ';' ) )
 						sep++;
 
 					if( Gleich( tag, "STYLE=", 6 ) )

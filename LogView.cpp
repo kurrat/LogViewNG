@@ -5,10 +5,10 @@
 #include <Vcl.Styles.hpp>
 #include <Vcl.Themes.hpp>
 #include "System.Win.Registry.hpp"
+USEFORM("Main.cpp", MainForm);
 USEFORM("UserLogStyles.cpp", UsrLogForm);
 USEFORM("Syntax.cpp", frmSyntax);
 USEFORM("SearchStatusForm.cpp", SearchStatus);
-USEFORM("Main.cpp", MainForm);
 //---------------------------------------------------------------------------
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {

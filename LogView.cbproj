@@ -231,6 +231,9 @@
         <CppCompile Include="..\Mylib\CheckSum.cpp">
             <BuildOrder>7</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\MyLib\City.cpp">
+            <BuildOrder>14</BuildOrder>
+        </CppCompile>
         <DelphiCompile Include="..\MyLib\drwatch.pas">
             <BuildOrder>11</BuildOrder>
         </DelphiCompile>
