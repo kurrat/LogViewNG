@@ -1182,7 +1182,11 @@ void __fastcall TMainForm::PaintBoxPaint(TObject *Sender)
 		if( Line )
 		{
 			ThreadName = Line->ThreadName;
-			LogListDrawItem( PaintBox->Canvas, Line, ThreadName, LeftCol, Rect );
+			try
+			{
+				LogListDrawItem( PaintBox->Canvas, Line, ThreadName, LeftCol, Rect );
+			}
+			catch(...) {};
 			Line = Line->NextLine;
 		}
 		else
