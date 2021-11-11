@@ -1,7 +1,7 @@
 object MainForm: TMainForm
   Left = 186
   Top = 156
-  Caption = 'Pegasus Logfile Viewer'
+  Caption = 'Labwerx Logfile Viewer'
   ClientHeight = 715
   ClientWidth = 1183
   Color = clBtnFace
@@ -73,16 +73,16 @@ object MainForm: TMainForm
       OnClick = RevertSelection1Click
     end
     object txtSearch: TEdit
-      Left = 224
-      Top = 8
+      Left = 136
+      Top = 10
       Width = 329
       Height = 21
       TabOrder = 3
       OnKeyPress = txtSearchKeyPress
     end
     object btnSearch: TButton
-      Left = 566
-      Top = 8
+      Left = 478
+      Top = 10
       Width = 65
       Height = 25
       Hint = 'Find the string in the current file'
@@ -91,8 +91,8 @@ object MainForm: TMainForm
       OnClick = btnSearchClick
     end
     object btnSearchNext: TButton
-      Left = 637
-      Top = 8
+      Left = 549
+      Top = 10
       Width = 65
       Height = 25
       Hint = 'Find next match in file'
@@ -100,39 +100,29 @@ object MainForm: TMainForm
       TabOrder = 5
       OnClick = btnSearchNextClick
     end
-    object btnUserLogStyles: TButton
-      Left = 136
-      Top = 8
-      Width = 75
-      Height = 25
-      Hint = 'Define or update the log formatting styles'
-      Caption = 'Style Def'
-      TabOrder = 6
-      OnClick = btnUserLogStylesClick
-    end
     object btnSerachBar: TButton
-      Left = 710
-      Top = 8
+      Left = 622
+      Top = 10
       Width = 65
       Height = 25
       Hint = 'Show or hide the search side bar'
       Caption = 'search'
-      TabOrder = 7
+      TabOrder = 6
       OnClick = btnSerachBarClick
     end
     object btnSyntax: TButton
-      Left = 782
-      Top = 8
+      Left = 694
+      Top = 10
       Width = 83
       Height = 25
       Hint = 'Display a window with the search syntax'
       Caption = 'search syntax'
-      TabOrder = 8
+      TabOrder = 7
       OnClick = btnSyntaxClick
     end
     object btnExceptions: TBitBtn
-      Left = 872
-      Top = 8
+      Left = 784
+      Top = 10
       Width = 33
       Height = 25
       Hint = 'Search for exceptions'
@@ -165,12 +155,12 @@ object MainForm: TMainForm
         3B3A37353483807FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}
       ParentShowHint = False
       ShowHint = True
-      TabOrder = 9
+      TabOrder = 8
       OnClick = btnExceptionsClick
     end
     object btnWarnings: TBitBtn
-      Left = 912
-      Top = 8
+      Left = 824
+      Top = 10
       Width = 33
       Height = 25
       Hint = 'Search for warnings'
@@ -186,12 +176,12 @@ object MainForm: TMainForm
         0002020202020202020202000101010100020202020202020202020200010100
         0202020202020202020202020001010002020202020202020202020202000002
         020202020202}
-      TabOrder = 10
+      TabOrder = 9
       OnClick = btnWarningsClick
     end
     object btnError: TBitBtn
-      Left = 952
-      Top = 8
+      Left = 864
+      Top = 10
       Width = 33
       Height = 25
       Hint = 'Search for Errors'
@@ -209,12 +199,12 @@ object MainForm: TMainForm
         01000001030303030303}
       ParentShowHint = False
       ShowHint = True
-      TabOrder = 11
+      TabOrder = 10
       OnClick = btnErrorClick
     end
     object chkFollow: TCheckBox
-      Left = 996
-      Top = 12
+      Left = 908
+      Top = 14
       Width = 49
       Height = 17
       Hint = 
@@ -223,12 +213,12 @@ object MainForm: TMainForm
       Caption = 'follow'
       ParentShowHint = False
       ShowHint = True
-      TabOrder = 12
+      TabOrder = 11
       OnClick = chkFollowClick
     end
     object btnEnd: TBitBtn
-      Left = 1051
-      Top = 8
+      Left = 963
+      Top = 10
       Width = 33
       Height = 25
       Hint = 'Goto end of file and follow tail'
@@ -261,7 +251,7 @@ object MainForm: TMainForm
         FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}
       ParentShowHint = False
       ShowHint = True
-      TabOrder = 13
+      TabOrder = 12
       OnClick = btnEndClick
     end
   end
@@ -362,7 +352,7 @@ object MainForm: TMainForm
       Left = 1159
       Top = 1
       Width = 23
-      Height = 23
+      Height = 22
       Align = alRight
       AutoSize = True
       Picture.Data = {
@@ -442,6 +432,7 @@ object MainForm: TMainForm
       About = 
         'Version 1.0, 2001'#174' Mats Asplund, EMail: masprod@telia.com, Site:' +
         ' http://go.to/masdp'
+      ExplicitHeight = 23
     end
     object Progress: TProgressBar
       Left = 1
@@ -643,29 +634,6 @@ object MainForm: TMainForm
       object RevertSelection1: TMenuItem
         Caption = 'Revert Selection'
         OnClick = RevertSelection1Click
-      end
-    end
-    object Style1: TMenuItem
-      Caption = 'Style'
-      object Windows1: TMenuItem
-        Caption = 'Windows'
-        OnClick = Windows1Click
-      end
-      object Windows101: TMenuItem
-        Caption = 'Windows 10'
-        OnClick = Windows101Click
-      end
-      object Carbon1: TMenuItem
-        Caption = 'Carbon'
-        OnClick = Carbon1Click
-      end
-      object Copper1: TMenuItem
-        Caption = 'Copper'
-        OnClick = Copper1Click
-      end
-      object Amakrits1: TMenuItem
-        Caption = 'Charcoal'
-        OnClick = Amakrits1Click
       end
     end
     object CharMode1: TMenuItem

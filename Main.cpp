@@ -7,7 +7,6 @@
 #include "Utilities.h"
 #include <stdio.h>
 #include "CheckSum.h"
-#include "UserLogStyles.h"
 #include "Syntax.h"
 #include "SearchStatusForm.h"
 #include "System.Win.Registry.hpp"
@@ -81,9 +80,6 @@ void __fastcall TMainForm::FormCreate(TObject *Sender)
 	Header += "\\fs24\\lang2057\\langfe1033\\cgrid\\langnp2057\\langfenp1033\n";
 	Header += "\n";
 	Footer  = "}}\n";
-
-	StyleFile = ParamStr(0);
-	StyleFile = StyleFile.SubString( 1, StyleFile.Length() - 3 ) + ".style.txt";
 
 	CreateLogStyles();
 
@@ -169,7 +165,8 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("CLEAR",dsString)->SetString ( "/color;/background;/style");
 	LogStyles->Use("MARK",dsString)->SetString ( "style=bold");
 	LogStyles->Use("DEBUG",dsString)->SetString ( "color=maroon;style=italic;/background");
-	LogStyles->Use("WEB",dsString)->SetString ( "color=navy;Style=ITALIC;Background=white");
+	LogStyles->Use("DEBUG",dsString)->SetString ( "color=maroon;style=italic,bold;/background");
+	LogStyles->Use("WEB",dsString)->SetString ( "color=navy;Style=italic;Background=white");
 
 	LogStyles->Use("OK",dsString)->SetString ( "color=green;style=bold");
 	LogStyles->Use("NOK",dsString)->SetString ( "color=red;style=bold");
@@ -212,23 +209,6 @@ void TMainForm::CreateLogStyles()
 	LogStyles->Use("GEMININOK",dsString)->SetString ( "color=red;style=bold");
 	LogStyles->Use("GEMINIERROR",dsString)->SetString ( "color=black;background=red;style=bold");
 
-	if( FileExists( StyleFile ) )
-	{
-		TStringList * L = new TStringList();
-		L->LoadFromFile( StyleFile );
-		for( int i=0; i<L->Count; i++ )
-		{
-			CString line = L->Strings[i];
-			int p = line.Pos( "<" );
-			if( p )
-			{
-				CString name  = line.SubString( 1, p- 1 );
-				CString value = line.SubString( p + 1, line.Length() - p - 1 );
-				LogStyles->Use( name.UpperCase(), dsString)->SetString( value );
-			}
-		}
-		delete L;
-	}
 	// create ignore style list
 	PrepareIgnoreList();
 }
@@ -1740,27 +1720,6 @@ void __fastcall TMainForm::txtSearchKeyPress(TObject *Sender, char &Key)
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TMainForm::btnUserLogStylesClick(TObject *Sender)
-{
-	if( FileExists( StyleFile ) )
-		UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
-
-	if( UsrLogForm->ShowModal() == mrOk )
-	{
-		UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
-		delete LogStyles;
-		CreateLogStyles();
-		PaintBoxPaint( Sender );
-	}
-	else
-	{
-		if( FileExists( StyleFile ) )
-			UsrLogForm->Memo1->Lines->LoadFromFile( StyleFile );
-		else
-			UsrLogForm->Memo1->Lines->SaveToFile( StyleFile );
-	}
-}
-//---------------------------------------------------------------------------
 
 void __fastcall TMainForm::StyleBoxClickCheck(TObject *Sender)
 {

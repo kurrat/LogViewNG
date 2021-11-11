@@ -71,7 +71,6 @@ __published:	// Von der IDE verwaltete Komponenten
         TEdit *txtSearch;
         TButton *btnSearch;
         TButton *btnSearchNext;
-        TButton *btnUserLogStyles;
         TPanel *Panel5;
         TSplitter *Splitter2;
         TPanel *Panel6;
@@ -99,11 +98,6 @@ __published:	// Von der IDE verwaltete Komponenten
 		TProgressBar *Progress;
 		TFileOpenDialog *OpenDialog;
 		TFileOpenDialog *SearchFolderDialog;
-		TMenuItem *Style1;
-		TMenuItem *Windows1;
-		TMenuItem *Windows101;
-		TMenuItem *Carbon1;
-		TMenuItem *Copper1;
 		TDropWatch *DropWatch1;
 		TCheckBox *chkFollow;
 		TTimer *followTimer;
@@ -113,7 +107,6 @@ __published:	// Von der IDE verwaltete Komponenten
 	TMenuItem *CharMode1;
 	TMenuItem *Name1;
 	TMenuItem *Number1;
-	TMenuItem *Amakrits1;
 
         void __fastcall OpenClick(TObject *Sender);
         void __fastcall FormCreate(TObject *Sender);
@@ -131,7 +124,6 @@ __published:	// Von der IDE verwaltete Komponenten
         void __fastcall btnSearchClick(TObject *Sender);
         void __fastcall btnSearchNextClick(TObject *Sender);
         void __fastcall txtSearchKeyPress(TObject *Sender, char &Key);
-        void __fastcall btnUserLogStylesClick(TObject *Sender);
         void __fastcall StyleBoxClickCheck(TObject *Sender);
         void __fastcall btnSerachBarClick(TObject *Sender);
         void __fastcall btnFindAllClick(TObject *Sender);
@@ -170,9 +162,8 @@ private:	// Anwender-Deklarationen
         LogEntry * FirstLine;
         CString Header;
         CString Footer;
-        CString StyleFile;
         DataStore * LogStyles;
-        DataStore * Threads;
+		DataStore * Threads;
         DataStore * ThreadNames;
         TStringList * IgnoreStyles;
         CString BaseDir;
