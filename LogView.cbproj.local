@@ -1,14 +1,14 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <BorlandProject>
 	<Transactions>
-    <Transaction>1899/12/30 00:00:00.000.898,D:\Projects\Mylib\SawfishAppHook.cpp=</Transaction>
-    <Transaction>1899/12/30 00:00:00.000.554,=D:\Projects\MyLib\City.cpp</Transaction>
     <Transaction>1899/12/30 00:00:00.000.955,D:\Projects\Mylib\ZLib.pas=</Transaction>
-    <Transaction>1899/12/30 00:00:00.000.827,D:\Projects\Mylib\SawfishManager.cpp=</Transaction>
-    <Transaction>1899/12/30 00:00:00.000.875,=D:\Projects\MyLib\drwatch.pas</Transaction>
-    <Transaction>1899/12/30 00:00:00.000.380,D:\Projects\Mylib\SawfishCaption.cpp=</Transaction>
-    <Transaction>1899/12/30 00:00:00.000.404,=D:\Projects\MyLib\AnsiStringList.cpp</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.898,D:\Projects\Mylib\SawfishAppHook.cpp=</Transaction>
     <Transaction>1899/12/30 00:00:00.000.776,=D:\Projects\MyLib\mLED.pas</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.827,D:\Projects\Mylib\SawfishManager.cpp=</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.554,=D:\Projects\MyLib\City.cpp</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.380,D:\Projects\Mylib\SawfishCaption.cpp=</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.875,=D:\Projects\MyLib\drwatch.pas</Transaction>
+    <Transaction>1899/12/30 00:00:00.000.404,=D:\Projects\MyLib\AnsiStringList.cpp</Transaction>
     <Transaction>2021/10/29 15:15:58.000.343,=D:\Projects\MyLib\DataStore\CheckSum.cpp</Transaction>
     <Transaction>2021/10/29 15:15:58.000.369,=D:\Projects\MyLib\DataStore\DataTree.cpp</Transaction>
     <Transaction>2021/10/29 15:15:58.000.414,=D:\Projects\MyLib\DataStore\DStore.cpp</Transaction>
@@ -25,6 +25,6 @@
     <Transaction>2021/10/29 15:15:58.000.356,=D:\Projects\MyLib\DataStore\City.cpp</Transaction>
     <Transaction>2021/10/29 15:15:58.000.314,=D:\Projects\MyLib\DataStore\AsciiString.cpp</Transaction>
     <Transaction>2021/10/29 15:15:58.000.505,=D:\Projects\MyLib\DataStore\ThreadBase.cpp</Transaction>
-    <Transaction>2021/11/11 09:27:42.054,D:\Projects\LogView\UserLogStyles.cpp=</Transaction>
+    <Transaction>2021/11/11 09:27:42.000.054,D:\Projects\LogView\UserLogStyles.cpp=</Transaction>
   </Transactions>
 </BorlandProject>
