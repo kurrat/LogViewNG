@@ -339,6 +339,8 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 					ThreadNames->SetType ( dsCollection );
 					ThreadNames->Sort();
 
+					msecOffs = -1;
+
 					GeminiCheck = true;
 					IsGemini = false;
 
