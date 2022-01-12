@@ -27,6 +27,7 @@ __fastcall TMainForm::TMainForm(TComponent* Owner)
 {
   LoadedLogFile = "";
   _loading = true;
+  msecOffs = -1;
 }
 //---------------------------------------------------------------------------
 
@@ -384,6 +385,7 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 					if( fgets( buf, bufSize - 1, TheFile ) )
 					{
 						if( GeminiCheck )
+						{
 							if( patpos( buf, " Gemini, Version [1-9].[0-9]" ) || patpos( buf, " EVOware, Version [1-9]" ) )
 							{
 								IsGemini = true;
@@ -391,6 +393,7 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 							}
 							if( ++curline > 10 )
 								GeminiCheck = false;
+						}
 
 						// find position of CRC or line end
 						if( IsGemini )
@@ -443,9 +446,6 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 								while( ( ch > buf ) && ( *ch != 2 ) )
 									ch--;
 
-								while( ( *ch != 2 ) && *ch )
-									ch++;
-
 								if( *ch == 2 )
 								{
 									*ch = 0;
@@ -460,6 +460,10 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 								}
 								else
 								{
+									if( offset > 0 )
+										break;
+
+									ch = StrEnd( ch );
 									CRCData = 0;
 									ch--;
 									len = ch - buf;
@@ -507,8 +511,12 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 									Threads->Use( ThreadName, dsBool )->SetBool ( true );
 								}
 							}
-							Time = Line.SubString( p + 3, 19 );
-							Line.Delete( 1, p + 24 );
+
+							if( msecOffs < 0 )
+								msecOffs = ( Line.SubString( p + 22, 1 ) == " " ) ? 0 : 4;
+
+							Time = Line.SubString( p + 3, 19 + msecOffs );
+							Line.Delete( 1, p + 24 + msecOffs );
 						}
 
 						lineno++;
@@ -591,9 +599,10 @@ void TMainForm::LoadLogFile( CString FileName, unsigned int offset )
 							}
 						}
 					}
+
+					lastFilePosition = ftell( TheFile );
 				}
 
-				lastFilePosition = ftell( TheFile );
 				fclose( TheFile );
 
 				lastLogEntry = Base;
@@ -1060,9 +1069,13 @@ void TMainForm::FilterLogfile()
 		ThreadName = Line->ThreadName;
 		HideLine = false;
 
+		if( ThreadName.Length() == 0 )
+			ThreadName = "n/a";
+
 		if( ThreadName != LastThreadName )
 		{
-			ShowLine = Threads->Get( ThreadName )->GetBool();
+			DataStore* t = Threads->Get( ThreadName );
+			ShowLine = t ? t->GetBool() : false;
 			LastThreadName = ThreadName;
 		}
 
@@ -1071,7 +1084,7 @@ void TMainForm::FilterLogfile()
 			CString S;
 			for( int i=0; i<IgnoreStyles->Count; i++ )
 			{
-				S = "<" + IgnoreStyles->Strings[i] + ">";
+				S = CString( "<" ) + IgnoreStyles->Strings[i] + ">";
 				bool found = Line->Message.UpperCase().Pos( S );
 				HideLine = ( found && ignoreStyles ) || ( !found && !ignoreStyles );
 			}
@@ -1200,31 +1213,31 @@ void __fastcall TMainForm::LogListDrawItem(
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
 
+	// Line Number
 	pCanvas->FillRect( Rect );
 	int tw = pCanvas->TextWidth( CString(Line->Line) );
 	pCanvas->TextOut( Rect.Right - tw - 3, Rect.Top, CString( Line->Line ) );
 	Rect.Left  = Rect.Right;
-	Rect.Right = Rect.Left + 90;
+	Rect.Right = Rect.Left + 120;
 
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
-//	else
-//		pCanvas->Brush->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnShadow );
 
-//	pCanvas->Font->Style = pCanvas->Font->Style<< fsBold;
 	pCanvas->Font->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnText );
 
+	// Thread Name
 	pCanvas->FillRect( Rect );
 	tw = pCanvas->TextWidth( ThreadName );
 	pCanvas->TextOut( Rect.Right-tw-3, Rect.Top, ThreadName );
 	Rect.Left  = Rect.Right;
-	Rect.Right = Rect.Left + 130;
+	Rect.Right = Rect.Left + 155;
 
 	if( !Line->CRCOK )
 		pCanvas->Brush->Color = clRed;
 	else
 		pCanvas->Brush->Color = TStyleManager::ActiveStyle->GetSystemColor( clBtnFace );
 
+	// Date Time
 	pCanvas->Font->Style = TFontStyles();
 	pCanvas->FillRect( Rect );
 	pCanvas->TextOut( Rect.Left + 5, Rect.Top, CString( Line->Time ) );
@@ -1235,6 +1248,7 @@ void __fastcall TMainForm::LogListDrawItem(
 	pCanvas->Font->Color = OrgColor;
 	pCanvas->FillRect(Rect);
 
+	// and the message
 	char* linedata = new char[8192];
 	CString l = Line->Message.SubString( 1, 8190 );
 	strcpy( linedata, l.c_str() );

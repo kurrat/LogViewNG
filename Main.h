@@ -180,6 +180,7 @@ private:	// Anwender-Deklarationen
 
 		bool GeminiCheck;
 		bool IsGemini;
+		int msecOffs;
 
 		LogEntry * lastLogEntry;
 
