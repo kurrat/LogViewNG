@@ -1,0 +1,18 @@
+*.~*
+*.obj
+/LogView.cgl
+/LogView.exe
+/LogView.tds
+/LogViewer.tds
+/test.rtf
+/TextFormatierungen.rtf
+/__history/
+/__recovery/
+/bin/
+/Debug_Build/
+/Release_Build/
+/bin64/
+*.tmp
+/bin32/
+# New CMake/MinGW build tree (LogView NG)
+/build/

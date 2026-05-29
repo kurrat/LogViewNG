@@ -1,0 +1,10 @@
+#include <winuser.h>
+#include "resource.h"
+
+// Embed the application manifest (RT_MANIFEST = 24,
+// CREATEPROCESS_MANIFEST_RESOURCE_ID = 1) so common controls use the themed
+// ComCtl32 v6 and the app is DPI-aware.
+1 24 "logview.manifest"
+
+// Application icon (reused from the legacy C++Builder project).
+IDI_APPICON ICON "../CppBuilder/LogView_Icon.ico"

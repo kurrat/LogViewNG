@@ -1,0 +1,24 @@
+#include "parse/Detect.h"
+
+#include "model/LogModel.h"
+#include "parse/DirectorParser.h"
+#include "parse/FluentUlfParser.h"
+#include "parse/PegasusParser.h"
+
+namespace lv {
+
+std::unique_ptr<ILogParser> MakeParser(std::string_view head) {
+    if (FluentUlfParser::looksLikeUlf(head))
+        return std::make_unique<FluentUlfParser>();
+    if (DirectorParser::looksLikeDirector(head))
+        return std::make_unique<DirectorParser>();
+    return std::make_unique<PegasusParser>();
+}
+
+const char* ParseAuto(std::string_view data, LogModel& model) {
+    auto p = MakeParser(data);
+    p->parse(data, model);
+    return p->name();
+}
+
+}  // namespace lv
