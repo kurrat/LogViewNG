@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LogView NG — Rebuild Overview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  /* ---------- Base ---------- */
+  :root {
+    --bg: #fafafa;
+    --bg-card: #ffffff;
+    --bg-sidebar: #f4f4f5;
+    --bg-hover: #f4f4f5;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --text: #18181b;
+    --text-muted: #52525b;
+    --text-faint: #71717a;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --code-bg: #f4f4f5;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0c0e;
+      --bg-card: #18181b;
+      --bg-sidebar: #131316;
+      --bg-hover: #1f1f23;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-faint: #71717a;
+      --accent: #60a5fa;
+      --accent-bg: #1e293b;
+      --code-bg: #1f1f23;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, kbd, .mono {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--code-bg);
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  /* ---------- Layout ---------- */
+  .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: static !important; height: auto !important; border-right: 0; border-bottom: 1px solid var(--border); }
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--bg-sidebar); border-right: 1px solid var(--border);
+    padding: 1.5rem 1.25rem;
+  }
+  .brand { font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; }
+  .brand-sub { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.2rem; }
+  .nav { margin-top: 1.5rem; }
+  .nav-title {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-faint); margin-bottom: 0.5rem;
+  }
+  .nav a {
+    display: block; padding: 0.35rem 0.6rem; margin: 0 -0.6rem;
+    color: var(--text-muted); border-radius: 4px; font-size: 0.875rem;
+  }
+  .nav a:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
+  .nav a.active { background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .legend {
+    margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+    font-size: 0.8rem; color: var(--text-muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; margin: 0.2rem 0; }
+
+  /* ---------- Main ---------- */
+  main { padding: 2rem 2.5rem; max-width: 1100px; width: 100%; }
+  header.page-header { margin-bottom: 2rem; }
+  h1 { font-size: 1.7rem; margin: 0 0 0.4rem; letter-spacing: -0.02em; }
+  .meta { color: var(--text-muted); font-size: 0.85rem; }
+  .meta b { color: var(--text); font-weight: 500; }
+  h2 {
+    font-size: 1.15rem; margin: 2.5rem 0 1rem; padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border); scroll-margin-top: 1rem;
+  }
+
+  /* ---------- Filter bar ---------- */
+  .filterbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 1.25rem; align-items: center; }
+  .filterbar .label { font-size: 0.8rem; color: var(--text-muted); margin-right: 0.25rem; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem;
+    border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text);
+    border-radius: 999px; font-size: 0.8rem; cursor: pointer; user-select: none;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+  .chip.active .dot { background: white !important; }
+
+  /* ---------- Status badges ---------- */
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.55rem;
+    border-radius: 999px; font-size: 0.75rem; font-weight: 500; line-height: 1.2; white-space: nowrap;
+  }
+  .dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; }
+  .b-done    { background: #dcfce7; color: #166534; } .b-done .dot    { background: #16a34a; }
+  .b-active  { background: #fef3c7; color: #92400e; } .b-active .dot  { background: #d97706; }
+  .b-planned { background: #dbeafe; color: #1d4ed8; } .b-planned .dot { background: #3b82f6; }
+  .b-blocked { background: #fee2e2; color: #991b1b; } .b-blocked .dot { background: #dc2626; }
+  @media (prefers-color-scheme: dark) {
+    .b-done    { background: #14532d; color: #bbf7d0; }
+    .b-active  { background: #78350f; color: #fde68a; }
+    .b-planned { background: #1e3a8a; color: #bfdbfe; }
+    .b-blocked { background: #7f1d1d; color: #fecaca; }
+  }
+
+  /* ---------- Initiative card ---------- */
+  .grid { display: grid; gap: 0.85rem; }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.15rem; box-shadow: var(--shadow); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
+  .card-title { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; margin: 0; flex: 1; min-width: 200px; }
+  .card-files { font-size: 0.8rem; margin-top: 0.35rem; }
+  .card-files a { margin-right: 0.6rem; }
+  .card-files a::before { content: "📄 "; opacity: 0.6; font-size: 0.85em; }
+  .card-summary { margin-top: 0.6rem; color: var(--text); }
+  .card-summary p { margin: 0.4rem 0; }
+  ul.plain { padding-left: 1.25rem; margin: 0.5rem 0; }
+  ul.plain li { margin: 0.3rem 0; }
+
+  /* ---------- Decisions table ---------- */
+  .decisions { width: 100%; border-collapse: collapse; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); }
+  .decisions th, .decisions td { text-align: left; padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.875rem; vertical-align: top; }
+  .decisions thead th { background: var(--bg-sidebar); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .decisions tr:last-child td { border-bottom: 0; }
+  .decisions .closed { text-decoration: line-through; color: var(--text-faint); }
+
+  footer.foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--text-faint); font-size: 0.78rem; }
+  html { scroll-behavior: smooth; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============== SIDEBAR ============== -->
+  <aside class="sidebar">
+    <div class="brand">LogView NG</div>
+    <div class="brand-sub">Rebuild dashboard</div>
+
+    <nav class="nav" id="toc">
+      <div class="nav-title">Sections</div>
+      <a href="#goal">Goal &amp; constraints</a>
+      <a href="#phases">Build phases</a>
+      <a href="#decisions">Locked-in decisions</a>
+    </nav>
+
+    <div class="legend">
+      <div class="nav-title">Legend</div>
+      <div class="legend-item"><span class="badge b-done"><span class="dot"></span>done</span></div>
+      <div class="legend-item"><span class="badge b-active"><span class="dot"></span>in progress</span></div>
+      <div class="legend-item"><span class="badge b-planned"><span class="dot"></span>planned</span></div>
+      <div class="legend-item"><span class="badge b-blocked"><span class="dot"></span>blocked</span></div>
+    </div>
+  </aside>
+
+  <!-- ============== MAIN ============== -->
+  <main>
+    <header class="page-header">
+      <h1>LogView NG — Rebuild Overview</h1>
+      <div class="meta">
+        Replacing the legacy C++Builder/VCL log viewer with a modern standalone
+        Windows exe (MinGW-w64/UCRT64 + GCC, Win32 + Direct2D). <b>Detail lives in
+        the per-phase working file</b> linked on each card — the dashboard only tracks status.
+      </div>
+      <div class="meta" style="margin-top: 0.4rem;">
+        Last updated: <b>2026-05-29</b> · Repo: <code>D:\projects\logview</code> ·
+        Branch: <code>develop</code> · 10 phases + Stage 2 + UI redesign — <b>all complete</b>;
+        legacy C++Builder sources removed. Added a Director/FlowPilot parser.
+      </div>
+    </header>
+
+    <!-- ============== GOAL ============== -->
+    <h2 id="goal">Goal &amp; constraints</h2>
+    <div class="card">
+      <div class="card-summary">
+        <ul class="plain">
+          <li>As fast / snappy as the current C++ viewer; standalone <code>.exe</code>, no runtime DLLs.</li>
+          <li>At least feature parity with the legacy viewer (similar, not 1:1).</li>
+          <li>Support <b>FluentControl <code>.ulf</code> XML</b> in addition to Pegasus/Gemini and EVOware logs.</li>
+          <li>Modern UI with <b>light (white) / dark (black) themes</b>.</li>
+          <li><b>Copy from the view with formatting</b> (paste colored text into an email).</li>
+          <li>Improve the two side panels: thread selection + tag/style selection (the latter only worked partially).</li>
+          <li>Use the C++ STL instead of the old <code>DataStore</code>; find supports regex (+ patmatch glob).</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ============== PHASES ============== -->
+    <h2 id="phases">Build phases</h2>
+
+    <div class="filterbar">
+      <span class="label">Filter:</span>
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="active"><span class="dot" style="background:#d97706"></span>In progress</button>
+      <button class="chip" data-filter="planned"><span class="dot" style="background:#3b82f6"></span>Planned</button>
+      <button class="chip" data-filter="done"><span class="dot" style="background:#16a34a"></span>Done</button>
+      <button class="chip" data-filter="blocked"><span class="dot" style="background:#dc2626"></span>Blocked</button>
+    </div>
+
+    <div class="grid" id="initiatives">
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 1 — Scaffold + tracking</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase01_scaffold.md">phase01_scaffold.md</a></div>
+        <div class="card-summary"><p>CMake + <code>mingw-x64</code> preset + <code>build_gcc.bat</code>; standalone Win32 window that builds &amp; runs; this dashboard.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 2 — Model + Pegasus parser + Tokenizer</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase02_model_pegasus_tokenizer.md">phase02_model_pegasus_tokenizer.md</a></div>
+        <div class="card-summary"><p><code>LogModel</code> (<code>std::vector&lt;LogLine&gt;</code>, thread/style tables, <code>visible[]</code>), Pegasus/Gemini/EVOware parser with CRC, and the shared inline-tag <code>Tokenizer</code>. Verified on the sample: 8359 lines, CRC 8359/8359 ok, styles &amp; threaddef names correct.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 3 — Direct2D virtualized view</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase03_direct2d_view.md">phase03_direct2d_view.md</a></div>
+        <div class="card-summary"><p>Virtualized DirectWrite canvas: fixed columns + scrolling message area, colored runs, both scrollbars, mouse wheel. File&gt;Open + drag-arg loading. Verified rendering the Pegasus sample (red/bold/italic runs, columns, light theme). Still a standalone exe.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 4 — Light/dark theme</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase04_theme.md">phase04_theme.md</a></div>
+        <div class="card-summary"><p>View menu Light/Dark toggle, registry persistence, DWM dark title bar, dark-canvas color adaptation (brightens dark log colors). Native panel lists stay light in dark mode — a noted follow-up.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 5 — Threads + Tags panels</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase05_panels.md">phase05_panels.md</a></div>
+        <div class="card-summary"><p>Left panel: Threads + Tags/styles checklists (ListView checkboxes) with All/None/Invert. Improved filter via the per-line style-id set — verified exact (hiding thread 7464 drops 1042 lines, hiding NOK drops 242).</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 6 — Search (regex + patmatch)</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase06_search.md">phase06_search.md</a></div>
+        <div class="card-summary"><p>Ported patmatch glob + std::regex (default). Top search bar (Find/Next/Find All, Regex + case toggles, Enter, Ctrl+F/F3), current-match outline, bottom results list with click-to-jump. Verified: regex 'Profiler' and glob '*profiler*' both = 19 hits; bad regex rejected.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 7 — Selection + copy (HTML/RTF/plain)</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase07_selection_copy.md">phase07_selection_copy.md</a></div>
+        <div class="card-summary"><p>Mouse + Ctrl+A selection with translucent highlight; Ctrl+C writes CF_UNICODETEXT + CF_HTML + RTF together. Verified end-to-end: clipboard carries plain/HTML/RTF with colors (red span, RTF colortbl). The headline "copy colored log to email" feature.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 8 — FluentControl ULF parser</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase08_fluent_ulf.md">phase08_fluent_ulf.md</a></div>
+        <div class="card-summary"><p>Tolerant <code>.ulf</code> record scanner (handles multi-line <code>&lt;Exception&gt;</code> CDATA records), Channel→thread, Type+Severity→named style (filterable), XML-entity decode + auto-detection. Verified on the 5 MB sample: 17376 records, 103 channels, NOTE/DEBUG/WEB/WARNING/ERROR styles; renders correctly.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 9 — Find-in-files + drag-and-drop</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase09_find_in_files_dragdrop.md">phase09_find_in_files_dragdrop.md</a></div>
+        <div class="card-summary"><p>Threaded recursive folder scan (Edit ▸ Find in Files / Ctrl+Shift+F) → results list; double-click loads + Find All. Drag-and-drop to open (WM_DROPFILES). <code>.zlf</code> zipped logs get a friendly "Stage 2" message. Scan engine verified (2 files, .zlf skipped); dialog confirmed.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Phase 10 — Follow-tail</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="phase10_follow_tail.md">phase10_follow_tail.md</a></div>
+        <div class="card-summary"><p>Resumable parsers (feed/reset) so appended bytes parse incrementally with continuous CRC. View ▸ Follow tail (Ctrl+T) polls the file every 500 ms, appends new lines, auto-scrolls only when at bottom; handles truncation/rotation. Keyboard nav (Home/End/PgUp/PgDn). Verified: chunked feed == full parse; live append 100→200 lines picked up.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Modern UI redesign</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="ui_redesign.md">ui_redesign.md</a><a href="ui_mockup.html">ui_mockup.html</a></div>
+        <div class="card-summary"><p>Implemented all six steps: central <code>Theme</code> palette; owner-drawn flat toolbar (no menu bar) with inline search field, <code>.*</code>/<code>Aa</code> chips, icon buttons (find-all, find-in-files, follow, light/dark, ⋯ overflow) + tooltips; owner-drawn side panel (THREADS scroll / TAGS pinned to bottom, swatches, counts, All/None/Invert); collapsible tabbed results + custom status bar; canvas zebra + current-line bar; full light/dark recolor from <code>Theme</code>.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Dark theme — full UI rework (REQUIRED)</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="dark_theme_rework.md">dark_theme_rework.md</a></div>
+        <div class="card-summary"><p>Resolved by the UI redesign: every widget is owner-drawn from the shared <code>Theme</code>, so the whole UI (toolbar, panel, results, status, scrollbars, canvas, title bar) goes dark together. Also fixed dark-theme contrast for styles with explicit backgrounds (e.g. WARNING = black-on-yellow no longer becomes white-on-yellow). Light theme stays pixel-stable.</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Director / FlowPilot parser</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="../src/parse/DirectorParser.h">DirectorParser</a></div>
+        <div class="card-summary"><p>Added a parser + auto-detection for Tecan Director / FlowPilot .NET logs (<code>YYYY-MM-DD HH:MM:SS.mmm [LEVEL] msg</code>). Single "FlowPilot" thread; LEVEL → named style (color + tag filtering). Verified via <code>lv_probe</code> on <code>log-samples/director-20260508.log</code>. Embedded CR/LF in messages now render on one line (Widen strips C0 controls).</p></div>
+      </article>
+
+      <article class="card" data-status="done">
+        <div class="card-head">
+          <h3 class="card-title">Stage 2 — Zipped logs + save/export</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+        </div>
+        <div class="card-files"><a href="stage2_zip_and_export.md">stage2_zip_and_export.md</a></div>
+        <div class="card-summary"><p>Zipped FluentControl <code>.zlf</code> logs open transparently (zlib raw inflate; verified: 525 KB → 9.4 MB → 52,830 records). Save as RTF/HTML shipped in Phase 7. Also: app icon embedded; find-in-files now defaults to the open file's folder (browse optional).</p></div>
+      </article>
+
+    </div>
+
+    <!-- ============== DECISIONS ============== -->
+    <h2 id="decisions">Locked-in decisions</h2>
+    <table class="decisions">
+      <thead><tr><th>#</th><th>Decision</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr class="closed"><td>1</td><td>UI/rendering — <b>Win32 + Direct2D/DirectWrite</b> (native, GPU text, themeable).</td><td>closed</td></tr>
+        <tr class="closed"><td>2</td><td>Search — <b>regex default + patmatch glob toggle</b> (patmatch ported from Pegasus <code>DataStore/Utilities</code>).</td><td>closed</td></tr>
+        <tr class="closed"><td>3</td><td>Copy — write <b>HTML + RTF + plain</b> to the clipboard simultaneously.</td><td>closed</td></tr>
+        <tr class="closed"><td>4</td><td>FluentControl — build against the real sample in <code>log-samples\</code>; <b>zip ingestion is Stage 2</b>.</td><td>closed</td></tr>
+        <tr class="closed"><td>5</td><td>Toolchain — MSYS2 UCRT64 + CMake/Ninja, mirror Pegasus <code>build_gcc.bat</code>; static-linked runtime.</td><td>closed</td></tr>
+        <tr class="closed"><td>6</td><td>Location — new project lives in this repo under <code>src/</code>; the legacy C++Builder sources have been removed.</td><td>closed</td></tr>
+      </tbody>
+    </table>
+
+    <footer class="foot">
+      Self-contained dashboard · no external dependencies · view in any browser.
+    </footer>
+
+  </main>
+</div>
+
+<script>
+  // ---------- Status filter ----------
+  (function(){
+    const chips = document.querySelectorAll('.chip');
+    const cards = document.querySelectorAll('#initiatives .card');
+    chips.forEach(c => c.addEventListener('click', () => {
+      chips.forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      const f = c.dataset.filter;
+      cards.forEach(card => {
+        const s = (card.dataset.status || '').split(/\s+/);
+        card.style.display = (f === 'all' || s.includes(f)) ? '' : 'none';
+      });
+    }));
+  })();
+
+  // ---------- Scroll-spy for sidebar ----------
+  (function(){
+    const links = document.querySelectorAll('#toc a');
+    const sections = Array.from(links).map(a => document.querySelector(a.getAttribute('href')));
+    function update() {
+      const y = window.scrollY + 120;
+      let activeIdx = 0;
+      sections.forEach((s, i) => { if (s && s.offsetTop <= y) activeIdx = i; });
+      links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+    }
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+  })();
+</script>
+</body>
+</html>

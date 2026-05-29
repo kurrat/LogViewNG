@@ -1,0 +1,64 @@
+2026-05-08 08:19:02.460 [INFORMATION] Base Directory is C:\TecanInstall\director-1\
+2026-05-08 08:19:02.478 [INFORMATION] Current Directory is C:\TecanInstall\director-1
+2026-05-08 08:19:02.480 [INFORMATION] Context Root Path: C:\TecanInstall\director-1
+2026-05-08 08:19:03.801 [INFORMATION] Now listening on: http://0.0.0.0:15010
+2026-05-08 08:19:03.803 [INFORMATION] Application started. Press Ctrl+C to shut down.
+2026-05-08 08:19:03.804 [INFORMATION] Hosting environment: Production
+2026-05-08 08:19:03.806 [INFORMATION] Content root path: C:\TecanInstall\director-1
+2026-05-08 08:19:03.817 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Approval
+2026-05-08 08:19:03.878 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Delay
+2026-05-08 08:19:03.883 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Mutex
+2026-05-08 08:19:03.888 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Message
+2026-05-08 08:19:03.893 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Prompt
+2026-05-08 08:19:03.898 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Script
+2026-05-08 08:19:03.902 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Pooling
+2026-05-08 08:19:03.907 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Cache
+2026-05-08 08:19:03.912 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Data
+2026-05-08 08:19:03.918 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Timer
+2026-05-08 08:19:03.923 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Liconc LPX220 (Storage 2)
+2026-05-08 08:19:03.928 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for CertusFlex (Dispensers & Washers 1)
+2026-05-08 08:19:03.933 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for PreciseFlex (Robot 1)
+2026-05-08 08:19:03.937 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Fluent (Liquid Handlers 1)
+2026-05-08 08:19:03.942 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for GenoGrinder (Shaker 1)
+2026-05-08 08:19:03.946 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for HiG3 (Centrifuge 1)
+2026-05-08 08:19:03.951 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for IntelliXcap2 (Sealers & Desealer 3)
+2026-05-08 08:19:03.956 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for IntelliXcap1 (Sealers & Desealer 2)
+2026-05-08 08:19:03.961 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Lunatic (Readers & Imaging 1)
+2026-05-08 08:19:03.966 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for ZiathExpress (Peripheral 1)
+2026-05-08 08:19:03.971 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Plateloc (Sealers & Desealer 1)
+2026-05-08 08:19:03.976 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for XPeel (Sealers & Desealer 4)
+2026-05-08 08:19:03.981 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Script
+2026-05-08 08:19:03.985 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Lock
+2026-05-08 08:19:03.990 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Lock
+2026-05-08 08:25:29.698 [INFORMATION] Base Directory is C:\TecanInstall\director-1\
+2026-05-08 08:25:29.715 [INFORMATION] Current Directory is C:\TecanInstall\director-1
+2026-05-08 08:25:29.716 [INFORMATION] Context Root Path: C:\TecanInstall\director-1
+2026-05-08 08:25:30.995 [INFORMATION] Now listening on: http://0.0.0.0:5010
+2026-05-08 08:25:30.997 [INFORMATION] Application started. Press Ctrl+C to shut down.
+2026-05-08 08:25:30.998 [INFORMATION] Hosting environment: Production
+2026-05-08 08:25:31.000 [INFORMATION] Content root path: C:\TecanInstall\director-1
+2026-05-08 08:25:31.010 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Delay
+2026-05-08 08:25:31.066 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Mutex
+2026-05-08 08:25:31.072 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Message
+2026-05-08 08:25:31.077 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Approval
+2026-05-08 08:25:31.082 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Prompt
+2026-05-08 08:25:31.087 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Script
+2026-05-08 08:25:31.092 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Pooling
+2026-05-08 08:25:31.096 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Cache
+2026-05-08 08:25:31.101 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Data
+2026-05-08 08:25:31.106 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Timer
+2026-05-08 08:25:31.110 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for CertusFlex (Dispensers & Washers 1)
+2026-05-08 08:25:31.115 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Fluent (Liquid Handlers 1)
+2026-05-08 08:25:31.119 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for PreciseFlex (Robot 1)
+2026-05-08 08:25:31.123 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Liconc LPX220 (Storage 2)
+2026-05-08 08:25:31.127 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for GenoGrinder (Shaker 1)
+2026-05-08 08:25:31.131 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for IntelliXcap1 (Sealers & Desealer 2)
+2026-05-08 08:25:31.135 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for HiG3 (Centrifuge 1)
+2026-05-08 08:25:31.140 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for IntelliXcap2 (Sealers & Desealer 3)
+2026-05-08 08:25:31.144 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Lunatic (Readers & Imaging 1)
+2026-05-08 08:25:31.148 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Plateloc (Sealers & Desealer 1)
+2026-05-08 08:25:31.153 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for XPeel (Sealers & Desealer 4)
+2026-05-08 08:25:31.157 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for ZiathExpress (Peripheral 1)
+2026-05-08 08:25:31.161 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Script
+2026-05-08 08:25:31.166 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Lock
+2026-05-08 08:25:31.170 [INFORMATION] Message Processor: Type: "Info", Prompt User: false, Message: Processor initialized for Simulation Lock

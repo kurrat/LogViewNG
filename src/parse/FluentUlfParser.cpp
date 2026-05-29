@@ -1,0 +1,191 @@
+#include "parse/FluentUlfParser.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "model/LogModel.h"
+#include "parse/Tokenizer.h"
+
+namespace lv {
+
+namespace {
+constexpr size_t npos = std::string_view::npos;
+
+// Value of attribute `name` in a start tag (raw, still XML-escaped). Empty if
+// absent.
+std::string_view attr(std::string_view tag, std::string_view name) {
+    std::string needle(name);
+    needle += "=\"";
+    size_t p = tag.find(needle);
+    if (p == npos) return {};
+    p += needle.size();
+    size_t e = tag.find('"', p);
+    if (e == npos) return {};
+    return tag.substr(p, e - p);
+}
+
+void appendUtf8(std::string& out, unsigned cp) {
+    if (cp < 0x80) {
+        out += (char)cp;
+    } else if (cp < 0x800) {
+        out += (char)(0xC0 | (cp >> 6));
+        out += (char)(0x80 | (cp & 0x3F));
+    } else if (cp < 0x10000) {
+        out += (char)(0xE0 | (cp >> 12));
+        out += (char)(0x80 | ((cp >> 6) & 0x3F));
+        out += (char)(0x80 | (cp & 0x3F));
+    } else {
+        out += (char)(0xF0 | (cp >> 18));
+        out += (char)(0x80 | ((cp >> 12) & 0x3F));
+        out += (char)(0x80 | ((cp >> 6) & 0x3F));
+        out += (char)(0x80 | (cp & 0x3F));
+    }
+}
+
+std::string decodeEntities(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+        if (s[i] == '&') {
+            size_t semi = s.find(';', i + 1);
+            if (semi != npos && semi - i <= 10) {
+                std::string_view e = s.substr(i + 1, semi - i - 1);
+                if (e == "lt") out += '<';
+                else if (e == "gt") out += '>';
+                else if (e == "amp") out += '&';
+                else if (e == "quot") out += '"';
+                else if (e == "apos") out += '\'';
+                else if (!e.empty() && e[0] == '#') {
+                    std::string num(e.substr(1));
+                    int code = (!num.empty() && (num[0] == 'x' || num[0] == 'X'))
+                                   ? (int)std::strtol(num.c_str() + 1, nullptr, 16)
+                                   : std::atoi(num.c_str());
+                    if (code > 0) appendUtf8(out, (unsigned)code);
+                } else {
+                    out.append(s.substr(i, semi - i + 1));  // unknown entity: keep
+                }
+                i = semi + 1;
+                continue;
+            }
+        }
+        out += s[i++];
+    }
+    return out;
+}
+
+std::string_view stripCdata(std::string_view s) {
+    size_t cs = s.find("<![CDATA[");
+    if (cs != npos) {
+        size_t ce = s.find("]]>", cs + 9);
+        s = s.substr(cs + 9, (ce == npos ? s.size() : ce) - (cs + 9));
+    }
+    return s;
+}
+
+std::string stripChannel(std::string_view ch) {
+    if (ch.rfind("Tecan/", 0) == 0) return std::string(ch.substr(6));
+    return std::string(ch);
+}
+
+// Map FluentControl Type/Severity to a named style tag so each line is colored
+// and filterable in the Tags panel. Severity dominates; then Type.
+const char* stylePrefix(std::string_view type, std::string_view sev) {
+    if (sev == "Error") return "<error>";
+    if (sev == "Warning") return "<warning>";
+    if (sev == "Debug") return "<debug>";
+    if (type == "Note") return "<note>";
+    if (type == "WebInfo") return "<web>";
+    return "";
+}
+}  // namespace
+
+bool FluentUlfParser::looksLikeUlf(std::string_view head) {
+    std::string_view h = head.substr(0, std::min<size_t>(head.size(), 4096));
+    if (h.find("<xmllog") != npos) return true;
+    return h.find("<Log ") != npos && h.find("TimeStamp=") != npos;
+}
+
+void FluentUlfParser::reset() { recNo_ = 0; }
+
+void FluentUlfParser::parse(std::string_view data, LogModel& model) {
+    reset();
+    feed(data, model, /*final=*/true);
+    model.applyFilter();
+}
+
+size_t FluentUlfParser::feed(std::string_view data, LogModel& model, bool final) {
+    Tokenizer tok(model.styles);
+    std::vector<Run> runs;
+    std::vector<std::string> styles;
+
+    size_t pos = 0;
+    size_t consumed = 0;
+    while ((pos = data.find("<Log", pos)) != npos) {
+        char after = (pos + 4 < data.size()) ? data[pos + 4] : '\0';
+        if (after != ' ' && after != '>' && after != '\t' && after != '\r' && after != '\n') {
+            pos += 4;
+            continue;
+        }
+
+        // Scan to the end of the start tag, honoring quoted attribute values.
+        size_t i = pos + 4;
+        bool inq = false, self = false;
+        size_t tagEnd = npos;
+        for (; i < data.size(); ++i) {
+            char c = data[i];
+            if (c == '"') inq = !inq;
+            else if (c == '>' && !inq) { tagEnd = i; self = (data[i - 1] == '/'); break; }
+        }
+        if (tagEnd == npos) break;  // start tag not complete yet
+
+        std::string_view startTag = data.substr(pos, tagEnd - pos + 1);
+        size_t recEnd = tagEnd + 1;
+        std::string_view exc;
+        if (!self) {
+            size_t e = data.find("</Log>", tagEnd + 1);
+            if (e == npos && !final) break;  // multi-line record not complete yet
+            std::string_view content =
+                data.substr(tagEnd + 1, (e == npos ? data.size() : e) - (tagEnd + 1));
+            size_t xs = content.find("<Exception>");
+            if (xs != npos) {
+                size_t xe = content.find("</Exception>", xs);
+                exc = stripCdata(content.substr(xs + 11, (xe == npos ? content.size() : xe) - (xs + 11)));
+            }
+            recEnd = (e == npos) ? data.size() : e + 6;
+        }
+        pos = recEnd;
+        consumed = recEnd;
+
+        std::string_view ts = attr(startTag, "TimeStamp");
+        std::string_view ch = attr(startTag, "Channel");
+        std::string_view ty = attr(startTag, "Type");
+        std::string_view sv = attr(startTag, "Severity");
+        std::string_view msgRaw = attr(startTag, "Message");
+
+        ++recNo_;
+        std::string msg = stylePrefix(ty, sv);
+        msg += decodeEntities(msgRaw);
+        if (!exc.empty()) {
+            std::string e2 = decodeEntities(exc);
+            for (char& c : e2)
+                if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            msg += "  |  ";
+            msg += e2;
+        }
+
+        uint32_t tid = model.internThread(ch.empty() ? std::string_view("?") : ch);
+        if (model.threadName(tid) == ch)  // set the friendly display name once
+            model.setThreadName(tid, stripChannel(ch));
+
+        runs.clear();
+        styles.clear();
+        tok.tokenize(msg, runs, &styles);
+        model.addLine(tid, recNo_, ts, msg, /*hasCrc=*/false, /*crcOk=*/false, styles);
+    }
+
+    return consumed;
+}
+
+}  // namespace lv

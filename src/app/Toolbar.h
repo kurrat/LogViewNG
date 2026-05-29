@@ -1,0 +1,99 @@
+// Owner-drawn application toolbar (replaces the old menu bar + SearchBar).
+//
+// Layout, left to right: app logo, current file name, a flexible spacer, the
+// search field (magnifier + edit + ".*" regex / "Aa" case chips), then icon
+// buttons for find-in-files, follow-tail, light/dark toggle, and an overflow
+// "⋯" menu that carries the less-common actions (Open, Save as…, etc.).
+//
+// Everything except the text input is drawn by us with GDI from the shared
+// Theme, so light and dark match and there is no grey native chrome. The text
+// input is a borderless child EDIT laid over the drawn search field.
+#pragma once
+
+#include <windows.h>
+
+#include <functional>
+#include <string>
+
+#include "search/Search.h"
+#include "view/Theme.h"
+
+namespace lv {
+
+class Toolbar {
+public:
+    explicit Toolbar(const Theme& theme) : theme_(theme) {}
+
+    static void RegisterClass(HINSTANCE hinst);
+    HWND Create(HINSTANCE hinst, HWND parent);
+    HWND hwnd() const { return container_; }
+
+    void SetBounds(int x, int y, int w, int h);
+    void ApplyTheme(bool dark);   // recolor (rebuilds the edit's bg brush)
+    void Focus();                 // focus the search edit
+
+    // Search field state (same contract the old SearchBar exposed).
+    std::string text() const;
+    SearchMode mode() const;
+    bool caseSensitive() const;
+    bool editHasFocus() const;
+
+    // Reflect host state in the chrome.
+    void setFile(const std::wstring& leafName, size_t lineCount);
+    void setFollow(bool on);
+    void setDark(bool dark);
+
+    // Callbacks raised on user actions; the host performs the work.
+    std::function<void(bool forward)> onFind;  // Enter / Find Next
+    std::function<void()> onFindAll;           // (kept for parity; Ctrl+Enter)
+    std::function<void()> onFindInFiles;
+    std::function<void()> onToggleFollow;
+    std::function<void()> onToggleTheme;
+    std::function<void(int screenX, int screenY)> onOverflow;  // open ⋯ menu
+
+private:
+    enum Hit { H_NONE, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_FOLLOW, H_THEME, H_OVERFLOW };
+
+    static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
+    LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK EditSubclass(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+
+    void BuildFonts();
+    void CreateTips();       // hover tooltips for the chips + icon buttons
+    void UpdateTipRects();   // keep tooltip hit-rects in sync with Layout()
+    void Layout();
+    void Paint(HDC hdc);
+    Hit HitTest(int x, int y) const;
+    void OnClick(Hit h, int x, int y);
+    RECT btnRect(int slotFromRight) const;  // 0 = rightmost icon button
+
+    const Theme& theme_;
+    HWND container_ = nullptr;
+    HWND edit_ = nullptr;
+    HWND tip_ = nullptr;
+
+    HFONT uiFont_ = nullptr;
+    HFONT uiBold_ = nullptr;
+    HFONT iconFont_ = nullptr;
+    HFONT chipFont_ = nullptr;
+    HBRUSH editBg_ = nullptr;
+    int dpi_ = 96;
+
+    std::wstring file_;       // leaf file name (empty => "LogView")
+    size_t lineCount_ = 0;
+
+    bool regexOn_ = true;     // regex default
+    bool caseOn_ = false;
+    bool followOn_ = false;
+    bool dark_ = false;
+
+    Hit hover_ = H_NONE;
+    bool tracking_ = false;
+
+    // Hit rectangles, recomputed in Layout().
+    RECT rcSearch_{};         // the rounded search field
+    RECT rcRegex_{}, rcCase_{};
+    RECT rcFindAll_{}, rcFindFiles_{}, rcFollow_{}, rcTheme_{}, rcOverflow_{};
+};
+
+}  // namespace lv
