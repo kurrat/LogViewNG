@@ -32,30 +32,43 @@ public:
 
     void SetBounds(int x, int y, int w, int h);
     void Rebuild();              // repopulate from the model (resolves swatches)
+    void Refresh();              // follow-tail: pick up new threads/tags + counts
     void ApplyTheme(bool dark);  // recolor (just repaints; colors come from Theme)
 
-    std::function<void()> onChanged;  // visibility flags changed -> host refilters
+    std::function<void()> onChanged;     // visibility flags changed -> host refilters
+    std::function<void()> onAddSources;  // SOURCES "+ Add" -> host discovers & merges
 
 private:
-    enum Kind { K_TH_HEADER, K_TH_ROW, K_DIVIDER, K_ST_HEADER, K_ST_ROW };
+    // Three sections, indexed: 0 = SOURCES, 1 = THREADS, 2 = TAGS. SOURCES is
+    // shown only when more than one log is merged.
+    enum { SEC_SOURCES = 0, SEC_THREADS = 1, SEC_TAGS = 2, SEC_COUNT = 3 };
+
     struct Hit {
         enum Type { None, Header, Row, Action, ScrollThumb } type = None;
-        int section = 0;  // 0 = threads, 1 = tags
+        int section = 0;  // 0 = sources, 1 = threads, 2 = tags
         int index = -1;   // row index, or action index (0=All,1=None,2=Invert)
     };
 
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
 
-    // Threads scroll in a region at the top; Tags are pinned to the bottom. Each
-    // region has its own header + independently scrolling body (+ scrollbar).
+    // SOURCES sits compact at the top, THREADS scrolls in the middle, TAGS is
+    // pinned to the bottom. Each section has its own header + independently
+    // scrolling body (+ scrollbar); dividers separate consecutive sections.
     struct Geom {
-        RECT thHeader, thBody, divider, tgHeader, tgBody;
-        int thContentH = 0, tgContentH = 0;  // rows * rowH_
+        RECT header[SEC_COUNT] = {};
+        RECT body[SEC_COUNT] = {};
+        RECT dividerTh{};   // hairline above THREADS (only when SOURCES shown)
+        RECT dividerTg{};   // hairline above TAGS
+        int contentH[SEC_COUNT] = {0, 0, 0};  // rows * rowH_ (0 when collapsed)
+        bool shown[SEC_COUNT] = {true, true, true};
     };
 
     void BuildFonts();
+    void RebuildLists();  // (re)resolve swatches + sorted display order
     int S(int v) const { return MulDiv(v, dpi_, 96); }
+
+    int SectionCount(int section) const;  // # of model rows in a section
 
     Geom geom() const;
     // Scrollbar thumb for a body; false when the content fits.
@@ -65,8 +78,14 @@ private:
     void Paint(HDC hdc);
     void PaintHeader(HDC hdc, int section, const RECT& rc);
     void PaintBody(HDC hdc, int section, const RECT& body, int contentH, int scroll);
-    void PaintRow(HDC hdc, int section, int index, const RECT& rc);
+    void PaintRow(HDC hdc, int section, int displayPos, const RECT& rc);
     int ActionRects(HDC hdc, int section, const RECT& header, RECT out[3]) const;
+    // The extra "+ Add" action shown in the SOURCES header (left of All). Returns
+    // false for other sections.
+    bool AddActionRect(HDC hdc, int section, const RECT& header, const RECT acts[3],
+                       RECT& out) const;
+    // Map a sorted display row to its model index (threads_/styleInfo_).
+    int modelIndex(int section, int displayPos) const;
 
     Hit HitTest(int x, int y) const;
     void OnClick(const Hit& h);
@@ -83,12 +102,12 @@ private:
     HFONT titleFont_ = nullptr;
     HFONT iconFont_ = nullptr;
 
-    bool threadsCollapsed_ = false;
-    bool tagsCollapsed_ = false;
-    std::vector<Color> swatch_;  // parallel to model.styleList(): tag swatch color
+    bool collapsed_[SEC_COUNT] = {false, false, false};
+    std::vector<Color> swatch_;        // parallel to model.styleList(): tag swatch color
+    std::vector<int> order_[SEC_COUNT];  // sorted display row -> model index, per section
 
-    int scrollTh_ = 0, scrollTg_ = 0;  // independent scroll offsets per region
-    int dragSection_ = -1;             // which body's thumb is being dragged (0/1/-1)
+    int scroll_[SEC_COUNT] = {0, 0, 0};  // independent scroll offsets per section
+    int dragSection_ = -1;               // which body's thumb is being dragged (-1 = none)
     int dragOffset_ = 0;
 
     Hit hover_;

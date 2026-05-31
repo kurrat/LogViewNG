@@ -50,4 +50,13 @@ inline std::wstring Widen(std::string_view s) {
     return w;
 }
 
+// UTF-16 (Win32 paths / UI text) -> UTF-8 for the model + JSON store.
+inline std::string ToUtf8(std::wstring_view w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
 }  // namespace lv::draw

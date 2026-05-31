@@ -11,6 +11,7 @@
 #include "export/ClipboardExport.h"
 #include "model/LogModel.h"
 #include "parse/Tokenizer.h"
+#include "view/SourceColors.h"
 
 // (d2d1/dwrite are linked via CMake; no #pragma comment for GCC.)
 
@@ -44,6 +45,15 @@ int digitsOf(uint32_t v) {
     return d;
 }
 
+constexpr float kSbW = 13.0f;       // scrollbar thickness (px ~ DIP at 96 dpi)
+constexpr float kMinThumb = 28.0f;  // minimum thumb length
+
+// Multiply a color's channels by f (clamped) — for the two-tone track shades.
+Color Shade(const Color& c, float f) {
+    auto u = [&](uint8_t v) { return (uint8_t)std::clamp(v * f, 0.0f, 255.0f); };
+    return Color{u(c.r), u(c.g), u(c.b)};
+}
+
 }  // namespace
 
 LogView::LogView(LogModel& model, Tokenizer& tok, const Theme& theme)
@@ -59,7 +69,7 @@ LogView::~LogView() {
 void LogView::RegisterClass(HINSTANCE hinst) {
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;  // CS_DBLCLKS -> WM_LBUTTONDBLCLK
     wc.lpfnWndProc = &LogView::WndProcThunk;
     wc.hInstance = hinst;
     wc.hCursor = LoadCursor(nullptr, IDC_IBEAM);
@@ -69,8 +79,10 @@ void LogView::RegisterClass(HINSTANCE hinst) {
 
 HWND LogView::Create(HINSTANCE hinst, HWND parent) {
     CreateDeviceIndependentResources();
+    // No native WS_*SCROLL: the canvas owner-draws its own scrollbars (accent
+    // thumb + two-tone track) so the scroll position reads at a glance.
     hwnd_ = CreateWindowExW(
-        0, kClassName, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL,
+        0, kClassName, L"", WS_CHILD | WS_VISIBLE,
         0, 0, 100, 100, parent, nullptr, hinst, this);
     DragAcceptFiles(hwnd_, TRUE);
     return hwnd_;
@@ -95,12 +107,37 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_PAINT:        OnPaint(); return 0;
         case WM_ERASEBKGND:   return 1;
         case WM_SIZE:         OnSize(LOWORD(lParam), HIWORD(lParam)); return 0;
-        case WM_VSCROLL:      OnVScroll(wParam); return 0;
-        case WM_HSCROLL:      OnHScroll(wParam); return 0;
         case WM_MOUSEWHEEL:   OnMouseWheel(GET_WHEEL_DELTA_WPARAM(wParam)); return 0;
-        case WM_LBUTTONDOWN:  SetFocus(hwnd_); OnLButtonDown(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return 0;
+        case WM_SETCURSOR:
+            // Arrow over the owner-drawn scrollbars; the class I-beam elsewhere.
+            if (LOWORD(lParam) == HTCLIENT) {
+                POINT p;
+                GetCursorPos(&p);
+                ScreenToClient(hwnd_, &p);
+                if ((vbarOn_ && PtInRect(&vTrack_, p)) || (hbarOn_ && PtInRect(&hTrack_, p))) {
+                    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+                    return TRUE;
+                }
+            }
+            return DefWindowProcW(hwnd_, msg, wParam, lParam);
+        case WM_LBUTTONDOWN:
+            SetFocus(hwnd_);
+            if (!OnScrollbarDown(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)))
+                OnLButtonDown(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            return 0;
         case WM_MOUSEMOVE:    OnMouseMove(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return 0;
         case WM_LBUTTONUP:    OnLButtonUp(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return 0;
+        case WM_LBUTTONDBLCLK: {
+            int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+            if (!OnScrollbarDown(x, y)) {
+                SetFocus(hwnd_);
+                OnLButtonDown(x, y);  // place the caret/anchor on the row too
+                int row = 0, col = 0;
+                hitTest(x, y, row, col);
+                if (onShowDetail && !model_.visible().empty()) onShowDetail(row);
+            }
+            return 0;
+        }
         case WM_KEYDOWN:      OnKeyDown(wParam); return 0;
         case WM_DROPFILES: {
             HDROP hdrop = (HDROP)wParam;
@@ -174,7 +211,8 @@ ID2D1SolidColorBrush* LogView::Brush(const Color& c) {
 }
 
 int LogView::visibleRows() const {
-    return std::max(1, (int)std::floor(clientH_ / lineH_));
+    int h = contentH_ > 0 ? contentH_ : clientH_;
+    return std::max(1, (int)std::floor(h / lineH_));
 }
 
 Color LogView::adaptFg(const Color& c) const {
@@ -187,24 +225,37 @@ Color LogView::adaptFg(const Color& c) const {
     return Color{up(c.r), up(c.g), up(c.b)};
 }
 
-void LogView::OnModelChanged() {
-    // Column widths from the data.
-    uint32_t maxLineNo = 1;
-    if (model_.lineCount()) maxLineNo = model_.line(model_.lineCount() - 1).srcLineNo;
+// (Re)size the fixed gutter columns from the model. Cheap; safe to call on every
+// append because it touches only layout metrics, not scroll/selection state.
+void LogView::RecomputeColumns() {
+    // Use the model's tracked maximum line number, not the last appended line: in
+    // a merged view sources interleave and each restarts its own numbering, so the
+    // final line can be low-numbered while another source reaches 5-6 digits —
+    // sizing off the last line would clip those over the source bar.
+    uint32_t maxLineNo = model_.maxSrcLineNo();
     size_t maxThread = 6;
     for (const auto& t : model_.threads())
         maxThread = std::max(maxThread, t.name.size());
     maxThread = std::min<size_t>(maxThread, 20);
 
     const float pad = cellW_;
-    xLineNo_ = 0;
+    // When merged, reserve a strip at the far left for the per-source color bar
+    // so it never sits under the (right-aligned) line numbers.
+    gutterBarW_ = model_.merged() ? 1.0f : 0.0f;
+    // Gap between the source color bar and the (right-aligned) line numbers. The
+    // number box adds another ~1 cell of left padding, so the visible gap to the
+    // first digit is this plus that.
+    xLineNo_ = gutterBarW_;
     wLineNo_ = digitsOf(maxLineNo) * cellW_ + 2 * pad;
     xThread_ = xLineNo_ + wLineNo_;
     wThread_ = maxThread * cellW_ + 2 * pad;
     xTime_ = xThread_ + wThread_;
     wTime_ = 23 * cellW_ + 2 * pad;  // yyyy.mm.dd-hh:mm:ss.zzz
     xMsg_ = xTime_ + wTime_ + pad;
+}
 
+void LogView::OnModelChanged() {
+    RecomputeColumns();
     topRow_ = 0;
     hScrollCols_ = 0;
     currentMatch_ = -1;
@@ -220,6 +271,7 @@ bool LogView::isAtBottom() const {
 }
 
 void LogView::OnLinesAppended(bool scrollToBottom) {
+    RecomputeColumns();  // tailing a growing log / adding a source can widen columns
     int total = (int)model_.visible().size();
     int maxTop = std::max(0, total - visibleRows());
     if (scrollToBottom) topRow_ = maxTop;
@@ -234,36 +286,66 @@ void LogView::GoToVisibleRow(int row) {
     int rows = visibleRows();
     if (row < topRow_ || row >= topRow_ + rows) {
         topRow_ = std::clamp(row - rows / 3, 0, std::max(0, total - rows));
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
+        UpdateScrollBars();
     }
     Invalidate();
 }
 
-void LogView::UpdateScrollBars() {
-    int rows = visibleRows();
+void LogView::ScrollToTopRow(int row) {
     int total = (int)model_.visible().size();
+    if (total == 0) return;
+    // Deliberate jump (e.g. bookmark restore): put the requested line *exactly* at
+    // the top. Unlike normal scrolling we clamp to total-1 (not total-rows) so a
+    // line in the last screenful still reaches the top (blank rows below) instead
+    // of landing a page-worth short — the bookmark must restore the exact line.
+    topRow_ = std::clamp(row, 0, std::max(0, total - 1));
+    UpdateScrollBars();
+    Invalidate();
+}
 
-    SCROLLINFO si{};
-    si.cbSize = sizeof(si);
-    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-    si.nMin = 0;
-    si.nMax = std::max(0, total - 1);
-    si.nPage = (UINT)rows;
-    topRow_ = std::clamp(topRow_, 0, std::max(0, total - rows));
-    si.nPos = topRow_;
-    SetScrollInfo(hwnd_, SB_VERT, &si, TRUE);
-
+// Recompute which scrollbars are needed, the content area, the clamped scroll
+// positions, and the track/thumb rectangles. No native scrollbars are involved.
+void LogView::UpdateScrollBars() {
+    int total = (int)model_.visible().size();
     int cols = (int)model_.maxLineLength();
-    int pageCols = std::max(1, (int)std::floor((clientW_ - xMsg_) / cellW_));
-    SCROLLINFO sh{};
-    sh.cbSize = sizeof(sh);
-    sh.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-    sh.nMin = 0;
-    sh.nMax = std::max(0, cols - 1);
-    sh.nPage = (UINT)pageCols;
-    hScrollCols_ = std::clamp(hScrollCols_, 0, std::max(0, cols - pageCols));
-    sh.nPos = hScrollCols_;
-    SetScrollInfo(hwnd_, SB_HORZ, &sh, TRUE);
+    auto rowsFit = [&](int h) { return std::max(1, (int)std::floor(h / lineH_)); };
+    auto colsFit = [&](int w) {
+        return std::max(1, (int)std::floor((w - xMsg_) / cellW_));
+    };
+
+    // Resolve the bars (each one steals space from the other's fit test).
+    vbarOn_ = total > rowsFit(clientH_);
+    hbarOn_ = cols > colsFit(clientW_ - (vbarOn_ ? (int)kSbW : 0));
+    vbarOn_ = total > rowsFit(clientH_ - (hbarOn_ ? (int)kSbW : 0));
+
+    contentW_ = std::max(1, clientW_ - (vbarOn_ ? (int)kSbW : 0));
+    contentH_ = std::max(1, clientH_ - (hbarOn_ ? (int)kSbW : 0));
+
+    int rows = std::max(1, (int)std::floor(contentH_ / lineH_));
+    int maxTop = std::max(0, total - rows);
+    topRow_ = std::clamp(topRow_, 0, maxTop);
+    int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+    int maxCol = std::max(0, cols - pageCols);
+    hScrollCols_ = std::clamp(hScrollCols_, 0, maxCol);
+
+    if (vbarOn_) {
+        float trackH = (float)contentH_;
+        float th = std::min(trackH, std::max(kMinThumb, trackH * rows / std::max(1, total)));
+        float tt = (maxTop > 0) ? (trackH - th) * topRow_ / maxTop : 0.0f;
+        vTrack_ = RECT{clientW_ - (int)kSbW, 0, clientW_, contentH_};
+        vThumb_ = RECT{vTrack_.left + 2, (int)tt, vTrack_.right - 1, (int)(tt + th)};
+    } else {
+        vTrack_ = vThumb_ = RECT{0, 0, 0, 0};
+    }
+    if (hbarOn_) {
+        float trackW = (float)contentW_;
+        float th = std::min(trackW, std::max(kMinThumb, trackW * pageCols / std::max(1, cols)));
+        float tt = (maxCol > 0) ? (trackW - th) * hScrollCols_ / maxCol : 0.0f;
+        hTrack_ = RECT{0, clientH_ - (int)kSbW, contentW_, clientH_};
+        hThumb_ = RECT{(int)tt, hTrack_.top + 2, (int)(tt + th), hTrack_.bottom - 1};
+    } else {
+        hTrack_ = hThumb_ = RECT{0, 0, 0, 0};
+    }
 }
 
 void LogView::OnSize(int w, int h) {
@@ -274,50 +356,69 @@ void LogView::OnSize(int w, int h) {
     Invalidate();
 }
 
-void LogView::OnVScroll(WPARAM wParam) {
-    int rows = visibleRows();
-    int total = (int)model_.visible().size();
-    int maxTop = std::max(0, total - rows);
-    int pos = topRow_;
-    switch (LOWORD(wParam)) {
-        case SB_LINEUP:   pos -= 1; break;
-        case SB_LINEDOWN: pos += 1; break;
-        case SB_PAGEUP:   pos -= rows; break;
-        case SB_PAGEDOWN: pos += rows; break;
-        case SB_THUMBTRACK:
-        case SB_THUMBPOSITION: pos = HIWORD(wParam); break;
-        case SB_TOP:      pos = 0; break;
-        case SB_BOTTOM:   pos = maxTop; break;
-        default: break;
+bool LogView::OnScrollbarDown(int x, int y) {
+    POINT p{x, y};
+    if (vbarOn_ && PtInRect(&vTrack_, p)) {
+        if (PtInRect(&vThumb_, p)) {
+            sbDrag_ = 1;
+            sbDragOff_ = y - vThumb_.top;
+            SetCapture(hwnd_);
+        } else {  // page toward the click
+            int rows = visibleRows(), total = (int)model_.visible().size();
+            int maxTop = std::max(0, total - rows);
+            topRow_ = std::clamp(y < vThumb_.top ? topRow_ - rows : topRow_ + rows, 0, maxTop);
+            UpdateScrollBars();
+            Invalidate();
+        }
+        return true;
     }
-    pos = std::clamp(pos, 0, maxTop);
-    if (pos != topRow_) {
-        topRow_ = pos;
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
-        Invalidate();
+    if (hbarOn_ && PtInRect(&hTrack_, p)) {
+        if (PtInRect(&hThumb_, p)) {
+            sbDrag_ = 2;
+            sbDragOff_ = x - hThumb_.left;
+            SetCapture(hwnd_);
+        } else {
+            int cols = (int)model_.maxLineLength();
+            int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+            int maxCol = std::max(0, cols - pageCols);
+            hScrollCols_ =
+                std::clamp(x < hThumb_.left ? hScrollCols_ - pageCols : hScrollCols_ + pageCols,
+                           0, maxCol);
+            UpdateScrollBars();
+            Invalidate();
+        }
+        return true;
     }
+    return false;
 }
 
-void LogView::OnHScroll(WPARAM wParam) {
-    int cols = (int)model_.maxLineLength();
-    int pageCols = std::max(1, (int)std::floor((clientW_ - xMsg_) / cellW_));
-    int maxCol = std::max(0, cols - pageCols);
-    int pos = hScrollCols_;
-    switch (LOWORD(wParam)) {
-        case SB_LINELEFT:  pos -= 1; break;
-        case SB_LINERIGHT: pos += 1; break;
-        case SB_PAGELEFT:  pos -= pageCols; break;
-        case SB_PAGERIGHT: pos += pageCols; break;
-        case SB_THUMBTRACK:
-        case SB_THUMBPOSITION: pos = HIWORD(wParam); break;
-        default: break;
-    }
-    pos = std::clamp(pos, 0, maxCol);
-    if (pos != hScrollCols_) {
-        hScrollCols_ = pos;
-        SetScrollPos(hwnd_, SB_HORZ, hScrollCols_, TRUE);
+bool LogView::OnScrollbarDrag(int x, int y) {
+    if (sbDrag_ == 1) {
+        int total = (int)model_.visible().size(), rows = visibleRows();
+        int maxTop = std::max(0, total - rows);
+        int thumbH = vThumb_.bottom - vThumb_.top;
+        int span = contentH_ - thumbH;
+        int nt = std::clamp(y - sbDragOff_, 0, std::max(0, span));
+        topRow_ = (span > 0) ? (int)std::lround((double)nt * maxTop / span) : 0;
+        topRow_ = std::clamp(topRow_, 0, maxTop);
+        UpdateScrollBars();
         Invalidate();
+        return true;
     }
+    if (sbDrag_ == 2) {
+        int cols = (int)model_.maxLineLength();
+        int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+        int maxCol = std::max(0, cols - pageCols);
+        int thumbW = hThumb_.right - hThumb_.left;
+        int span = contentW_ - thumbW;
+        int nl = std::clamp(x - sbDragOff_, 0, std::max(0, span));
+        hScrollCols_ = (span > 0) ? (int)std::lround((double)nl * maxCol / span) : 0;
+        hScrollCols_ = std::clamp(hScrollCols_, 0, maxCol);
+        UpdateScrollBars();
+        Invalidate();
+        return true;
+    }
+    return false;
 }
 
 void LogView::OnMouseWheel(int delta) {
@@ -328,7 +429,7 @@ void LogView::OnMouseWheel(int delta) {
     int pos = std::clamp(topRow_ - step, 0, maxTop);
     if (pos != topRow_) {
         topRow_ = pos;
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
+        UpdateScrollBars();
         Invalidate();
     }
 }
@@ -353,10 +454,10 @@ void LogView::OnPaint() {
     rt_->Clear(ToD2D(theme_.bg));
 
     // Gutter strip behind the fixed columns.
-    rt_->FillRectangle(D2D1::RectF(0, 0, xMsg_ - cellW_ * 0.5f, (float)clientH_),
+    rt_->FillRectangle(D2D1::RectF(0, 0, xMsg_ - cellW_ * 0.5f, (float)contentH_),
                        Brush(theme_.gutterBg));
     rt_->DrawLine(D2D1::Point2F(xMsg_ - cellW_ * 0.5f, 0),
-                  D2D1::Point2F(xMsg_ - cellW_ * 0.5f, (float)clientH_),
+                  D2D1::Point2F(xMsg_ - cellW_ * 0.5f, (float)contentH_),
                   Brush(theme_.gridLine), 1.0f);
 
     const auto& vis = model_.visible();
@@ -371,13 +472,20 @@ void LogView::OnPaint() {
 
         // Subtle zebra striping on alternate rows (message band only).
         if (absRow & 1)
-            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)clientW_, y + lineH_),
+            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
                                Brush(theme_.rowAlt));
+
+        // Multi-source merge: a thin per-source color bar at the far-left edge of
+        // the gutter (the line-number column is offset past it in OnModelChanged
+        // so digits never render on top of the bar).
+        if (gutterBarW_ > 0)
+            rt_->FillRectangle(D2D1::RectF(0, y, gutterBarW_, y + lineH_),
+                               Brush(SourceColor(l.srcFileId)));
 
         // Current search-match row: a gentle accent tint + a left accent bar
         // (replaces the old full-row outline; matches the mockup "current line").
         if (absRow == currentMatch_) {
-            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)clientW_, y + lineH_),
+            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
                                Brush(theme_.accentWeak));
             rt_->FillRectangle(D2D1::RectF(0, y, std::max(2.0f, cellW_ * 0.35f), y + lineH_),
                                Brush(theme_.accent));
@@ -385,7 +493,7 @@ void LogView::OnPaint() {
 
         // CRC-failed row tint (spans whole width).
         if (l.hasCrc && !l.crcOk)
-            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)clientW_, y + lineH_),
+            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
                                Brush(theme_.crcBadBg));
 
         // Fixed columns.
@@ -396,7 +504,7 @@ void LogView::OnPaint() {
         DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(model_.ts(l)), false);
 
         // Message area: tokenized, colored runs, horizontally scrolled + clipped.
-        rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, (float)clientW_, y + lineH_),
+        rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, (float)contentW_, y + lineH_),
                                  D2D1_ANTIALIAS_MODE_ALIASED);
         runs.clear();
         tok_.tokenize(model_.msg(l), runs);
@@ -430,7 +538,7 @@ void LogView::OnPaint() {
             }
             int fi = ((run.flags & FF_Bold) ? 1 : 0) | ((run.flags & FF_Italic) ? 2 : 0);
             rt_->DrawText(w.data(), (UINT32)w.size(), fmt_[fi],
-                          D2D1::RectF(x, y, (float)clientW_, y + lineH_), Brush(fg),
+                          D2D1::RectF(x, y, (float)contentW_, y + lineH_), Brush(fg),
                           D2D1_DRAW_TEXT_OPTIONS_CLIP);
             // underline / strikeout
             if (run.flags & (FF_Underline | FF_Strikeout)) {
@@ -450,7 +558,7 @@ void LogView::OnPaint() {
                 int from = (vr == r0) ? c0 : 0;
                 int to = (vr == r1) ? c1 : plainCells;
                 float sx0 = std::max(xMsg_, xMsg_ + (from - hScrollCols_) * cellW_);
-                float sx1 = std::min((float)clientW_, xMsg_ + (to - hScrollCols_) * cellW_);
+                float sx1 = std::min((float)contentW_, xMsg_ + (to - hScrollCols_) * cellW_);
                 if (sx1 > sx0) {
                     const Color& s = theme_.selectionBg;
                     scratchBrush_->SetColor(
@@ -462,10 +570,43 @@ void LogView::OnPaint() {
 
     }
 
+    DrawScrollbars();
+
     HRESULT hr = rt_->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET)
         DiscardDeviceResources();
     EndPaint(hwnd_, &ps);
+}
+
+// Owner-drawn scrollbars: a two-tone track (darker before the thumb = scrolled
+// past, lighter after = remaining) plus an accent-colored rounded thumb, so the
+// position is readable at a glance. Drawn last so they sit over the content.
+void LogView::DrawScrollbars() {
+    if (!rt_) return;
+    auto rf = [](const RECT& r) {
+        return D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom);
+    };
+    Color before = Shade(theme_.gutterBg, theme_.dark ? 0.55f : 0.80f);  // consumed (darker)
+    Color after = Shade(theme_.gutterBg, theme_.dark ? 1.30f : 1.06f);   // remaining (lighter)
+
+    if (vbarOn_) {
+        rt_->FillRectangle(D2D1::RectF(vTrack_.left, vTrack_.top, vTrack_.right, vThumb_.top),
+                           Brush(before));
+        rt_->FillRectangle(D2D1::RectF(vTrack_.left, vThumb_.bottom, vTrack_.right, vTrack_.bottom),
+                           Brush(after));
+        Color thumb = (sbHover_ == 1 || sbDrag_ == 1) ? Shade(theme_.accent, 1.15f) : theme_.accent;
+        float rad = (vThumb_.right - vThumb_.left) * 0.5f;
+        rt_->FillRoundedRectangle(D2D1::RoundedRect(rf(vThumb_), rad, rad), Brush(thumb));
+    }
+    if (hbarOn_) {
+        rt_->FillRectangle(D2D1::RectF(hTrack_.left, hTrack_.top, hThumb_.left, hTrack_.bottom),
+                           Brush(before));
+        rt_->FillRectangle(D2D1::RectF(hThumb_.right, hTrack_.top, hTrack_.right, hTrack_.bottom),
+                           Brush(after));
+        Color thumb = (sbHover_ == 2 || sbDrag_ == 2) ? Shade(theme_.accent, 1.15f) : theme_.accent;
+        float rad = (hThumb_.bottom - hThumb_.top) * 0.5f;
+        rt_->FillRoundedRectangle(D2D1::RoundedRect(rf(hThumb_), rad, rad), Brush(thumb));
+    }
 }
 
 // ---- selection + copy ------------------------------------------------------
@@ -490,7 +631,7 @@ void LogView::hitTest(int x, int y, int& row, int& col) const {
     if (total == 0) { row = 0; col = 0; return; }
     // Clamp y into the client area so a drag that leaves the window selects to
     // the last *visible* row, not the last row of the whole file.
-    int cy = std::clamp(y, 0, std::max(0, clientH_ - 1));
+    int cy = std::clamp(y, 0, std::max(0, contentH_ - 1));
     row = std::clamp(topRow_ + (int)std::floor(cy / lineH_), 0, total - 1);
     int c = 0;
     if (x >= xMsg_)
@@ -520,23 +661,36 @@ void LogView::OnLButtonDown(int x, int y) {
 }
 
 void LogView::OnMouseMove(int x, int y) {
-    if (!selecting_) return;
+    if (OnScrollbarDrag(x, y)) return;  // dragging a scrollbar thumb
+    if (!selecting_) {
+        // Highlight the thumb under the pointer.
+        POINT p{x, y};
+        int h = (vbarOn_ && PtInRect(&vThumb_, p)) ? 1
+                : (hbarOn_ && PtInRect(&hThumb_, p)) ? 2 : 0;
+        if (h != sbHover_) { sbHover_ = h; Invalidate(); }
+        return;
+    }
     // Auto-scroll when dragging past the top/bottom edge so the selection can
     // extend beyond the current viewport.
     int total = (int)model_.visible().size();
     int maxTop = std::max(0, total - visibleRows());
     if (y < 0 && topRow_ > 0) {
         topRow_ = std::max(0, topRow_ - 1);
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
-    } else if (y > clientH_ && topRow_ < maxTop) {
+        UpdateScrollBars();
+    } else if (y > contentH_ && topRow_ < maxTop) {
         topRow_ = std::min(maxTop, topRow_ + 1);
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
+        UpdateScrollBars();
     }
     hitTest(x, y, caretRow_, caretCol_);
     Invalidate();
 }
 
 void LogView::OnLButtonUp(int x, int y) {
+    if (sbDrag_) {  // finished dragging a scrollbar thumb
+        sbDrag_ = 0;
+        ReleaseCapture();
+        return;
+    }
     if (!selecting_) return;
     selecting_ = false;
     ReleaseCapture();
@@ -574,7 +728,7 @@ void LogView::OnKeyDown(WPARAM key) {
     pos = std::clamp(pos, 0, maxTop);
     if (pos != topRow_) {
         topRow_ = pos;
-        SetScrollPos(hwnd_, SB_VERT, topRow_, TRUE);
+        UpdateScrollBars();
         Invalidate();
     }
 }

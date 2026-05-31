@@ -21,6 +21,8 @@ constexpr wchar_t GL_MOON = L'';    // -> switch to dark
 constexpr wchar_t GL_SUN = L'';     // -> switch to light
 constexpr wchar_t GL_MORE = L'';    // overflow
 
+constexpr wchar_t GL_CLOCK = L'';  // go to time (Clock)
+
 COLORREF CR(const Color& c) { return RGB(c.r, c.g, c.b); }
 
 void FillRound(HDC hdc, const RECT& rc, int d, COLORREF color) {
@@ -115,6 +117,8 @@ void Toolbar::CreateTips() {
     add(5, L"Follow tail — live updates  (Ctrl+T)");
     add(6, L"Toggle light / dark theme");
     add(7, L"More — open, save as…, settings");
+    add(8, L"Go to time  (Ctrl+G)");
+    add(9, L"Search favourites — pick a saved term, or add/remove the current one");
     UpdateTipRects();
 }
 
@@ -135,6 +139,8 @@ void Toolbar::UpdateTipRects() {
     setr(5, rcFollow_);
     setr(6, rcTheme_);
     setr(7, rcOverflow_);
+    setr(8, rcGoTime_);
+    setr(9, rcFav_);
 }
 
 void Toolbar::BuildFonts() {
@@ -291,11 +297,12 @@ void Toolbar::Layout() {
     rcFollow_ = btnRect(2);
     rcFindFiles_ = btnRect(3);
     rcFindAll_ = btnRect(4);
+    rcGoTime_ = btnRect(5);
 
     int searchW = S(440);
     if (searchW > W * 42 / 100) searchW = W * 42 / 100;
     int searchH = S(28);
-    int searchRight = rcFindAll_.left - S(8);
+    int searchRight = rcGoTime_.left - S(8);
     int searchLeft = searchRight - searchW;
     int minLeft = S(220);  // keep room for logo + file name
     if (searchLeft < minLeft) searchLeft = minLeft;
@@ -309,8 +316,11 @@ void Toolbar::Layout() {
     rcCase_ = RECT{searchRight - S(6) - chipW, chipTop, searchRight - S(6), chipTop + chipH};
     rcRegex_ = RECT{rcCase_.left - S(5) - chipW, chipTop, rcCase_.left - S(5), chipTop + chipH};
 
-    // Edit between the magnifier and the chips.
-    int editLeft = searchLeft + S(8) + S(16) + S(6);
+    // Magnifier + a small dropdown chevron on the left form the "search
+    // favourites" trigger; the edit starts to their right.
+    int magRight = searchLeft + S(8) + S(16);
+    rcFav_ = RECT{searchLeft, top, magRight + S(12), top + searchH};
+    int editLeft = rcFav_.right + S(6);
     int editRight = rcRegex_.left - S(6);
     if (editRight < editLeft + S(20)) editRight = editLeft + S(20);
     MoveWindow(edit_, editLeft, top + S(5), editRight - editLeft, searchH - S(10), TRUE);
@@ -386,8 +396,23 @@ void Toolbar::Paint(HDC hdc) {
     bool focused = (GetFocus() == edit_);
     FrameRound(hdc, rcSearch_, S(8), focused ? CR(theme_.accent) : CR(theme_.borderStrong),
                focused ? S(2) : 1);
+    bool favHot = (hover_ == H_FAV);
+    if (favHot) FillRound(hdc, RECT{rcFav_.left + S(2), rcFav_.top + S(3), rcFav_.right,
+                                    rcFav_.bottom - S(3)}, S(5), CR(theme_.hover));
     RECT mg{rcSearch_.left + S(8), rcSearch_.top, rcSearch_.left + S(8) + S(16), rcSearch_.bottom};
-    DrawGlyph(hdc, iconFont_, mg, GL_SEARCH, CR(theme_.muted));
+    DrawGlyph(hdc, iconFont_, mg, GL_SEARCH, CR(favHot ? theme_.chromeText : theme_.muted));
+    // Small downward triangle = the favourites dropdown indicator.
+    {
+        int cx = mg.right + S(4), cy = (rcSearch_.top + rcSearch_.bottom) / 2;
+        POINT tri[3] = {{cx, cy - S(1)}, {cx + S(7), cy - S(1)}, {cx + S(3), cy + S(3)}};
+        HBRUSH br = CreateSolidBrush(CR(favHot ? theme_.chromeText : theme_.muted));
+        HGDIOBJ ob = SelectObject(hdc, br);
+        HGDIOBJ op = SelectObject(hdc, GetStockObject(NULL_PEN));
+        Polygon(hdc, tri, 3);
+        SelectObject(hdc, ob);
+        SelectObject(hdc, op);
+        DeleteObject(br);
+    }
 
     // ---- Chips ----
     auto chip = [&](const RECT& r, const wchar_t* txt, bool on, bool hov) {
@@ -422,6 +447,7 @@ void Toolbar::Paint(HDC hdc) {
     };
     icon(rcFindAll_, GL_LIST, hover_ == H_FINDALL, false);
     icon(rcFindFiles_, GL_FOLDER, hover_ == H_FINDFILES, false);
+    icon(rcGoTime_, GL_CLOCK, hover_ == H_GOTIME, false);
     icon(rcFollow_, GL_PLAY, hover_ == H_FOLLOW, followOn_);
     icon(rcTheme_, dark_ ? GL_SUN : GL_MOON, hover_ == H_THEME, false);
     icon(rcOverflow_, GL_MORE, hover_ == H_OVERFLOW, false);
@@ -429,10 +455,12 @@ void Toolbar::Paint(HDC hdc) {
 
 Toolbar::Hit Toolbar::HitTest(int x, int y) const {
     POINT p{x, y};
+    if (PtInRect(&rcFav_, p)) return H_FAV;
     if (PtInRect(&rcRegex_, p)) return H_REGEX;
     if (PtInRect(&rcCase_, p)) return H_CASE;
     if (PtInRect(&rcFindAll_, p)) return H_FINDALL;
     if (PtInRect(&rcFindFiles_, p)) return H_FINDFILES;
+    if (PtInRect(&rcGoTime_, p)) return H_GOTIME;
     if (PtInRect(&rcFollow_, p)) return H_FOLLOW;
     if (PtInRect(&rcTheme_, p)) return H_THEME;
     if (PtInRect(&rcOverflow_, p)) return H_OVERFLOW;
@@ -441,10 +469,22 @@ Toolbar::Hit Toolbar::HitTest(int x, int y) const {
 
 void Toolbar::OnClick(Hit h, int x, int y) {
     switch (h) {
+        case H_FAV: {
+            POINT p{rcFav_.left, rcSearch_.bottom + 2};
+            ClientToScreen(container_, &p);
+            if (onSearchMenu) onSearchMenu(p.x, p.y);
+            break;
+        }
         case H_REGEX: regexOn_ = !regexOn_; InvalidateRect(container_, nullptr, FALSE); break;
         case H_CASE: caseOn_ = !caseOn_; InvalidateRect(container_, nullptr, FALSE); break;
         case H_FINDALL: if (onFindAll) onFindAll(); break;
         case H_FINDFILES: if (onFindInFiles) onFindInFiles(); break;
+        case H_GOTIME: {
+            POINT p{rcGoTime_.right, rcGoTime_.bottom + 2};
+            ClientToScreen(container_, &p);
+            if (onGoTime) onGoTime(p.x, p.y);
+            break;
+        }
         case H_FOLLOW: if (onToggleFollow) onToggleFollow(); break;
         case H_THEME: if (onToggleTheme) onToggleTheme(); break;
         case H_OVERFLOW: {
@@ -476,6 +516,8 @@ void Toolbar::Focus() {
     SendMessageW(edit_, EM_SETSEL, 0, -1);
 }
 
+void Toolbar::openGoTime() { OnClick(H_GOTIME, 0, 0); }
+
 void Toolbar::setFile(const std::wstring& leafName, size_t lineCount) {
     file_ = leafName;
     lineCount_ = lineCount;
@@ -501,6 +543,16 @@ std::string Toolbar::text() const {
     std::string s(bytes, '\0');
     WideCharToMultiByte(CP_UTF8, 0, w.data(), n, s.data(), bytes, nullptr, nullptr);
     return s;
+}
+
+void Toolbar::setSearch(const std::string& text, SearchMode mode, bool caseSensitive) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), w.data(), n);
+    SetWindowTextW(edit_, w.c_str());
+    regexOn_ = (mode == SearchMode::Regex);
+    caseOn_ = caseSensitive;
+    InvalidateRect(container_, nullptr, FALSE);  // repaint the .*/Aa chips
 }
 
 SearchMode Toolbar::mode() const {

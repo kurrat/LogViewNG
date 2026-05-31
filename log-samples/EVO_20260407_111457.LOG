@@ -1,0 +1,1542 @@
+D759C3B5
+20260407_111457 No user logged in
+                                                                                                                                
+                                                                                                                                
+              Freedom EVOware, Version 2, 8, 46, 2
+A 11:14:58    HLM_LOGIN Result:0
+A 11:15:01    HLM_LOGIN Result:15
+              dongle type EVO found
+              Hardlock serial number: 2143206922
+              reading options file
+              reading configuration file
+              reading liquid-classes file
+              Named Pipe 1 opened
+G 11:15:01    Named Pipe 1 Command "SetLockMode;1"
+G 11:15:02    Named Pipe 1 Answer  "0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+G 11:15:03    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+F 11:15:03    > M0,@RO
+              - M0,0,0
+A 11:15:03    Connected to instrument via USB
+F 11:15:03    - M0,0,
+A 11:15:03    MCA96: TipOfs=0
+              MCA96: TipOfs=0
+              loading Genesis driver
+              checking connection to instrument
+F 11:15:03    > M1,RFV2
+              - M1,0,1511007680
+              > M1,RFV0
+              - M1,0,TECU-V1.40-12/2007
+              > M1,_Cache_on
+              - M1,0,
+              > M1,RSS
+              - M1,0,ACDEIMOPQSTW
+              > M1,RGD30
+              - M1,0,7500
+              > M1,RSD0,1
+              - M1,0,0
+              > M1,RSD7,0
+              - M1,0,0
+              > M1,RMA
+              * M1,2,
+              > M1,RSD4,1
+              - M1,0,0
+E 11:15:03    Scanning for and configuring ZaapMotionAxes ...
+G 11:15:04    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+D 11:15:04    Password for user "Admin, " (level 1) entered correctly
+E 11:15:05    Scan completed - 0 Air LiHa arms found on instrument.
+F 11:15:05    > M1,RSD1,0
+              - M1,0,51
+              > C1,RFV
+              - C1,0,ROMACU-V2.21-09/2007
+              > C1,RFV
+G 11:15:05    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+F 11:15:05    - C1,0,ROMACU-V2.21-09/2007
+              > C1,SPT0,0,0,0,0
+G 11:15:05    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+F 11:15:05    - C1,0,
+A 11:15:05    RoMa 1 The size of the target window for round moves is 15%.
+F 11:15:05    > C1,RSM
+              - C1,0,0
+              > C1,RPX4
+              - C1,0,20
+              > C1,RPX5
+              - C1,0,7534
+              > C1,RPY4
+              - C1,0,10
+              > C1,RPY5
+              - C1,0,3223
+              > C1,RPZ4
+              - C1,0,10
+              > C1,RPZ5
+              - C1,0,2558
+              > C1,RPX7
+              - C1,0,1270
+              > C1,RPY7
+              - C1,0,-620
+              > C1,RHW
+              - C1,0,3
+              > C1,RPG7
+              - C1,0,560
+              > C1,ROD
+              - C1,0,1850
+              > C1,REE
+              - C1,0,GGGGG
+              > C1,RPR2
+              - C1,0,2000
+              > C1,RHW
+              - C1,0,3
+              > C1,RPY5
+              - C1,0,3223
+              > C1,RPZ5
+              - C1,0,2558
+              > C1,RPR5
+              - C1,0,3638
+              > C1,RPG5
+              - C1,0,1390
+              > C1,RPY4
+              - C1,0,10
+              > C1,RPY7
+              - C1,0,-620
+              > C1,RPZ4
+              - C1,0,10
+              > C1,RPZ7
+              - C1,0,0
+              > C1,RPR4
+              - C1,0,48
+              > C1,RPR7
+              - C1,0,844
+              > C1,RPG4
+              - C1,0,20
+              > C1,RPG7
+              - C1,0,560
+              > C1,RPZ2
+              - C1,0,1300
+              > C1,RPY2
+              - C1,0,3500
+              > C1,RPX2
+              - C1,0,10000
+              > C1,RPX1
+              - C1,0,1200
+              > C2,RFV
+              - C2,0,ROMACU-V2.21-09/2007
+              > C5,RFV
+              - C5,0,LIHACU-V1.80-02/2016
+              > C5,T30RFV15
+              - C5,0,320
+              > C5,RFV8
+              - C5,0,2
+              > C5,RYS
+              - C5,0,90
+              > C5,RSD
+              - C5,0,0
+              > C5,RSL
+              - C5,0,0
+              > C5,RDA2,0
+              - C5,0,3
+              > C5,T20RFV0
+              - C5,0,XP2000-V1.10-03/2006
+              > C5,T20RSD1
+              - C5,0,0
+              > C5,T20RIS
+              - C5,0,0
+              > C5,T20RPP7
+              - C5,0,900
+              > C5,T20RPP10
+              - C5,0,7
+              > C5,T21RFV0
+              - C5,0,XP2000-V1.10-03/2006
+              > C5,T21RSD1
+              - C5,0,0
+              > C5,T21RIS
+              - C5,0,0
+              > C5,T21RPP7
+              - C5,0,900
+              > C5,T21RPP10
+              - C5,0,7
+              > C5,T20RFV2
+              - C5,0,1511003624
+              > C5,T21RFV2
+              - C5,0,2402003426
+              > C5,T36RFV
+              * C5,5,
+              > C5,RGD3
+              - C5,0,0
+              > C5,T32RFV0
+              * C5,5,
+              > C5,RGD58
+              - C5,0,0
+              > C5,RGD59
+              - C5,0,0
+              > C5,RNT0
+              - C5,0,3
+              > C5,RNT1
+              - C5,0,2
+              > C5,RPZ7
+              - C5,0,0,0
+              > C5,REE
+              - C5,0,GGGGGEEEEEE
+              > C5,RPZ5
+              - C5,0,2100,2100
+              > C5,RPX4
+              - C5,0,10
+              > C5,RPX5
+              - C5,0,5942
+              > C5,RPY4
+              - C5,0,10,10
+              > C5,RPY5
+              - C5,0,3180,3180
+              > C5,RPZ4
+              - C5,0,78,82
+              > C5,RPX7
+              - C5,0,-162
+              > C5,RPY7
+              - C5,0,-896,-896
+              > C5,RPX1
+              - C5,0,1600
+              > C5,RPX2
+              - C5,0,10000
+              > C5,RPY1
+              - C5,0,2400,2400
+              > C5,RPY2
+              - C5,0,3500,3500
+              > C5,RPZ1
+              - C5,0,2000,2000
+              > C5,RPZ2
+              - C5,0,4000,4000
+              > C5,RSM
+              - C5,0,0
+              > C5,RPX8
+              - C5,0,9997
+              > C5,RPX10
+              - C5,0,-1250
+              > C5,RPY8
+              - C5,0,10011,10007
+              > C5,RPY10
+              - C5,0,1389,1389
+              > C5,SFP0
+              - C5,0,
+              > C6,RFV
+              - C6,0,LIHACU-V1.80-02/2016
+              > M1,RSD10,0
+              - M1,0,0
+              > M1,RSD11,0
+              - M1,0,0
+              > M1,RSD6,0
+              - M1,0,1
+              > O1,RFV
+              - O1,0,SAFY-V1.30-04/2008
+              > O1,RSL1
+              - O1,0,0
+              > O1,RSL2
+              - O1,0,0
+              > O1,RFV
+              - O1,0,SAFY-V1.30-04/2008
+              > O1,RLO1
+              - O1,0,0
+              > O1,RLS
+              - O1,0,0
+              > O1,SLO1,0
+              - O1,0,
+              > O1,SLO2,0
+G 11:15:05    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+F 11:15:05    - O1,0,
+              > O1,SLO3,0
+              - O1,0,
+              > O1,SLO4,0
+              - O1,0,
+              > M1,RSD8,0
+G 11:15:05    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+F 11:15:05    - M1,0,0
+              > M1,RSD9,0
+              - M1,0,0
+              > C5,RDX0
+              - C5,0,488557
+              > C5,RDX1
+              - C5,0,38307
+              > C5,RDY0
+              - C5,0,482472,480491
+              > C5,RDY1
+              - C5,0,27060,25574
+              > C5,RDZ0
+              - C5,0,711315,1032837
+              > C5,RDZ1
+              - C5,0,46916,62575
+              > C1,RDX0
+              - C1,0,302022
+              > C1,RDX1
+              - C1,0,27148
+              > C1,RDY0
+              - C1,0,239403
+              > C1,RDY1
+              - C1,0,20308
+              > C1,RDZ0
+              - C1,0,369255
+              > C1,RDZ1
+              - C1,0,17436
+              > C1,RDR0
+              - C1,0,94047
+              > C1,RDR1
+              - C1,0,7274
+              > C1,RDG0
+              - C1,0,57150
+              > C1,RDG1
+              - C1,0,729
+A 11:15:05    Communication over USB
+              MCA96: TipOfs=0
+G 11:15:05    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+G 11:15:06    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+G 11:15:07    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;0"
+D 11:15:07    Loading program "C:\ProgramData\Tecan\EVOware\database\WT_Templates\Empty.ewt"
+G 11:15:07    Named Pipe 1 Command "IsStartupReady"
+              Named Pipe 1 Answer  "0;1"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "22"
+              Script does not exist or invalid script index
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "22"
+              Script does not exist or invalid script index
+              Named Pipe 1 Command "PrepareSingleScript;C:\ProgramData\Tecan\EVOware\database\scripts\Prime.esc"
+D 11:15:08    Loading program "C:\ProgramData\Tecan\EVOware\database\scripts\Prime.esc"
+G 11:15:08    Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:09    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:10    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:11    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:12    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:13    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "SetVariable;primeVol;200;2;0"
+              Named Pipe 1 Answer  "0"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetRemoteMode"
+              Named Pipe 1 Answer  "0;0"
+              Named Pipe 1 Command "SetRemoteMode;1"
+              Named Pipe 1 Answer  "0"
+              Named Pipe 1 Command "SetDoorlocks;1"
+F 11:15:13    > O1,ALO1,1
+F 11:15:14    - O1,0,
+              > O1,ALO2,1
+              - O1,0,
+G 11:15:14    Named Pipe 1 Answer  "0"
+              Named Pipe 1 Command "SetRemoteMode;0"
+              Named Pipe 1 Answer  "0"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+A 11:15:14    Named Pipe 2 opened
+G 11:15:14    Named Pipe 2 Command "IsInitialized"
+              Named Pipe 2 Answer  "0;0"
+A 11:15:14    Named Pipe 3 opened
+G 11:15:14    Named Pipe 3 Command "IsInitialized"
+              Named Pipe 3 Answer  "0;0"
+              Named Pipe 2 Command "IsInitialized"
+              Named Pipe 2 Answer  "0;0"
+              Named Pipe 2 Command "COMMAND;M1RFV2"
+F 11:15:14    > M1,RFV2
+              - M1,0,1511007680
+G 11:15:14    Named Pipe 2 Answer  "0;1511007680"
+              Named Pipe 2 Command "COMMAND;M1RFV"
+F 11:15:14    > M1,RFV
+              - M1,0,TECU-V1.40-12/2007
+G 11:15:14    Named Pipe 2 Answer  "0;TECU-V1.40-12/2007"
+              Named Pipe 2 Command "COMMAND;C5RFV2"
+F 11:15:14    > C5,RFV2
+              - C5,0,1511007681
+G 11:15:14    Named Pipe 2 Answer  "0;1511007681"
+A 11:15:14    Named Pipe 4 opened
+G 11:15:14    Named Pipe 2 Command "COMMAND;C5RFV"
+F 11:15:14    > C5,RFV
+              - C5,0,LIHACU-V1.80-02/2016
+G 11:15:14    Named Pipe 2 Answer  "0;LIHACU-V1.80-02/2016"
+              Named Pipe 2 Command "INIT_RSP"
+A 11:15:14    initializing instrument
+F 11:15:14    > O1,ALO1,1
+G 11:15:15    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:15:15    - O1,0,
+              > O1,ALO2,1
+G 11:15:15    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:15:15    - O1,0,
+              > O1,RSL2
+              - O1,0,0
+              > O1,SSL1,1
+              - O1,0,
+A 11:15:15    LiHa1(C5): Right size = 716
+              RoMa1(C1): Left size = 716
+F 11:15:15    > O1,SPN
+              - O1,0,
+              > O1,SPS3
+              - O1,0,
+              > C5,PIA
+G 11:15:16    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:17    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:18    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:19    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:20    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:21    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:22    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:15:23    - C5,0,
+              > C5,BMX2
+              - C5,0,
+              > C1,PIA
+G 11:15:23    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:24    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:25    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:26    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:27    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:28    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:29    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:30    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:31    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:32    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:33    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:34    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:35    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:36    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:37    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:38    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:39    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:40    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:41    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:42    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:43    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:44    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:45    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:46    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:47    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:48    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:49    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:50    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:51    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:52    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:53    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:54    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:55    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:56    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:57    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:58    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:15:59    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:00    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:01    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:01    - C1,0,
+              > C1,PIX
+G 11:16:01    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:02    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:02    - C1,0,
+              > C1,RHW
+              - C1,0,3
+              > C2,RPX0
+              - C2,0,1274
+              > C2,RPY0
+              - C2,0,-620
+              > C2,RPZ0
+              - C2,0,2558
+              > C2,RPR0
+              - C2,0,3599
+              > C2,RPG0
+              - C2,0,560
+              > C2,RPX0
+              - C2,0,1269
+              > C2,RPY0
+              - C2,0,-620
+              > C2,RPZ0
+              - C2,0,2558
+              > C2,RPR0
+              - C2,0,3600
+              > C2,RPG0
+              - C2,0,560
+              > C5,PIX
+G 11:16:03    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:04    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:04    - C5,0,
+              > C6,RPX0
+              - C6,0,-163
+              > C6,RPY0
+              - C6,0,-896,90
+              > C6,RPZ0
+              - C6,0,2100,2100
+              > C2,RPX0
+              - C2,0,1270
+              > C2,RPY0
+              - C2,0,-620
+              > C2,RPZ0
+              - C2,0,2558
+              > C2,RPR0
+              - C2,0,3600
+              > C2,RPG0
+              - C2,0,560
+              > C1,PRX0
+@ 11:16:04    [DoorlockObserver] CMD='PRX0', DEV='C1' -> No active teaching/moving device or doorlock observer deactivated
+F 11:16:04    - C1,0,
+              > C1,SRA
+              - C1,0,
+              > C1,REE
+              - C1,0,@@@@@
+              > C1,RPR0
+              - C1,0,3600
+              > C1,RPG0
+              - C1,0,560
+              > C1,PAG900
+@ 11:16:04    [DoorlockObserver] CMD='PAG900', DEV='C1' -> No active teaching/moving device or doorlock observer deactivated
+G 11:16:04    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:05    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:05    - C1,0,
+              > C2,RPX0
+              - C2,0,1270
+              > C2,RPY0
+              - C2,0,-620
+              > C2,RPZ0
+              - C2,0,2558
+              > C2,RPR0
+              - C2,0,3600
+              > C2,RPG0
+              - C2,0,900
+              > C1,SFX10000
+              - C1,0,
+              > C1,SFY5000,1500
+              - C1,0,
+              > C1,SFZ1300
+              - C1,0,
+              > C1,SFR5000,1500
+              - C1,0,
+              > C2,RPX0
+              - C2,0,1270
+              > C2,RPY0
+              - C2,0,-620
+              > C2,RPZ0
+              - C2,0,2558
+              > C2,RPG0
+              - C2,0,900
+              > C2,RPR0
+              - C2,0,3600
+              > C1,SAA1,6571,1152,2557,1800,,1,0,0
+              - C1,0,
+              > C1,RPR0
+              - C1,0,3600
+              > C1,RPG0
+              - C1,0,900
+              > C6,RPX0
+              - C6,0,-162
+              > C1,SSM1
+              - C1,0,
+              > C1,AAC
+@ 11:16:05    [DoorlockObserver] CMD='AAC', DEV='C1' -> No active teaching/moving device or doorlock observer deactivated
+G 11:16:05    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:06    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:06    - C1,0,
+              > C2,RPX0
+              - C2,0,6570
+              > C2,RPY0
+              - C2,0,1152
+              > C2,RPZ0
+F 11:16:07    - C2,0,2557
+              > C2,RPR0
+              - C2,0,1801
+              > C2,RPG0
+              - C2,0,900
+              > C1,SSM0
+              - C1,0,
+              > C2,RPX0
+              - C2,0,6570
+              > C1,SFX10000
+              - C1,0,
+              > C1,SFY3500,1000
+              - C1,0,
+              > C1,SFZ1300
+              - C1,0,
+              > C1,SFR2000,600
+              - C1,0,
+              > C2,RPX0
+              - C2,0,6570
+              > C2,RPR0
+              - C2,0,1801
+              > C5,SSM1
+              - C5,0,
+              > C5,RPX0
+              - C5,0,-162
+              > C5,RPY0
+              - C5,0,-896,90
+              > C5,SSM1
+              - C5,0,
+              > C5,RPX0
+              - C5,0,-162
+              > C5,RPY0
+              - C5,0,-896,90
+              > C5,SHZ2100,2100
+              - C5,0,
+              > C5,PAA45,1031,90,2100,2100
+@ 11:16:07    [DoorlockObserver] CMD='PAA45,1031,90,2100,2100', DEV='C5' -> No active teaching/moving device or doorlock observer deactivated
+G 11:16:07    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:08    - C5,0,
+              > C5,SSM0
+              - C5,0,
+              > C6,RPX0
+              - C6,0,45
+              > C6,RPY0
+              - C6,0,1031,90
+              > C6,RPX0
+
+E 11:16:08    Performing dilutor initialization
+F 11:16:08    > C5,PID3
+              - C6,0,45
+              > C6,RPY0
+              - C6,0,1031,90
+G 11:16:08    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:09    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:10    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:11    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:12    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:13    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:14    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:15    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:16    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:17    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:18    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:19    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:20    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:21    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:22    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:23    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:24    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:25    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:26    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:27    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:28    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:29    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:30    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:30    - C5,0,
+              > C6,RDS
+              - C6,0,0,0,5,5,5,5,5,5
+              > C5,PVL1,1
+              - C5,0,
+              > C5,PPR100,100
+G 11:16:30    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:30    - C5,0,
+              > C5,PVL0,0
+F 11:16:31    - C5,0,
+              > C5,SEP1800,1800
+              - C5,0,
+              > C5,PVL0,0
+              - C5,0,
+              > C5,PPR-100,-100
+G 11:16:31    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+F 11:16:31    - C5,0,
+
+              > O1,SPS0
+              - O1,0,
+              > C5,RPZ5
+              - C5,0,2100,2100
+              > C5,PAZ2100,2100
+@ 11:16:31    [DoorlockObserver] CMD='PAZ2100,2100', DEV='C5' -> No active teaching/moving device or doorlock observer deactivated
+F 11:16:31    - C5,0,
+              > O1,ALO1,0
+              - O1,0,
+              > O1,ALO2,0
+              - O1,0,
+              > O1,RSL1
+              - O1,0,1
+              > O1,SSL1,0
+              - O1,0,
+              > O1,RSL2
+              - O1,0,0
+G 11:16:31    Named Pipe 2 Answer  "0"
+              Named Pipe 2 Command "LIHA_PARK;0"
+F 11:16:31    > C5,RPZ5
+              - C5,0,2100,2100
+              > C5,PAZ2100,2100
+@ 11:16:31    [DoorlockObserver] CMD='PAZ2100,2100', DEV='C5' -> No active teaching/moving device or doorlock observer deactivated
+F 11:16:31    * C5,250,Command blocked due open doorlocks
+G 11:16:31    Named Pipe 2 Answer  "5;250"
+A 11:16:31    Named Pipe 5 opened
+G 11:16:31    Named Pipe 5 Command "GET_VERSION"
+              Named Pipe 5 Answer  "0;Version 2, 8, 46, 2;STD"
+              Named Pipe 2 Command "IsInitialized"
+              Named Pipe 2 Answer  "0;1"
+              Named Pipe 5 Command "SET_ROMANO;0"
+              Named Pipe 5 Answer  "0"
+F 11:16:31    > O1,RLO1,0
+              - O1,0,0
+G 11:16:31    Named Pipe 5 Command "ROMA_PARK;1"
+              [PipeCommandThreadFunction] Command 'ROMA_PARK;1' not executed on ROMA0 because doorlocks are open.
+              Named Pipe 5 Answer "23"
+              Named Pipe 5 Command "INIT_RSP"
+              Named Pipe 5 Answer  "0"
+              Named Pipe 3 Command "IsInitialized"
+              Named Pipe 3 Answer  "0;1"
+              Named Pipe 3 Command "LIHA_PARK;0"
+F 11:16:31    > C5,RPZ5
+              - C5,0,2100,2100
+              > C5,PAZ2100,2100
+@ 11:16:31    [DoorlockObserver] CMD='PAZ2100,2100', DEV='C5' -> No active teaching/moving device or doorlock observer deactivated
+F 11:16:31    * C5,250,Command blocked due open doorlocks
+G 11:16:31    Named Pipe 3 Answer  "5;250"
+              Named Pipe 3 Command "IsInitialized"
+              Named Pipe 3 Answer  "0;1"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 2 Command "IsInitialized"
+              Named Pipe 2 Answer  "0;1"
+              Named Pipe 3 Command "IsInitialized"
+              Named Pipe 3 Answer  "0;1"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:32    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:33    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:34    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:35    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:36    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:37    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:38    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:39    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:40    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:41    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:42    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:43    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:44    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:45    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:46    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:47    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:48    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:49    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:50    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:51    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:52    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:53    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:54    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:55    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:56    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:57    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:58    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:16:59    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:00    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:01    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:02    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:03    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:04    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:05    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:06    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:07    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:08    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:09    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:10    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:11    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:12    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:13    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:14    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:15    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:16    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:17    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:18    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:19    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:20    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:21    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:22    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:23    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:24    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:25    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:26    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:27    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:28    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:29    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:30    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:31    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:32    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:33    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:34    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:35    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:36    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:37    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:38    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:39    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:40    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:41    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:42    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:43    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:44    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:45    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:46    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:47    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:48    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:49    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:50    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:51    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:52    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:53    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:54    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:55    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:56    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:57    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:58    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:17:59    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:00    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:01    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:02    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:03    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:04    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:05    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:06    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:07    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:08    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:09    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:10    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:11    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:12    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:13    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:14    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:15    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:16    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:17    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:18    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:19    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:20    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:21    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:22    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:23    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:24    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:25    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+G 11:18:26    Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "GetStatus;0"
+              Named Pipe 1 Answer  "0;IDLE"
+              Named Pipe 1 Command "SetLockMode;0"
+              Named Pipe 1 Answer  "0"
+A 11:18:26    Named Pipe 1 closed
+A 11:18:31    Named Pipe 5 opened
+G 11:18:31    Named Pipe 5 Command "GET_WINDOW_HANDLES"
+              Named Pipe 5 Answer  "0;150ac2;1b091e;308ae;0"
+              Named Pipe 5 Command "Shutdown"
+              Named Pipe 5 Answer  "0"
+A 11:18:32    Named Pipe 5 closed
+              SHUTTING DOWN INSTRUMENTS
+F 11:18:32    > O1,ALO1,1
+              - O1,0,
+              > O1,ALO2,1
+F 11:18:33    - O1,0,
+              > O1,RSL2
+              - O1,0,0
+              > O1,SSL1,1
+              - O1,0,
+              > C1,SRA
+              - C1,0,
+              > C1,REE
+              - C1,0,@@@@@
+              > C1,RPR0
+              - C1,0,1801
+              > C1,RPG0
+              - C1,0,900
+              > C1,PAG900
+@ 11:18:33    [DoorlockObserver] CMD='PAG900', DEV='C1' -> No active teaching/moving device or doorlock observer deactivated
+F 11:18:33    - C1,0,
+              > C2,RPX0
+              - C2,0,6570
+              > C2,RPY0
+              - C2,0,1152
+              > C2,RPZ0
+              - C2,0,2557
+              > C2,RPR0
+              - C2,0,1801
+              > C2,RPG0
+              - C2,0,900
+              > C1,SFX10000
+              - C1,0,
+              > C1,SFY5000,1500
+              - C1,0,
+              > C1,SFZ1300
+              - C1,0,
+              > C1,SFR5000,1500
+              - C1,0,
+              > C2,RPX0
+              - C2,0,6570
+              > C2,RPY0
+              - C2,0,1152
+              > C2,RPZ0
+              - C2,0,2557
+              > C2,RPG0
+              - C2,0,900
+              > C2,RPR0
+              - C2,0,1801
+              > C1,SAA1,6571,1152,2557,1800,,1,0,0
+              - C1,0,
+              > C1,RPR0
+              - C1,0,1801
+              > C1,RPG0
+              - C1,0,900
+              > C6,RPX0
+              - C6,0,45
+              > C1,SSM1
+              - C1,0,
+              > C1,AAC
+@ 11:18:33    [DoorlockObserver] CMD='AAC', DEV='C1' -> No active teaching/moving device or doorlock observer deactivated
+F 11:18:33    - C1,0,
+              > C2,RPX0
+              - C2,0,6571
+              > C2,RPY0
+              - C2,0,1152
+              > C2,RPZ0
+              - C2,0,2557
+              > C2,RPR0
+              - C2,0,1800
+              > C2,RPG0
+              - C2,0,900
+              > C1,SSM0
+              - C1,0,
+              > C2,RPX0
+              - C2,0,6571
+              > C1,SFX10000
+              - C1,0,
+              > C1,SFY3500,1000
+              - C1,0,
+              > C1,SFZ1300
+              - C1,0,
+              > C1,SFR2000,600
+              - C1,0,
+              > C2,RPX0
+              - C2,0,6571
+              > C2,RPR0
+              - C2,0,1800
+              > C5,SSM1
+              - C5,0,
+              > C5,RPX0
+              - C5,0,45
+              > C5,RPY0
+              - C5,0,1031,90
+              > C5,SSM1
+              - C5,0,
+              > C5,RPX0
+              - C5,0,45
+              > C5,RPY0
+              - C5,0,1031,90
+              > C5,SHZ2100,2100
+              - C5,0,
+              > C5,PAA45,1031,90,2100,2100
+@ 11:18:33    [DoorlockObserver] CMD='PAA45,1031,90,2100,2100', DEV='C5' -> No active teaching/moving device or doorlock observer deactivated
+F 11:18:33    - C5,0,
+              > C5,SSM0
+              - C5,0,
+              > C6,RPX0
+              - C6,0,45
+              > C6,RPY0
+              - C6,0,1031,90
+              > C6,RPX0
+              - C6,0,45
+              > C6,RPY0
+              - C6,0,1031,90
+              > O1,RSL1
+              - O1,0,1
+              > O1,SSL1,0
+              - O1,0,
+              > O1,RSL2
+              - O1,0,0
+              > O1,ALO1,0
+              - O1,0,
+              > O1,ALO2,0
+              - O1,0,
+              > O1,RSL1
+              - O1,0,0
+              > O1,RSL2
+              - O1,0,0
+A 11:18:33    setting baudrate 38400
+F 11:18:33    > M1,SHB5
+              - M1,0,
+A 11:18:34    SHUTTING DOWN DEVICES
+              UNLOADING DEVICE DRIVERS
+A 11:18:37    Named Pipe 5 closed
+              Named Pipe 4 closed
+              Named Pipe 2 closed
+              Named Pipe 3 closed
+              quitting Genesis driver
+              quitting EVOware
+              closing log-file

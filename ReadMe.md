@@ -61,3 +61,117 @@ E.g. if you search for __"o?[Ww]*[^D]"__ in a file containing "Hello World" a po
 or even more complex: __"$[0-9|1-4|[.|0-1|[0-9|2]]]"__ would match "$12" or "$12.45" but not "$12.4"
 
 You can of course also search for simple strings.
+
+### Search favourites
+
+The little **▾ dropdown** on the left of the search box (by the magnifier) holds
+**search favourites**. Picking one drops the term into the search box and runs
+*find all* immediately — the quick equivalent of the old viewer's *warning* /
+*error* / *exception* buttons (which are the defaults on first run). The dropdown
+also offers **Add “…”** / **Remove “…”** for whatever term is currently in the
+search box, so you can curate your own list. Favourites are stored in
+`HKCU\Software\Tecan\LogView` (`SearchFavourites`).
+
+### Command Line
+LogView opens a file passed on the command line (so it also works as an *Open
+with* target). Optional switches let you pre-fill the search field and list its
+matches at startup:
+
+```
+LogView.exe "<file>" [/find "<term>"] [/glob] [/case]
+```
+
+*	`<file>` — the log file to open (first non-switch argument).
+*	`/find "<term>"` — fill the search box with _term_ and run *find all*, so the
+	Line-matches results are listed immediately.
+*	`/glob` — match _term_ with the wildcard/glob syntax above instead of the
+	default regular expression.
+*	`/case` — make the search case-sensitive (default is case-insensitive).
+
+These switches power the **side-by-side compare** shortcut: in the *Files*
+results list (find-in-files), a plain double-click opens the file in the current
+window, while **Ctrl + double-click** opens it in a **new** LogView window. The
+new window is launched with the current search forwarded via `/find`, so it
+opens already showing the same matches — ready to click through next to the
+first log.
+
+The THREADS and TAGS lists in the side panel are sorted (naturally, so e.g.
+thread *2* comes before *10*) to make an entry easy to find, and they extend
+automatically while *follow-tail* is on as new threads or tags appear in the
+incoming lines.
+
+### Merging logs (chronological multi-source view)
+
+The driver stack writes many separate logs (Pegasus + DataStore/Threads/Audit,
+FlowPilot, FluentControl, …). **Merge logs…** in the `⋯` overflow menu lets you
+pick several files (multi-select) and view them as a single, **timestamp-ordered**
+stream — lines from every source interleaved by their millisecond timestamp.
+
+*	A third **SOURCES** section appears at the top of the side panel (only while
+	more than one log is loaded). Each source has a colored swatch and a checkbox,
+	so you can show/hide a whole log just like a thread or tag (SOURCES, THREADS
+	and TAGS combine with AND).
+*	The same color is drawn as a thin **bar in the canvas gutter** on every line,
+	so you can see at a glance which log each line came from.
+*	**Follow-tail** works on a merge: each source is polled independently and new
+	lines are inserted into their correct chronological position. (Tailing is
+	disabled if any merged source is a zipped `.zlf` log.)
+*	**Rotated logs are picked up automatically.** While following, LogView watches
+	the folders of the loaded logs for *new* files of the same family. When the
+	software rotates to a new file (e.g. `pegasus_a.log` fills up and `pegasus_b.log`
+	appears), the new log is added as a source and tailing continues — so you keep
+	the complete picture without re-opening anything. Only logs that appear *after*
+	tailing starts are added; existing history is left alone (use *Complete with
+	related logs* for that).
+
+Ordering uses a packed millisecond timestamp key with the line's append index as
+a tiebreak. Within a single source lines stay in file order; across sources, lines
+sharing the same millisecond (the formats' finest resolution) get a deterministic,
+reproducible order.
+
+#### Load logs around now (live system)
+
+On a running system the relevant logs are whatever is being written right now.
+**Load logs around now** (in the `⋯` overflow menu) scans your configured log
+folders, picks the **newest file of each log family** (e.g. *Pegasus*, *Audit*,
+*DataStore*, *Thread* — grouped by the stable part of the filename), opens them as
+a chronological merge, and turns on **follow-tail** scrolled to the latest line.
+
+*	**Log folders** are configured under `⋯ → Log folders`: *Add folder…* picks a
+	folder, *Auto-detect Tecan folders* adds known Tecan paths that exist on the
+	machine (e.g. `C:\ProgramData\Tecan\Pegasus\Log`), and each listed folder is
+	clickable to remove it. The list is auto-detected once on first run and stored
+	in `HKCU\Software\Tecan\LogView` (`LogFolders`).
+*	**Auto-load latest logs at startup** (a checkbox in `⋯`) makes LogView, when
+	launched **without** a file argument, automatically *Load logs around now* and
+	start tailing. So on a running system you can just start LogView and everything
+	is ready — newest logs merged, live, scrolled to the bottom.
+
+#### Complete with related logs
+
+When you already have a log (or a few) open, **Complete with related logs** (in
+the `⋯` overflow menu) scans your configured folders and merges in every other
+log whose time span **overlaps the part you're looking at** (with a few minutes'
+slop so an adjacent rotation joins cleanly), skipping logs already loaded. This
+is the quick way to go from "I have the Pegasus log of this run" to "I have
+Pegasus + Audit + DataStore + Thread (and any rotated history) all interleaved
+around the same moment." It enriches the existing view in place and does not
+change follow-tail.
+
+For finer control, the **SOURCES** panel header has a **＋ Add** action: it lists
+the overlapping logs in a checklist (file · time range · size) so you can pick
+exactly which ones to merge in.
+
+#### Go to time
+
+The toolbar **clock** button (or **Ctrl+G**) opens a small *go to time* popup. The
+field is pre-filled with the timestamp at the top of the view; quick chips fill it
+with **now**, **-5m**, **-1h**, or the **start** / **end** of the loaded range. You
+can type a full timestamp (`2026-05-28 20:40:10.132`) or just a time
+(`20:40:10`, which keeps the date you're looking at). Then:
+
+*	**Go (scroll)** jumps the loaded view to the nearest line at that time.
+*	**Load ±window** pulls every log from the configured folders that covers that
+	moment (± the window you set — 1/5/15/60 min) and opens them as a merge,
+	scrolled to the time. This is the *load at timepoint* workflow for looking at a
+	past event without hunting for the right files.

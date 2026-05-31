@@ -7,12 +7,16 @@
 
 #include <atomic>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "app/Bookmarks.h"
 #include "app/FilterPanel.h"
+#include "app/GoToBar.h"
 #include "app/ResultsView.h"
+#include "app/SourcePicker.h"
 #include "app/StatusBar.h"
 #include "app/Toolbar.h"
 #include "model/LogModel.h"
@@ -31,6 +35,15 @@ public:
 
     bool Create(HINSTANCE hinst, int nCmdShow);
     void LoadFile(const std::wstring& path, bool keepFileList = false);
+    // Called from startup when no file was passed: if the auto-load preference is
+    // on and folders are configured, load the latest logs around now and tail.
+    void MaybeAutoLoadOnStartup();
+    // Seed the search field with a term/mode and list its matches (find-all).
+    // Used at startup when a search term is passed on the command line.
+    void SetSearchAndFindAll(const std::string& term, SearchMode mode, bool caseSensitive);
+    // Load all paths as merged sources (replaces the current view). Public so the
+    // entry point can open a multi-source bookmark in a fresh window.
+    void OpenMerged(const std::vector<std::wstring>& paths);
 
     HWND hwnd() const { return hwnd_; }
     HACCEL accel() const { return accel_; }
@@ -38,12 +51,18 @@ public:
 private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
+    // Horizontal splitter between the canvas and the results panel (drag to resize
+    // the results height; the height persists in HKCU).
+    static LRESULT CALLBACK SplitterProc(HWND, UINT, WPARAM, LPARAM);
+    void SaveResultsHeight();
 
     void OnCommand(int id, int code, HWND ctl);
     void OnOpen();
     void OnSaveAs(bool html);
     void LayoutChildren();
     void ShowOverflowMenu(int screenX, int screenY);  // ⋯ toolbar menu
+    void ShowSearchMenu(int screenX, int screenY);    // search-favourites dropdown
+    void SaveFavourites();
 
     void ApplyTheme(bool dark);
     void SetDarkTitleBar(bool dark);
@@ -62,8 +81,57 @@ private:
     std::wstring PickFolder();
     void ScanWorker(std::wstring root, std::string query, SearchMode mode, bool cs);
 
+    // Multi-source merge.
+    bool ReadSource(const std::wstring& path, std::string& data, bool& fromZip);
+    void AddSourceFromData(const std::wstring& path, std::string& data, bool fromZip);
+    void MergeFile(const std::wstring& path);  // append a file as a new source
+    void OnMergeLogs();                         // prompt + merge (multi-select)
+    void RefreshAfterModelChange();             // panel/view/toolbar/status/title
+    void UpdateChromeCounts();                  // toolbar file label + status info + title
+
+    // Tail rotation monitor: while following, watch the loaded sources' folders
+    // for new logs of the same family and add them as sources when they appear.
+    void SnapshotTailFiles();         // record same-family files present at tail start
+    void CheckForNewSourceFiles();    // add any same-family log that has since appeared
+    void AddTailSource(const std::wstring& path);  // merge a rotated log, keep tail position
+
+    // Configured log folders + "load around now" (chronological merge of the
+    // currently-active log of each family in each folder, then follow-tail).
+    void LoadConfig();        // read folders + auto-load pref (seed on first run)
+    void SaveLogFolders();
+    bool EnsureLogFolders();  // detect/prompt so logFolders_ is non-empty (or false)
+    void OnLoadAroundNow();   // gather newest-per-family + open merged + tail
+    void OnCompleteWithRelated();  // merge configured logs overlapping the loaded range
+    void OnAddSources();           // SOURCES "+ Add": pick overlapping logs to merge
+    std::vector<std::wstring> RelatedCandidates();  // overlapping, not-yet-loaded logs
+    void StartFollowAtBottom();  // ensure follow is on and jump to the latest line
+
+    // Go to time (popup): scroll the loaded view to a time, or load a ± window.
+    void ShowGoTo(int screenX, int screenY);
+    void GoToTime(const std::wstring& text);
+    void LoadAroundTime(const std::wstring& text, int windowMin);
+
     void ToggleFollow();
     void PollTail();
+
+    // Detail tab: render the double-clicked visible row (meta header + pretty-
+    // printed/wrapped message) into the bottom panel. ShowDetail also switches to
+    // the tab and expands the panel; RenderDetail just rebuilds the content (used
+    // on theme switch so the baked-in syntax colors follow light/dark).
+    void ShowDetail(int visRow);
+    void RenderDetail();
+
+    // Bookmarks (troubleshooting snapshots). Capture records the loaded sources +
+    // scroll/selection/search/filters; restore re-loads and re-applies them.
+    void AddBookmark();
+    void RestoreBookmark(const Bookmark& b, bool newInstance);
+    void EditBookmark(int index);
+    void RefreshBookmarkTab();              // repopulate the Bookmarks list from the store
+    void StartBookmarkAvailabilityScan();   // (re)check source files on a worker
+    void JoinBmThread();                    // join the availability worker if running
+    // Capture/resolve a line by identity (path+lineNo+tsKey) <-> visible-set row.
+    BmAnchor CaptureAnchor(int visRow, int col) const;
+    int ResolveAnchor(const BmAnchor& a) const;  // -> visible row (-1 if none)
 
     HWND hwnd_ = nullptr;
     HINSTANCE hinst_ = nullptr;
@@ -75,27 +143,59 @@ private:
     std::unique_ptr<LogView> view_;
     std::unique_ptr<FilterPanel> panel_;
     std::unique_ptr<Toolbar> toolbar_;
+    std::unique_ptr<GoToBar> goto_;
+    std::unique_ptr<SourcePicker> picker_;
     std::unique_ptr<ResultsView> results_;
     std::unique_ptr<StatusBar> status_;
     bool copyMeta_ = false;       // prepend line#/thread/timestamp when copying
     bool resultsCollapsed_ = false;
+    int detailRow_ = -1;          // visible row currently shown in the Detail tab (-1 = none)
+
+    // Results-panel height (drag-resizable via the splitter; persisted in HKCU).
+    HWND splitter_ = nullptr;
+    int resultsH_ = 160;          // current expanded height in pixels
+    bool splitDragging_ = false;
+    int splitDragY_ = 0;          // screen Y at drag start
+    int splitDragH_ = 0;          // resultsH_ at drag start
 
     Searcher searcher_;
     std::string lastQuery_;
     int lastMatchRow_ = -1;
 
-    // Follow-tail state.
-    std::unique_ptr<ILogParser> parser_;        // resumable parser for the loaded file
-    unsigned long long parsedOffset_ = 0;       // bytes parsed so far
+    // Loaded sources. The first is the primary (single-file) source; "Merge
+    // logs…" appends more. Each keeps its own resumable parser + byte offset so
+    // follow-tail can poll them independently.
+    struct SourceFile {
+        std::wstring path;
+        std::unique_ptr<ILogParser> parser;
+        unsigned long long parsedOffset = 0;  // bytes parsed so far
+        bool fromZip = false;                 // can't follow-tail a decompressed zip
+        uint32_t sourceId = 0;
+    };
+    std::vector<SourceFile> sources_;
     bool following_ = false;
-    bool loadedFromZip_ = false;  // can't follow-tail a decompressed zip
-    std::wstring loadedPath_;
+
+    // Rotation monitor (active while following): files (lowercased full paths)
+    // already present when tailing began, so only later-appearing logs are added.
+    std::set<std::wstring> tailKnownFiles_;
+    unsigned long long lastMonitorTick_ = 0;  // throttles the folder scan
+
+    // Auto-load / log-folder configuration (persisted in HKCU).
+    std::vector<std::wstring> logFolders_;
+    bool autoLoadNow_ = false;
+
+    // Search favourites (persisted in HKCU; seeded with warning/error/exception).
+    std::vector<std::wstring> favourites_;
 
     // Find-in-files results + worker.
     std::vector<std::wstring> resultFiles_;
     std::thread scanThread_;
     std::atomic<bool> scanAbort_{false};
     bool scanning_ = false;
+
+    // Bookmarks store + the background source-availability worker.
+    BookmarkStore bmStore_;
+    std::thread bmThread_;
 };
 
 }  // namespace lv

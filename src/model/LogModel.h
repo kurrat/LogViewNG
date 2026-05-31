@@ -18,6 +18,8 @@ namespace lv {
 // shared text pool to avoid per-line heap allocations.
 struct LogLine {
     uint32_t threadId = 0;
+    uint32_t srcFileId = 0;     // source (merged file) this line came from
+    uint64_t tsKey = 0;         // packed timestamp for chronological merge order
     uint32_t srcLineNo = 0;     // 1-based line number in the source file
     uint32_t tsOff = 0, tsLen = 0;     // timestamp text
     uint32_t msgOff = 0, msgLen = 0;   // raw message text (still contains tags)
@@ -39,6 +41,20 @@ public:
                  bool hasCrc, bool crcOk,
                  const std::vector<std::string>& styleNamesUsed);
     void clear();
+
+    // ---- source axis (multi-file merge) --------------------------------
+    // A source mirrors a Thread: it is interned by path, counts its lines, and
+    // carries a visibility flag. The "current" source is stamped onto every
+    // subsequent addLine() so parsers stay untouched (the id is model state set
+    // before each feed()). When >1 source is loaded the model is "merged" and
+    // visible_ is kept sorted chronologically.
+    struct Source { std::string path; std::string name; uint32_t count = 0; bool visible = true; };
+    const std::vector<Source>& sources() const { return sources_; }
+    uint32_t internSource(std::string_view path);  // returns id; name = filename leaf
+    void setSourceVisible(uint32_t id, bool v) { if (id < sources_.size()) sources_[id].visible = v; }
+    void setCurrentSource(uint32_t id) { currentSourceId_ = id; lastTsKey_ = 0; }
+    void setMerged(bool m) { merged_ = m; }
+    bool merged() const { return merged_; }
 
     // ---- queries -------------------------------------------------------
     size_t lineCount() const { return lines_.size(); }
@@ -63,6 +79,10 @@ public:
     }
 
     uint32_t maxLineLength() const { return maxLineLen_; }
+    // Largest source line number across *all* lines. In a merged view each source
+    // restarts numbering at 1, so the last appended line is not necessarily the
+    // highest-numbered one — the line-number column must be sized from this.
+    uint32_t maxSrcLineNo() const { return maxSrcLineNo_; }
 
     // ---- filtering -----------------------------------------------------
     // Rebuilds visible_ from the current thread/style visibility flags.
@@ -82,6 +102,7 @@ public:
 private:
     uint16_t internStyle(std::string_view upperName);
     bool passesFilter(const LogLine& l, bool tagFilterActive) const;
+    bool mergeLess(uint32_t a, uint32_t b) const;  // chronological total order
 
     std::string pool_;
     std::vector<LogLine> lines_;
@@ -89,12 +110,19 @@ private:
     std::vector<Thread> threads_;
     std::unordered_map<std::string, uint32_t> threadIndex_;
 
+    std::vector<Source> sources_;
+    std::unordered_map<std::string, uint32_t> sourceIndex_;
+    uint32_t currentSourceId_ = 0;
+    uint64_t lastTsKey_ = 0;     // last non-zero ts key (for continuation lines)
+    bool merged_ = false;
+
     std::vector<StyleInfo> styleInfo_;
     std::unordered_map<std::string, uint16_t> styleIndex_;
     std::vector<uint16_t> styleSetPool_;
 
     std::vector<uint32_t> visible_;
     uint32_t maxLineLen_ = 0;
+    uint32_t maxSrcLineNo_ = 1;
 };
 
 }  // namespace lv

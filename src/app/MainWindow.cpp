@@ -6,13 +6,22 @@
 #include <shellapi.h>
 #include <shobjidl.h>
 
+#include <algorithm>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <vector>
 
+#include "app/BookmarkDialog.h"
+#include "app/DetailRender.h"
+#include "app/DrawUtil.h"
 #include "export/ClipboardExport.h"
+#include "io/LogTimeRange.h"
 #include "io/Zip.h"
+#include "model/TimeKey.h"
 #include "parse/Detect.h"
 #include "resource.h"
 #include "search/FileScan.h"
@@ -21,9 +30,11 @@ namespace lv {
 
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGMain";
+constexpr wchar_t kSplitterClass[] = L"LogViewNGSplitter";
 constexpr int kPanelW = 260;
 constexpr int kToolbarH = 44;
-constexpr int kResultsH = 160;
+constexpr int kResultsH = 160;          // default results height (first run)
+constexpr int kSplitterH = 6;           // drag handle between canvas and results
 constexpr int kStatusH = 24;
 constexpr wchar_t kRegKey[] = L"Software\\Tecan\\LogView";
 
@@ -42,12 +53,25 @@ enum MenuId : int {
     ID_EDIT_SAVE_HTML = 1025,
     ID_EDIT_FINDINFILES = 1026,
     ID_EDIT_FINDINFOLDER = 1027,
+    ID_EDIT_MERGE = 1028,
+    ID_LOAD_NOW = 1029,
+    ID_COMPLETE = 1035,
+    ID_AUTOLOAD_TOGGLE = 1030,
+    ID_FOLDER_ADD = 1031,
+    ID_FOLDER_DETECT = 1032,
+    ID_GOTO = 1036,
+    ID_FAV_ADD = 1037,
+    ID_FAV_REMOVE = 1038,
+    ID_BOOKMARK_ADD = 1039,
+    ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
+    ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
 };
 
 struct FileHit { std::wstring path; int count; };
 constexpr UINT WM_APP_FILEMATCH = WM_APP + 1;  // lParam = new FileHit*
 constexpr UINT WM_APP_SCANDONE = WM_APP + 2;
 constexpr UINT WM_APP_PROGRESS = WM_APP + 3;   // wParam = files scanned
+constexpr UINT WM_APP_BM_AVAIL = WM_APP + 4;   // bookmark availability scan finished
 constexpr UINT_PTR TIMER_TAIL = 1;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -62,6 +86,248 @@ std::wstring ReadAll(const std::wstring& path, std::string& out) {
     out = ss.str();
     return L"";
 }
+
+std::string ToUtf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+// Case-insensitive equality (for matching/dedup of search favourites).
+bool IEqual(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) ==
+           CSTR_EQUAL;
+}
+
+bool IsSep(wchar_t c) { return c == L'_' || c == L'-' || c == L' ' || c == L'.'; }
+
+// Parse a user-typed time into a tsKey. A full timestamp (>=6 groups, or a
+// 4-digit leading year) is taken as Y/M/D/h/m/s/ms; a short time-only entry
+// (e.g. "20:40:10") borrows Y/M/D from `refKey` (what the user is looking at).
+uint64_t ParseUserTime(const std::wstring& text, uint64_t refKey) {
+    uint64_t g[7] = {0, 0, 0, 0, 0, 0, 0};
+    int n = 0, firstLen = 0;
+    for (size_t i = 0; i < text.size() && n < 7;) {
+        if (iswdigit(text[i])) {
+            uint64_t v = 0;
+            int len = 0;
+            while (i < text.size() && iswdigit(text[i])) {
+                v = v * 10 + (uint64_t)(text[i] - L'0');
+                ++i;
+                ++len;
+            }
+            if (n == 0) firstLen = len;
+            g[n++] = v;
+        } else {
+            ++i;
+        }
+    }
+    if (n == 0) return 0;
+    if (n >= 6 || firstLen >= 4) return PackTsKey(g[0], g[1], g[2], g[3], g[4], g[5], g[6]);
+    TsParts p = UnpackTsKey(refKey);  // time-only: keep the reference date
+    return PackTsKey(p.Y, p.M, p.D, g[0], g[1], g[2], g[3]);
+}
+
+// Reduce a log filename to its "family": the stem with the trailing date/sequence
+// token removed, so e.g. "Pegasus_2026.05.28-20.40.10#001.log",
+// "Audit_2026.05.28.log" and "DataStore_2026.05.28.log" group as pegasus / audit
+// / datastore. The variable token starts at the first long (>=4) digit run or at
+// a separator immediately followed by a digit (so "Net2CAN_A" keeps its inner 2).
+std::wstring FamilyKey(const std::wstring& filename) {
+    std::wstring stem = std::filesystem::path(filename).stem().wstring();
+    size_t cut = stem.size();
+    for (size_t i = 0; i < stem.size(); ++i) {
+        if (iswdigit(stem[i])) {
+            size_t j = i;
+            while (j < stem.size() && iswdigit(stem[j])) ++j;
+            if (j - i >= 4) { cut = i; break; }  // a date/year -> token start
+            i = j - 1;                            // skip a short run (e.g. the 2 in Net2CAN)
+        } else if (IsSep(stem[i])) {
+            size_t j = i;
+            while (j < stem.size() && IsSep(stem[j])) ++j;
+            if (j < stem.size() && iswdigit(stem[j])) { cut = i; break; }
+        }
+    }
+    std::wstring key = stem.substr(0, cut);
+    while (!key.empty() && IsSep(key.back())) key.pop_back();
+    for (wchar_t& c : key) c = (wchar_t)towlower(c);
+    return key.empty() ? stem : key;
+}
+
+bool IsLogExtension(const std::wstring& ext) {
+    std::wstring e;
+    for (wchar_t c : ext) e += (wchar_t)towlower(c);
+    return e == L".log" || e == L".ulf" || e == L".trc" || e == L".txt";
+}
+
+// For each (folder, family), the single newest (most recently written) log file
+// — i.e. the log currently being written. Skips zipped/rotated (.zlf) logs.
+std::vector<std::wstring> NewestLogsPerFamily(const std::vector<std::wstring>& folders) {
+    namespace fs = std::filesystem;
+    struct Best { std::wstring path; fs::file_time_type t; };
+    std::map<std::wstring, Best> best;
+    for (const std::wstring& folder : folders) {
+        std::error_code ec;
+        if (!fs::is_directory(folder, ec)) continue;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_regular_file(ec2)) continue;
+            const fs::path& p = it->path();
+            if (!IsLogExtension(p.extension().wstring())) continue;
+            auto t = fs::last_write_time(p, ec2);
+            if (ec2) continue;
+            std::wstring fam = folder + L"|" + FamilyKey(p.filename().wstring());
+            auto f = best.find(fam);
+            if (f == best.end() || t > f->second.t) best[fam] = Best{p.wstring(), t};
+        }
+    }
+    std::vector<std::wstring> out;
+    out.reserve(best.size());
+    for (auto& kv : best) out.push_back(kv.second.path);
+    std::sort(out.begin(), out.end());  // stable order -> stable per-source colors
+    return out;
+}
+
+std::wstring FormatClock(uint64_t key) {
+    if (!key) return L"?";
+    TsParts p = UnpackTsKey(key);
+    wchar_t b[16];
+    swprintf(b, 16, L"%02llu:%02llu:%02llu", (unsigned long long)p.h, (unsigned long long)p.m,
+             (unsigned long long)p.s);
+    return b;
+}
+
+std::wstring FormatSize(uintmax_t bytes) {
+    wchar_t b[32];
+    if (bytes >= 1024 * 1024)
+        swprintf(b, 32, L"%.1f MB", (double)bytes / (1024.0 * 1024.0));
+    else
+        swprintf(b, 32, L"%.0f KB", (double)bytes / 1024.0);
+    return b;
+}
+
+// Picker row label: "filename   HH:MM:SS–HH:MM:SS   size".
+std::wstring CandidateLabel(const std::wstring& path, const LogTimeRange& r) {
+    std::error_code ec;
+    uintmax_t sz = std::filesystem::file_size(std::filesystem::path(path), ec);
+    std::wstring leaf = std::filesystem::path(path).filename().wstring();
+    std::wstring label = leaf + L"    " + FormatClock(r.firstKey) + L"–" + FormatClock(r.lastKey);
+    if (!ec) label += L"    " + FormatSize(sz);
+    return label;
+}
+
+// All log files in the configured folders (incl. rotated .zlf, unlike the
+// "around now" scan) — candidates for completing the current view with history.
+std::vector<std::wstring> EnumerateLogFiles(const std::vector<std::wstring>& folders) {
+    namespace fs = std::filesystem;
+    std::vector<std::wstring> out;
+    for (const std::wstring& folder : folders) {
+        std::error_code ec;
+        if (!fs::is_directory(folder, ec)) continue;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_regular_file(ec2)) continue;
+            const fs::path& p = it->path();
+            std::wstring ext;
+            for (wchar_t c : p.extension().wstring()) ext += (wchar_t)towlower(c);
+            if (IsLogExtension(p.extension().wstring()) || ext == L".zlf") out.push_back(p.wstring());
+        }
+    }
+    return out;
+}
+
+// Read a REG_SZ value, or "" if absent.
+std::wstring RegReadString(HKEY root, const wchar_t* subkey, const wchar_t* value) {
+    wchar_t buf[1024];
+    DWORD cb = sizeof(buf);
+    if (RegGetValueW(root, subkey, value, RRF_RT_REG_SZ, nullptr, buf, &cb) == ERROR_SUCCESS)
+        return buf;
+    return L"";
+}
+
+// Known Tecan log folders that exist on this machine (used to seed the config on
+// first run / via "Auto-detect"). Wrong guesses are simply skipped.
+std::vector<std::wstring> DetectTecanLogFolders() {
+    wchar_t buf[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"ProgramData", buf, MAX_PATH);
+    std::wstring pd = (n > 0 && n < MAX_PATH) ? std::wstring(buf) : L"C:\\ProgramData";
+
+    std::vector<std::wstring> out;
+    std::error_code ec;
+    auto addIfDir = [&](const std::wstring& p) {
+        if (!p.empty() && std::filesystem::is_directory(p, ec)) out.push_back(p);
+    };
+
+    // Pegasus is the primary use case, so it goes first. Its log folder is
+    // configurable via HKCU\Software\Tecan\Pegasus\LogPath; almost nobody changes
+    // it, but if the key is present it's authoritative — otherwise the install
+    // default applies.
+    std::wstring pegasus = RegReadString(HKEY_CURRENT_USER, L"Software\\Tecan\\Pegasus", L"LogPath");
+    if (pegasus.empty()) pegasus = pd + L"\\Tecan\\Pegasus\\Log";
+    addIfDir(pegasus);
+
+    // FluentControl logs through the DataStore IoT logging service. No registry
+    // key points at the path, so the known default is used directly.
+    addIfDir(pd + L"\\Tecan\\DataStore\\IoT-Client\\MAP.Services.Logging.Service\\LogFile");
+
+    // FlowPilot has no fixed install location ("copy wherever you want"), so it
+    // can't be auto-detected — add its folder manually via SOURCES / the menu.
+    return out;
+}
+
+std::vector<std::wstring> ReadMultiSz(const wchar_t* name) {
+    std::vector<std::wstring> out;
+    DWORD cb = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, name, RRF_RT_REG_MULTI_SZ, nullptr, nullptr,
+                     &cb) != ERROR_SUCCESS ||
+        cb < sizeof(wchar_t))
+        return out;
+    std::vector<wchar_t> data(cb / sizeof(wchar_t));
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, name, RRF_RT_REG_MULTI_SZ, nullptr, data.data(),
+                     &cb) != ERROR_SUCCESS)
+        return out;
+    for (const wchar_t* p = data.data(); *p; p += wcslen(p) + 1) out.push_back(p);
+    return out;
+}
+
+void WriteMultiSz(const wchar_t* name, const std::vector<std::wstring>& v) {
+    std::wstring blob;
+    for (const std::wstring& s : v) {
+        blob += s;
+        blob.push_back(L'\0');
+    }
+    blob.push_back(L'\0');  // terminating empty string
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, name, REG_MULTI_SZ, blob.data(),
+                    (DWORD)(blob.size() * sizeof(wchar_t)));
+}
+
+// Pull our window to the foreground at startup. When LogView is launched by
+// another app (the "Log" button), Windows' foreground lock lets us show but
+// keeps the launching window on top, so we can land completely hidden behind
+// it. SetForegroundWindow alone is ignored in that case; briefly attaching to
+// the current foreground thread's input queue lifts the restriction. Falls
+// back to a topmost flip so we at least pop above the other window.
+void ForceForeground(HWND hwnd) {
+    if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+
+    HWND fg = GetForegroundWindow();
+    DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+    DWORD myThread = GetCurrentThreadId();
+
+    bool attached = fgThread && fgThread != myThread &&
+                    AttachThreadInput(myThread, fgThread, TRUE);
+    SetForegroundWindow(hwnd);
+    BringWindowToTop(hwnd);
+    SetFocus(hwnd);
+    if (attached) AttachThreadInput(myThread, fgThread, FALSE);
+
+    if (GetForegroundWindow() != hwnd) {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
 }  // namespace
 
 MainWindow::MainWindow() : theme_(Theme::Light()), tok_(model_.styles) {}
@@ -69,6 +335,7 @@ MainWindow::MainWindow() : theme_(Theme::Light()), tok_(model_.styles) {}
 MainWindow::~MainWindow() {
     scanAbort_ = true;
     if (scanThread_.joinable()) scanThread_.join();
+    if (bmThread_.joinable()) bmThread_.join();
 }
 
 bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
@@ -93,9 +360,19 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
 
+    WNDCLASSEXW sc = {};
+    sc.cbSize = sizeof(sc);
+    sc.lpfnWndProc = &MainWindow::SplitterProc;
+    sc.hInstance = hinst;
+    sc.hCursor = LoadCursorW(nullptr, IDC_SIZENS);  // up/down resize cursor
+    sc.lpszClassName = kSplitterClass;
+    RegisterClassExW(&sc);
+
     LogView::RegisterClass(hinst);
     FilterPanel::RegisterClass(hinst);
     Toolbar::RegisterClass(hinst);
+    GoToBar::RegisterClass(hinst);
+    SourcePicker::RegisterClass(hinst);
     ResultsView::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
 
@@ -116,6 +393,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (view_) view_->OnVisibleChanged();
         lastMatchRow_ = -1;  // visible set changed; restart search position
     };
+    panel_->onAddSources = [this] { OnAddSources(); };
 
     toolbar_ = std::make_unique<Toolbar>(theme_);
     toolbar_->Create(hinst, hwnd_);
@@ -124,16 +402,50 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     toolbar_->onFindInFiles = [this] { OnFindInFiles(); };
     toolbar_->onToggleFollow = [this] { ToggleFollow(); };
     toolbar_->onToggleTheme = [this] { ApplyTheme(!theme_.dark); };
+    toolbar_->onGoTime = [this](int x, int y) { ShowGoTo(x, y); };
+    toolbar_->onSearchMenu = [this](int x, int y) { ShowSearchMenu(x, y); };
     toolbar_->onOverflow = [this](int x, int y) { ShowOverflowMenu(x, y); };
 
+    goto_ = std::make_unique<GoToBar>(theme_);
+    goto_->Create(hinst, hwnd_);
+    goto_->onGo = [this](const std::wstring& t) { GoToTime(t); };
+    goto_->onLoad = [this](const std::wstring& t, int win) { LoadAroundTime(t, win); };
+
+    picker_ = std::make_unique<SourcePicker>(theme_);
+    picker_->Create(hinst, hwnd_);
+    picker_->onAdd = [this](const std::vector<std::wstring>& paths) {
+        for (const std::wstring& p : paths) MergeFile(p);
+        if (status_) status_->setText(L"Added " + std::to_wstring(paths.size()) + L" log(s)");
+    };
+
     view_->onFilesDropped = [this](const std::wstring& p) { LoadFile(p); };
+    view_->onShowDetail = [this](int row) { ShowDetail(row); };
     DragAcceptFiles(hwnd_, TRUE);
 
     results_ = std::make_unique<ResultsView>(theme_);
     results_->Create(hinst, hwnd_);
-    results_->onOpenFile = [this](int data) {
+    results_->onOpenFile = [this](int data, bool newInstance) {
         if (data < 0 || data >= (int)resultFiles_.size()) return;
         std::wstring path = resultFiles_[data];  // copy; keep the file list intact
+        if (newInstance) {
+            // Ctrl+double-click: open in a separate LogView window so two logs
+            // can be viewed side by side. Re-launch our own exe with the file,
+            // forwarding the current search so the new window lists matches too.
+            wchar_t exe[MAX_PATH];
+            GetModuleFileNameW(nullptr, exe, MAX_PATH);
+            std::wstring params = L"\"" + path + L"\"";
+            std::string q = toolbar_ ? toolbar_->text() : std::string();
+            if (!q.empty()) {
+                int n = MultiByteToWideChar(CP_UTF8, 0, q.data(), (int)q.size(), nullptr, 0);
+                std::wstring qw(n, L'\0');
+                MultiByteToWideChar(CP_UTF8, 0, q.data(), (int)q.size(), qw.data(), n);
+                params += L" /find \"" + qw + L"\"";
+                if (toolbar_->mode() == SearchMode::Glob) params += L" /glob";
+                if (toolbar_->caseSensitive()) params += L" /case";
+            }
+            ShellExecuteW(hwnd_, L"open", exe, params.c_str(), nullptr, SW_SHOWNORMAL);
+            return;
+        }
         LoadFile(path, /*keepFileList=*/true);
         OnFindAll();  // list this file's matching lines for the current query
     };
@@ -144,9 +456,42 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         }
     };
     results_->onToggleCollapse = [this] {
-        resultsCollapsed_ = !resultsCollapsed_;
+        resultsCollapsed_ = results_->collapsed();  // mirror; LayoutChildren reads collapsed()
         LayoutChildren();
     };
+    results_->onAddBookmark = [this] { AddBookmark(); };
+    results_->onRestoreBookmark = [this](int data, bool newInstance) {
+        const auto& items = bmStore_.items();
+        if (data >= 0 && data < (int)items.size()) RestoreBookmark(items[data], newInstance);
+    };
+    results_->onEditBookmark = [this](int data) { EditBookmark(data); };
+    results_->onRemoveBookmark = [this](int data) {
+        const auto& items = bmStore_.items();
+        if (data < 0 || data >= (int)items.size()) return;
+        std::string id = items[data].id;  // copy before erase
+        JoinBmThread();
+        bmStore_.remove(id);
+        RefreshBookmarkTab();
+    };
+    results_->onClearBookmarks = [this] {
+        if (bmStore_.items().empty()) return;
+        if (MessageBoxW(hwnd_, L"Remove all bookmarks?", L"LogView",
+                        MB_YESNO | MB_ICONQUESTION) != IDYES)
+            return;
+        JoinBmThread();
+        bmStore_.clear();
+        RefreshBookmarkTab();
+    };
+    results_->onPruneBookmarks = [this] {
+        JoinBmThread();
+        int n = bmStore_.pruneNonGreen();
+        RefreshBookmarkTab();
+        if (status_) status_->setText(std::to_wstring(n) + L" bookmark(s) pruned");
+    };
+    results_->onRefreshBookmarks = [this] { StartBookmarkAvailabilityScan(); };
+
+    splitter_ = CreateWindowExW(0, kSplitterClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
+                                hwnd_, nullptr, hinst, this);
 
     status_ = std::make_unique<StatusBar>(theme_);
     status_->Create(hinst, hwnd_);
@@ -160,6 +505,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         {FVIRTKEY | FCONTROL, 'A', ID_EDIT_SELECTALL},
         {FVIRTKEY | FCONTROL | FSHIFT, 'F', ID_EDIT_FINDINFILES},
         {FVIRTKEY | FCONTROL, 'T', ID_VIEW_FOLLOW},
+        {FVIRTKEY | FCONTROL, 'G', ID_GOTO},
+        {FVIRTKEY | FCONTROL, 'B', ID_BOOKMARK_ADD},
     };
     accel_ = CreateAcceleratorTableW(accels, (int)(sizeof(accels) / sizeof(accels[0])));
 
@@ -174,10 +521,22 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         view_->SetCopyMeta(copyMeta_);
     }
 
+    LoadConfig();
+
+    // Bookmarks: load the store, populate the tab (grey "Unknown" dots), then
+    // verify each bookmark's source files on a worker (recolors the dots).
+    bmStore_.Load();
+    RefreshBookmarkTab();
+    StartBookmarkAvailabilityScan();
+
+    RenderDetail();  // seed the Detail tab with its "double-click a line" hint
+
     LayoutChildren();
 
     ShowWindow(hwnd_, nCmdShow);
     UpdateWindow(hwnd_);
+    if (nCmdShow != SW_HIDE && nCmdShow != SW_SHOWMINIMIZED && nCmdShow != SW_SHOWMINNOACTIVE)
+        ForceForeground(hwnd_);  // beat the launching app's window to the front
     return true;
 }
 
@@ -228,6 +587,10 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (status_) status_->setText(s);
             return 0;
         }
+        case WM_APP_BM_AVAIL:
+            if (bmThread_.joinable()) bmThread_.join();
+            RefreshBookmarkTab();  // redraw rows with the freshly computed dot colors
+            return 0;
         case WM_APP_SCANDONE: {
             if (scanThread_.joinable()) scanThread_.join();
             scanning_ = false;
@@ -260,14 +623,102 @@ void MainWindow::LayoutChildren() {
     panel_->SetBounds(0, midTop, kPanelW, midH);
 
     int rx = kPanelW, rw = W - kPanelW;
-    int resultsH = (results_ && results_->collapsed()) ? results_->headerHeight() : kResultsH;
-    int canvasH = midH - resultsH;
+    bool collapsed = results_ && results_->collapsed();
+    int hdrH = results_ ? results_->headerHeight() : 0;
+    int splitH = collapsed ? 0 : kSplitterH;  // no resize handle while collapsed
+
+    int resultsH;
+    if (collapsed) {
+        resultsH = hdrH;
+    } else {
+        // Clamp the user-chosen height: keep the canvas usable and the results
+        // panel at least its header + a couple of rows.
+        int maxResults = std::max(hdrH, midH - 60 - splitH);
+        int minResults = std::min(hdrH + 48, maxResults);
+        resultsH_ = std::clamp(resultsH_, minResults, maxResults);
+        resultsH = resultsH_;
+    }
+    int canvasH = midH - resultsH - splitH;
     if (canvasH < 60) canvasH = 60;
     MoveWindow(view_->hwnd(), rx, midTop, rw, canvasH, TRUE);
-    if (results_) results_->SetBounds(rx, midTop + canvasH, rw, midH - canvasH);
+    if (splitter_) {
+        if (collapsed) {
+            ShowWindow(splitter_, SW_HIDE);
+        } else {
+            MoveWindow(splitter_, rx, midTop + canvasH, rw, splitH, TRUE);
+            ShowWindow(splitter_, SW_SHOW);
+        }
+    }
+    if (results_) results_->SetBounds(rx, midTop + canvasH + splitH, rw, midH - canvasH - splitH);
+}
+
+LRESULT CALLBACK MainWindow::SplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(l);
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, m, w, l);
+    }
+    auto* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    if (!self) return DefWindowProcW(h, m, w, l);
+    switch (m) {
+        case WM_LBUTTONDOWN: {
+            POINT pt;
+            GetCursorPos(&pt);
+            self->splitDragging_ = true;
+            self->splitDragY_ = pt.y;
+            self->splitDragH_ = self->resultsH_;
+            SetCapture(h);
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (self->splitDragging_) {
+                POINT pt;
+                GetCursorPos(&pt);
+                // Dragging up grows the results panel; LayoutChildren re-clamps.
+                self->resultsH_ = self->splitDragH_ + (self->splitDragY_ - pt.y);
+                self->LayoutChildren();
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (self->splitDragging_) {
+                self->splitDragging_ = false;
+                ReleaseCapture();
+                self->SaveResultsHeight();
+            }
+            return 0;
+        case WM_ERASEBKGND: {
+            RECT rc;
+            GetClientRect(h, &rc);
+            HBRUSH b = CreateSolidBrush(draw::CR(self->theme_.border));
+            FillRect((HDC)w, &rc, b);
+            DeleteObject(b);
+            return 1;
+        }
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+void MainWindow::SaveResultsHeight() {
+    DWORD v = (DWORD)std::max(0, resultsH_);
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsHeight", REG_DWORD, &v, sizeof(v));
 }
 
 void MainWindow::OnCommand(int id, int code, HWND ctl) {
+    // Dynamic folder-removal items (ID_FOLDER_BASE + index).
+    if (id >= ID_FOLDER_BASE && id < ID_FOLDER_BASE + (int)logFolders_.size()) {
+        logFolders_.erase(logFolders_.begin() + (id - ID_FOLDER_BASE));
+        SaveLogFolders();
+        return;
+    }
+    // A search favourite was chosen: load it into the field and list all matches.
+    if (id >= ID_FAV_BASE && id < ID_FAV_BASE + (int)favourites_.size()) {
+        if (toolbar_) {
+            toolbar_->setSearch(ToUtf8(favourites_[id - ID_FAV_BASE]), toolbar_->mode(),
+                                toolbar_->caseSensitive());
+            OnFindAll();
+        }
+        return;
+    }
     switch (id) {
         case ID_FILE_OPEN: OnOpen(); return;
         case ID_FILE_EXIT: DestroyWindow(hwnd_); return;
@@ -301,6 +752,57 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         case ID_EDIT_SAVE_HTML: OnSaveAs(true); return;
         case ID_EDIT_FINDINFILES: OnFindInFiles(); return;
         case ID_EDIT_FINDINFOLDER: OnFindInFolder(); return;
+        case ID_EDIT_MERGE: OnMergeLogs(); return;
+        case ID_LOAD_NOW: OnLoadAroundNow(); return;
+        case ID_COMPLETE: OnCompleteWithRelated(); return;
+        case ID_GOTO: if (toolbar_) toolbar_->openGoTime(); return;
+        case ID_BOOKMARK_ADD: AddBookmark(); return;
+        case ID_FAV_ADD: {
+            std::wstring cur = toolbar_ ? draw::Widen(toolbar_->text()) : std::wstring();
+            if (!cur.empty()) {
+                bool present = false;
+                for (const std::wstring& f : favourites_)
+                    if (IEqual(f, cur)) { present = true; break; }
+                if (!present) {
+                    favourites_.push_back(cur);
+                    SaveFavourites();
+                    if (status_) status_->setText(L"Added search favourite: " + cur);
+                }
+            }
+            return;
+        }
+        case ID_FAV_REMOVE: {
+            std::wstring cur = toolbar_ ? draw::Widen(toolbar_->text()) : std::wstring();
+            auto it = std::remove_if(favourites_.begin(), favourites_.end(),
+                                     [&](const std::wstring& f) { return IEqual(f, cur); });
+            if (it != favourites_.end()) {
+                favourites_.erase(it, favourites_.end());
+                SaveFavourites();
+                if (status_) status_->setText(L"Removed search favourite: " + cur);
+            }
+            return;
+        }
+        case ID_AUTOLOAD_TOGGLE:
+            autoLoadNow_ = !autoLoadNow_;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"AutoLoadNow", REG_SZ,
+                            autoLoadNow_ ? L"1" : L"0", 2 * sizeof(wchar_t));
+            return;
+        case ID_FOLDER_ADD: {
+            std::wstring f = PickFolder();
+            if (!f.empty()) {
+                if (std::find(logFolders_.begin(), logFolders_.end(), f) == logFolders_.end())
+                    logFolders_.push_back(f);
+                SaveLogFolders();
+            }
+            return;
+        }
+        case ID_FOLDER_DETECT: {
+            for (const std::wstring& d : DetectTecanLogFolders())
+                if (std::find(logFolders_.begin(), logFolders_.end(), d) == logFolders_.end())
+                    logFolders_.push_back(d);
+            SaveLogFolders();
+            return;
+        }
         default: break;
     }
     (void)ctl;
@@ -310,6 +812,24 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
 void MainWindow::ShowOverflowMenu(int x, int y) {
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, ID_FILE_OPEN, L"Open…\tCtrl+O");
+    AppendMenuW(m, MF_STRING, ID_EDIT_MERGE, L"Merge logs…");
+    AppendMenuW(m, MF_STRING, ID_LOAD_NOW, L"Load logs around now");
+    AppendMenuW(m, MF_STRING | (sources_.empty() ? MF_GRAYED : MF_ENABLED), ID_COMPLETE,
+                L"Complete with related logs");
+    AppendMenuW(m, MF_STRING | (sources_.empty() ? MF_GRAYED : MF_ENABLED), ID_BOOKMARK_ADD,
+                L"Add bookmark…\tCtrl+B");
+
+    // Log-folder configuration submenu (each folder is clickable to remove it).
+    HMENU fm = CreatePopupMenu();
+    for (size_t i = 0; i < logFolders_.size(); ++i)
+        AppendMenuW(fm, MF_STRING, ID_FOLDER_BASE + (UINT)i,
+                    (L"Remove: " + logFolders_[i]).c_str());
+    if (!logFolders_.empty()) AppendMenuW(fm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(fm, MF_STRING, ID_FOLDER_ADD, L"Add folder…");
+    AppendMenuW(fm, MF_STRING, ID_FOLDER_DETECT, L"Auto-detect Tecan folders");
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)fm, L"Log folders");
+    AppendMenuW(m, MF_STRING | (autoLoadNow_ ? MF_CHECKED : MF_UNCHECKED), ID_AUTOLOAD_TOGGLE,
+                L"Auto-load latest logs at startup");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, ID_EDIT_FINDINFOLDER, L"Find in files in folder…");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -327,6 +847,29 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_STRING, ID_FILE_EXIT, L"Exit");
     // Selecting an item posts WM_COMMAND to the main window, reusing OnCommand.
     TrackPopupMenu(m, TPM_RIGHTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
+    DestroyMenu(m);
+}
+
+void MainWindow::ShowSearchMenu(int x, int y) {
+    HMENU m = CreatePopupMenu();
+    for (size_t i = 0; i < favourites_.size(); ++i)
+        AppendMenuW(m, MF_STRING, ID_FAV_BASE + (UINT)i, favourites_[i].c_str());
+
+    std::wstring cur = toolbar_ ? draw::Widen(toolbar_->text()) : std::wstring();
+    bool present = false;
+    for (const std::wstring& f : favourites_)
+        if (IEqual(f, cur)) { present = true; break; }
+
+    if (!favourites_.empty()) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    if (!cur.empty() && !present)
+        AppendMenuW(m, MF_STRING, ID_FAV_ADD, (L"Add “" + cur + L"”").c_str());
+    if (present)
+        AppendMenuW(m, MF_STRING, ID_FAV_REMOVE, (L"Remove “" + cur + L"”").c_str());
+    if (cur.empty() && favourites_.empty())
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"(type a term, then Add)");
+
+    // Selecting an item posts WM_COMMAND to the main window, reusing OnCommand.
+    TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
     DestroyMenu(m);
 }
 
@@ -373,35 +916,55 @@ void MainWindow::OnSaveAs(bool html) {
     out.write(data.data(), (std::streamsize)data.size());
 }
 
-void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
-    std::string data;
+// Read a file into `data`, transparently decompressing a zipped (.zlf) log.
+// Returns false (after showing an error) on failure.
+bool MainWindow::ReadSource(const std::wstring& path, std::string& data, bool& fromZip) {
     std::wstring err = ReadAll(path, data);
     if (!err.empty()) {
         MessageBoxW(hwnd_, err.c_str(), L"LogView", MB_ICONERROR);
-        return;
+        return false;
     }
-
-    // Zipped logs (e.g. FluentControl .zlf): transparently decompress.
-    bool fromZip = false;
+    fromZip = false;
     if (IsZip(data)) {
         std::string un;
         if (!UnzipFirstEntry(data, un)) {
             MessageBoxW(hwnd_, L"Could not read the zipped log file.", L"LogView",
                         MB_ICONERROR);
-            return;
+            return false;
         }
         data = std::move(un);
         fromZip = true;
     }
+    return true;
+}
+
+// Intern `path` as a new source, parse `data` into the (already-cleared or
+// existing) model under that source id, and record a SourceFile for tailing.
+// Does not clear the model — the caller decides single-file vs merge.
+void MainWindow::AddSourceFromData(const std::wstring& path, std::string& data, bool fromZip) {
+    SourceFile sf;
+    sf.path = path;
+    sf.fromZip = fromZip;
+    sf.sourceId = model_.internSource(ToUtf8(path));
+    model_.setCurrentSource(sf.sourceId);
+    sf.parser = MakeParser(data);  // sniff format per file; keep for tailing
+    sf.parser->reset();
+    sf.parser->feed(data, model_, /*final=*/true);
+    sf.parsedOffset = data.size();
+    sources_.push_back(std::move(sf));
+}
+
+void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
+    std::string data;
+    bool fromZip = false;
+    if (!ReadSource(path, data, fromZip)) return;
 
     model_.clear();
-    parser_ = MakeParser(data);  // sniff Pegasus vs FluentControl ULF; keep for tailing
-    parser_->reset();
-    parser_->feed(data, model_, /*final=*/true);
+    sources_.clear();
+    model_.setMerged(false);
+    detailRow_ = -1;  // visible-set indices are about to change; drop the stale snapshot
+    AddSourceFromData(path, data, fromZip);
     model_.applyFilter();
-    parsedOffset_ = data.size();
-    loadedPath_ = path;
-    loadedFromZip_ = fromZip;
 
     lastMatchRow_ = -1;
     lastQuery_.clear();
@@ -410,21 +973,334 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
         resultFiles_.clear();
         if (results_) results_->clearFiles();
     }
+    RefreshAfterModelChange();
+}
+
+void MainWindow::MergeFile(const std::wstring& path) {
+    std::string data;
+    bool fromZip = false;
+    if (!ReadSource(path, data, fromZip)) return;
+    if (sources_.empty()) {  // nothing loaded yet: behave like a plain open
+        LoadFile(path);
+        return;
+    }
+    AddSourceFromData(path, data, fromZip);
+    model_.setMerged(sources_.size() > 1);
+    model_.applyFilter();  // re-sorts visible_ chronologically
+
+    lastMatchRow_ = -1;
+    lastQuery_.clear();
+    if (results_) results_->clearLines();
+    RefreshAfterModelChange();
+}
+
+void MainWindow::OnMergeLogs() {
+    // Multi-select: a double-NUL-terminated buffer holds <dir>\0<f1>\0<f2>\0\0
+    // when several files are picked, or just the full path for a single pick.
+    std::vector<wchar_t> buf(64 * 1024, L'\0');
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwnd_;
+    ofn.lpstrFilter = L"Log files\0*.log;*.ulf;*.trc;*.txt\0All files\0*.*\0";
+    ofn.lpstrFile = buf.data();
+    ofn.nMaxFile = (DWORD)buf.size();
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_ALLOWMULTISELECT;
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    const wchar_t* p = buf.data();
+    std::wstring dir = p;
+    p += dir.size() + 1;
+    if (*p == L'\0') {
+        MergeFile(dir);  // single selection: `dir` is the full path
+    } else {
+        for (; *p; p += wcslen(p) + 1) {
+            std::wstring full = dir;
+            if (!full.empty() && full.back() != L'\\') full += L'\\';
+            full += p;
+            MergeFile(full);
+        }
+    }
+}
+
+// Toolbar file label + status info + window title from sources_/model_.
+void MainWindow::UpdateChromeCounts() {
+    bool merged = sources_.size() > 1;
+    std::wstring leaf;
+    if (merged) {
+        leaf = std::to_wstring(sources_.size()) + L" sources";
+    } else if (!sources_.empty()) {
+        leaf = std::filesystem::path(sources_.front().path).filename().wstring();
+    }
+    if (toolbar_) toolbar_->setFile(leaf, model_.lineCount());
+    if (status_) {
+        std::wstring info = std::to_wstring(model_.lineCount()) + L" lines · " +
+                            std::to_wstring(model_.threads().size()) + L" threads";
+        if (merged) info += L" · " + std::to_wstring(sources_.size()) + L" sources";
+        status_->setInfo(info);
+    }
+    std::wstring title = L"LogView";
+    if (merged)
+        title += L" — " + std::to_wstring(sources_.size()) + L" sources";
+    else if (!sources_.empty())
+        title += L" — " + sources_.front().path;
+    SetWindowTextW(hwnd_, title.c_str());
+}
+
+// Shared UI refresh after the model's contents change (load or merge).
+void MainWindow::RefreshAfterModelChange() {
     if (panel_) {
         panel_->Rebuild();
         panel_->ApplyTheme(theme_.dark);
     }
     if (view_) view_->OnModelChanged();
-    if (toolbar_)
-        toolbar_->setFile(std::filesystem::path(path).filename().wstring(), model_.lineCount());
-    if (status_) {
-        status_->setText(L"Ready");
-        status_->setInfo(std::to_wstring(model_.lineCount()) + L" lines · " +
-                         std::to_wstring(model_.threads().size()) + L" threads");
+    if (status_) status_->setText(L"Ready");
+    UpdateChromeCounts();
+}
+
+void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
+    if (paths.empty()) return;
+    LoadFile(paths[0]);                                   // sole source (clears model)
+    for (size_t i = 1; i < paths.size(); ++i) MergeFile(paths[i]);  // append the rest
+}
+
+// ---- log folders + load-around-now ------------------------------------------
+
+void MainWindow::LoadConfig() {
+    // Folders: a missing value means first run -> seed from auto-detection.
+    DWORD cb = 0;
+    LONG r = RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"LogFolders", RRF_RT_REG_MULTI_SZ,
+                          nullptr, nullptr, &cb);
+    if (r == ERROR_FILE_NOT_FOUND) {
+        logFolders_ = DetectTecanLogFolders();
+        SaveLogFolders();
+    } else {
+        logFolders_ = ReadMultiSz(L"LogFolders");
     }
 
-    std::wstring title = L"LogView — " + path;
-    SetWindowTextW(hwnd_, title.c_str());
+    wchar_t buf[8] = L"";
+    DWORD bb = sizeof(buf);
+    autoLoadNow_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"AutoLoadNow", RRF_RT_REG_SZ,
+                                 nullptr, buf, &bb) == ERROR_SUCCESS) && buf[0] == L'1';
+
+    // Persisted results-panel height (drag-resizable splitter); ignore absurd values.
+    DWORD rh = 0, rhcb = sizeof(rh);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsHeight", RRF_RT_REG_DWORD, nullptr, &rh,
+                     &rhcb) == ERROR_SUCCESS && rh >= 60 && rh < 4000)
+        resultsH_ = (int)rh;
+
+    // Search favourites: a missing value means first run -> seed the classics.
+    DWORD fcb = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"SearchFavourites", RRF_RT_REG_MULTI_SZ, nullptr,
+                     nullptr, &fcb) == ERROR_FILE_NOT_FOUND) {
+        favourites_ = {L"warning", L"error", L"exception"};
+        SaveFavourites();
+    } else {
+        favourites_ = ReadMultiSz(L"SearchFavourites");
+    }
+}
+
+void MainWindow::SaveFavourites() { WriteMultiSz(L"SearchFavourites", favourites_); }
+
+void MainWindow::SaveLogFolders() { WriteMultiSz(L"LogFolders", logFolders_); }
+
+bool MainWindow::EnsureLogFolders() {
+    if (!logFolders_.empty()) return true;
+    logFolders_ = DetectTecanLogFolders();
+    if (logFolders_.empty()) {
+        if (MessageBoxW(hwnd_, L"No log folders are configured. Pick one now?", L"LogView",
+                        MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            std::wstring f = PickFolder();
+            if (!f.empty()) logFolders_.push_back(f);
+        }
+    }
+    if (logFolders_.empty()) return false;
+    SaveLogFolders();
+    return true;
+}
+
+void MainWindow::StartFollowAtBottom() {
+    if (sources_.empty()) return;
+    if (!following_) ToggleFollow();        // enables tail + jumps to bottom (guards zip)
+    else if (view_) view_->OnLinesAppended(/*scrollToBottom=*/true);
+}
+
+void MainWindow::OnLoadAroundNow() {
+    if (!EnsureLogFolders()) return;
+    std::vector<std::wstring> reps = NewestLogsPerFamily(logFolders_);
+    if (reps.empty()) {
+        if (status_) status_->setText(L"No current logs found in the configured folders");
+        return;
+    }
+    OpenMerged(reps);
+    StartFollowAtBottom();  // live view: tail + scroll to the latest line
+}
+
+// Configured logs whose time span overlaps the currently-loaded view (plus a few
+// minutes' slop so adjacent rotations join cleanly) and that aren't already
+// loaded. Sorted for stable ordering/colors. Empty if nothing is loaded or
+// nothing overlaps.
+std::vector<std::wstring> MainWindow::RelatedCandidates() {
+    std::vector<std::wstring> out;
+    uint64_t lo = ~0ull, hi = 0;
+    for (size_t i = 0; i < model_.lineCount(); ++i) {
+        uint64_t k = model_.line(i).tsKey;
+        // Ignore keys outside a sane calendar range: one stray mis-parsed key (a
+        // bare time, a digit run in a message) would otherwise collapse `lo` to
+        // near zero and make the window span months of unrelated logs.
+        if (!PlausibleTsKey(k)) continue;
+        lo = std::min(lo, k);
+        hi = std::max(hi, k);
+    }
+    if (hi == 0) return out;
+    constexpr uint64_t kSlop = 5ull * 60 * 1000;  // 5 min (tsKey deltas are linear)
+    uint64_t wlo = (lo > kSlop) ? lo - kSlop : 0, whi = hi + kSlop;
+
+    auto lower = [](std::wstring s) {
+        for (wchar_t& c : s) c = (wchar_t)towlower(c);
+        return s;
+    };
+    std::set<std::wstring> loaded;
+    for (const auto& sf : sources_) loaded.insert(lower(sf.path));
+
+    for (const std::wstring& f : EnumerateLogFiles(logFolders_)) {
+        if (loaded.count(lower(f))) continue;
+        if (RangeOverlaps(FileTimeRange(f), wlo, whi)) out.push_back(f);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+// Quick path: merge in every overlapping log at once. Historical enrichment —
+// does not start tailing.
+void MainWindow::OnCompleteWithRelated() {
+    if (sources_.empty()) {
+        if (status_) status_->setText(L"Open or load a log first, then complete it");
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    if (!EnsureLogFolders()) return;
+    std::vector<std::wstring> toAdd = RelatedCandidates();
+    if (toAdd.empty()) {
+        if (status_) status_->setText(L"No additional logs overlap the current view");
+        return;
+    }
+    for (const std::wstring& f : toAdd) MergeFile(f);
+
+    std::wstring names;
+    for (const std::wstring& f : toAdd) {
+        if (!names.empty()) names += L", ";
+        names += std::filesystem::path(f).filename().wstring();
+    }
+    if (status_)
+        status_->setText(L"Added " + std::to_wstring(toAdd.size()) + L" log(s): " + names);
+}
+
+// Selective path (SOURCES "+ Add"): show the overlapping logs in a checklist so
+// the user picks which to merge.
+void MainWindow::OnAddSources() {
+    if (!picker_) return;
+    if (sources_.empty()) {
+        if (status_) status_->setText(L"Open or load a log first");
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    if (!EnsureLogFolders()) return;
+    std::vector<std::wstring> cands = RelatedCandidates();
+    if (cands.empty()) {
+        if (status_) status_->setText(L"No additional logs overlap the current view");
+        return;
+    }
+    std::vector<SourcePicker::Item> items;
+    for (const std::wstring& f : cands)
+        items.push_back(SourcePicker::Item{CandidateLabel(f, FileTimeRange(f)), f, true});
+
+    RECT pr;
+    GetWindowRect(panel_->hwnd(), &pr);
+    picker_->Show(pr.right + 8, pr.top + 36, std::move(items));
+}
+
+void MainWindow::MaybeAutoLoadOnStartup() {
+    if (autoLoadNow_ && !logFolders_.empty()) OnLoadAroundNow();
+}
+
+// ---- go to time -------------------------------------------------------------
+
+void MainWindow::ShowGoTo(int x, int y) {
+    if (!goto_) return;
+    const auto& vis = model_.visible();
+    auto tsw = [&](int row) -> std::wstring {
+        if (row < 0 || row >= (int)vis.size()) return {};
+        return draw::Widen(model_.ts(model_.line(vis[row])));
+    };
+    std::wstring startStr = vis.empty() ? L"" : tsw(0);
+    std::wstring endStr = vis.empty() ? L"" : tsw((int)vis.size() - 1);
+    int tr = view_ ? view_->topRow() : 0;
+    std::wstring prefill = tsw(tr);
+    if (prefill.empty()) {  // nothing loaded: default to now
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        wchar_t b[40];
+        swprintf(b, 40, L"%04d-%02d-%02d %02d:%02d:%02d.%03d", st.wYear, st.wMonth, st.wDay,
+                 st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        prefill = b;
+    }
+    goto_->ShowAt(x, y, prefill, startStr, endStr);
+}
+
+// Reference key for parsing time-only input: the timestamp at the top of the
+// viewport, else now.
+static uint64_t NowKey() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return PackTsKey(st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+                     st.wMilliseconds);
+}
+
+void MainWindow::GoToTime(const std::wstring& text) {
+    if (!view_) return;
+    const auto& vis = model_.visible();
+    uint64_t ref = NowKey();
+    int tr = view_->topRow();
+    if (tr >= 0 && tr < (int)vis.size() && model_.line(vis[tr]).tsKey)
+        ref = model_.line(vis[tr]).tsKey;
+    uint64_t T = ParseUserTime(text, ref);
+    if (T == 0) { MessageBeep(MB_ICONWARNING); return; }
+
+    int target = -1;
+    for (int i = 0; i < (int)vis.size(); ++i)
+        if (model_.line(vis[i]).tsKey >= T) { target = i; break; }
+    if (target < 0) target = (int)vis.size() - 1;  // past the end -> last line
+    if (target >= 0) {
+        view_->GoToVisibleRow(target);
+        lastMatchRow_ = target;
+        if (status_) status_->setText(L"Jumped to " + text);
+    }
+}
+
+void MainWindow::LoadAroundTime(const std::wstring& text, int windowMin) {
+    if (!EnsureLogFolders()) return;
+    const auto& vis = model_.visible();
+    uint64_t ref = NowKey();
+    if (view_) {
+        int tr = view_->topRow();
+        if (tr >= 0 && tr < (int)vis.size() && model_.line(vis[tr]).tsKey)
+            ref = model_.line(vis[tr]).tsKey;
+    }
+    uint64_t T = ParseUserTime(text, ref);
+    if (T == 0) { MessageBeep(MB_ICONWARNING); return; }
+    uint64_t w = (uint64_t)windowMin * 60 * 1000;
+    uint64_t lo = (T > w) ? T - w : 0, hi = T + w;
+
+    std::vector<std::wstring> picks;
+    for (const std::wstring& f : EnumerateLogFiles(logFolders_))
+        if (RangeOverlaps(FileTimeRange(f), lo, hi)) picks.push_back(f);
+    std::sort(picks.begin(), picks.end());
+    if (picks.empty()) {
+        if (status_) status_->setText(L"No logs cover that time in the configured folders");
+        return;
+    }
+    OpenMerged(picks);   // replaces the view (historical — no tailing)
+    GoToTime(text);      // scroll to the requested time in the freshly loaded view
 }
 
 void MainWindow::ApplyTheme(bool dark) {
@@ -432,10 +1308,49 @@ void MainWindow::ApplyTheme(bool dark) {
     SetDarkTitleBar(dark);
     if (panel_) panel_->ApplyTheme(dark);
     if (toolbar_) { toolbar_->setDark(dark); toolbar_->ApplyTheme(dark); }
-    if (results_) results_->ApplyTheme(dark);
+    if (goto_) goto_->ApplyTheme(dark);
+    if (picker_) picker_->ApplyTheme(dark);
+    if (results_) { results_->ApplyTheme(dark); RenderDetail(); }  // re-bake syntax colors
+    if (splitter_) InvalidateRect(splitter_, nullptr, TRUE);
     if (status_) status_->ApplyTheme(dark);
     if (view_) view_->OnThemeChanged();
     SaveThemePref(dark);
+}
+
+void MainWindow::ShowDetail(int visRow) {
+    detailRow_ = visRow;
+    RenderDetail();
+    results_->setActiveTab(3);  // Detail
+    if (results_->collapsed()) {
+        results_->expand();
+        resultsCollapsed_ = false;
+        LayoutChildren();  // grow the band back now that it is no longer collapsed
+    }
+}
+
+void MainWindow::RenderDetail() {
+    if (!results_) return;
+    const auto& vis = model_.visible();
+    ExportLines lines;
+    if (detailRow_ >= 0 && detailRow_ < (int)vis.size()) {
+        const LogLine& l = model_.line(vis[detailRow_]);
+        const char* sep = "  \xC2\xB7  ";  // U+00B7 middot
+        std::string meta = "Line " + std::to_string(l.srcLineNo);
+        std::string thr(model_.threadName(l.threadId));
+        if (!thr.empty()) meta += sep + thr;
+        std::string ts(model_.ts(l));
+        if (!ts.empty()) meta += sep + ts;
+        if (l.srcFileId < model_.sources().size())
+            meta += sep + model_.sources()[l.srcFileId].name;
+        lines = BuildDetailLines(meta, model_.msg(l), theme_);
+    } else {
+        // Placeholder hint while nothing has been inspected yet.
+        Run hint;
+        hint.text = "Double-click a line in the log to inspect it here.";
+        hint.fg = theme_.muted;
+        lines.push_back({hint});
+    }
+    results_->setDetail(BuildRtf(lines));
 }
 
 void MainWindow::SetDarkTitleBar(bool dark) {
@@ -507,6 +1422,12 @@ void MainWindow::OnFindAll() {
         status_->setText(std::to_wstring(rows.size()) + L" line(s) matched in this file");
 }
 
+void MainWindow::SetSearchAndFindAll(const std::string& term, SearchMode mode, bool caseSensitive) {
+    if (!toolbar_ || term.empty()) return;
+    toolbar_->setSearch(term, mode, caseSensitive);
+    OnFindAll();
+}
+
 void MainWindow::OnDropFiles(HDROP hdrop) {
     wchar_t path[MAX_PATH];
     if (DragQueryFileW(hdrop, 0, path, MAX_PATH))
@@ -544,8 +1465,8 @@ void MainWindow::OnFindInFiles() {
     // Default to the folder of the currently-open file (the common workflow);
     // only prompt if nothing is loaded.
     std::wstring folder;
-    if (!loadedPath_.empty())
-        folder = std::filesystem::path(loadedPath_).parent_path().wstring();
+    if (!sources_.empty())
+        folder = std::filesystem::path(sources_.front().path).parent_path().wstring();
     if (folder.empty()) folder = PickFolder();
     if (folder.empty()) return;
     StartScan(folder);
@@ -589,9 +1510,11 @@ void MainWindow::ScanWorker(std::wstring root, std::string query, SearchMode mod
 
 void MainWindow::ToggleFollow() {
     following_ = !following_;
-    if (following_ && (loadedPath_.empty() || loadedFromZip_)) {
+    bool anyZip = false;
+    for (const auto& sf : sources_) anyZip = anyZip || sf.fromZip;
+    if (following_ && (sources_.empty() || anyZip)) {
         following_ = false;
-        if (loadedFromZip_)
+        if (anyZip)
             MessageBoxW(hwnd_, L"Follow-tail is not available for zipped (.zlf) logs.",
                         L"LogView", MB_ICONINFORMATION);
         else
@@ -602,6 +1525,8 @@ void MainWindow::ToggleFollow() {
     if (status_) status_->setFollowing(following_);
     if (following_) {
         if (view_) view_->OnLinesAppended(/*scrollToBottom=*/true);
+        SnapshotTailFiles();  // baseline so only logs that rotate in later get added
+        lastMonitorTick_ = GetTickCount64();
         SetTimer(hwnd_, TIMER_TAIL, 500, nullptr);
         if (status_) status_->setText(L"Following (live)…");
     } else {
@@ -611,38 +1536,173 @@ void MainWindow::ToggleFollow() {
 }
 
 void MainWindow::PollTail() {
-    if (!following_ || !parser_ || loadedPath_.empty()) return;
-    std::error_code ec;
-    std::filesystem::path path(loadedPath_);
-    auto sz = std::filesystem::file_size(path, ec);
-    if (ec) return;
+    if (!following_ || sources_.empty()) return;
 
-    if (sz < parsedOffset_) {  // truncated / rotated -> full reload
-        LoadFile(loadedPath_, /*keepFileList=*/true);
-        if (view_) view_->OnLinesAppended(true);
-        return;
+    // Truncation/rotation can't be applied incrementally (the contiguous model
+    // has no per-line removal), so a shrunk source triggers a full reload of all
+    // sources from disk — cheap relative to how rarely it happens.
+    for (auto& sf : sources_) {
+        std::error_code ec;
+        auto sz = std::filesystem::file_size(std::filesystem::path(sf.path), ec);
+        if (!ec && sz < sf.parsedOffset) {
+            std::vector<std::wstring> paths;
+            for (auto& s : sources_) paths.push_back(s.path);
+            model_.clear();
+            sources_.clear();
+            model_.setMerged(false);
+            detailRow_ = -1;
+            for (const std::wstring& p : paths) {
+                std::string data;
+                bool fromZip = false;
+                if (ReadSource(p, data, fromZip)) AddSourceFromData(p, data, fromZip);
+            }
+            model_.setMerged(sources_.size() > 1);
+            model_.applyFilter();
+            RefreshAfterModelChange();
+            if (view_) view_->OnLinesAppended(/*scrollToBottom=*/true);
+            if (status_)
+                status_->setText(L"Following (live) — " + std::to_wstring(model_.lineCount()) +
+                                 L" lines");
+            return;
+        }
     }
-    if (sz == parsedOffset_) return;  // nothing new
-
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return;
-    in.seekg((std::streamoff)parsedOffset_);
-    std::string chunk((size_t)(sz - parsedOffset_), '\0');
-    in.read(chunk.data(), (std::streamsize)chunk.size());
-    chunk.resize((size_t)in.gcount());
-    if (chunk.empty()) return;
 
     bool atBottom = view_ ? view_->isAtBottom() : true;
     size_t oldCount = model_.lineCount();
-    size_t consumed = parser_->feed(chunk, model_, /*final=*/false);
-    parsedOffset_ += consumed;
+
+    // Poll each source independently, appending only its own new bytes under its
+    // own source id so merged lines are stamped correctly.
+    for (auto& sf : sources_) {
+        if (!sf.parser) continue;
+        std::error_code ec;
+        std::filesystem::path path(sf.path);
+        auto sz = std::filesystem::file_size(path, ec);
+        if (ec || sz == sf.parsedOffset) continue;  // gone or nothing new
+
+        std::ifstream in(path, std::ios::binary);
+        if (!in) continue;
+        in.seekg((std::streamoff)sf.parsedOffset);
+        std::string chunk((size_t)(sz - sf.parsedOffset), '\0');
+        in.read(chunk.data(), (std::streamsize)chunk.size());
+        chunk.resize((size_t)in.gcount());
+        if (chunk.empty()) continue;
+
+        model_.setCurrentSource(sf.sourceId);
+        size_t consumed = sf.parser->feed(chunk, model_, /*final=*/false);
+        sf.parsedOffset += consumed;
+    }
+
     if (model_.lineCount() > oldCount) {
-        model_.filterNewLines(oldCount);
+        model_.filterNewLines(oldCount);  // merge-sorts the appended tail
         if (view_) view_->OnLinesAppended(atBottom);
+        // New lines may carry threads/tags not seen before; pick them up (and
+        // refresh the live counts) so the filter panel stays in sync.
+        if (panel_) panel_->Refresh();
         if (status_)
             status_->setText(L"Following (live) — " + std::to_wstring(model_.lineCount()) +
                              L" lines");
     }
+
+    // Watch for rotated/new logs of the same family (throttled — a directory
+    // listing every ~2 s is plenty for log rotation).
+    unsigned long long now = GetTickCount64();
+    if (now - lastMonitorTick_ >= 2000) {
+        lastMonitorTick_ = now;
+        CheckForNewSourceFiles();
+    }
+}
+
+namespace {
+// The (folder, family) groups and the already-loaded paths of the current
+// sources. Used by both the snapshot and the monitor.
+struct WatchSet {
+    std::set<std::wstring> folders;
+    std::set<std::wstring> families;
+    std::set<std::wstring> loaded;  // lowercased full paths
+};
+WatchSet WatchSetOf(const auto& sources) {
+    WatchSet w;
+    for (const auto& sf : sources) {
+        std::filesystem::path p(sf.path);
+        w.folders.insert(p.parent_path().wstring());
+        w.families.insert(FamilyKey(p.filename().wstring()));
+        std::wstring lp = sf.path;
+        for (wchar_t& c : lp) c = (wchar_t)towlower(c);
+        w.loaded.insert(lp);
+    }
+    return w;
+}
+}  // namespace
+
+void MainWindow::SnapshotTailFiles() {
+    tailKnownFiles_.clear();
+    namespace fs = std::filesystem;
+    WatchSet w = WatchSetOf(sources_);
+    for (const std::wstring& folder : w.folders) {
+        std::error_code ec;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_regular_file(ec2)) continue;
+            const fs::path& p = it->path();
+            if (!IsLogExtension(p.extension().wstring())) continue;
+            if (!w.families.count(FamilyKey(p.filename().wstring()))) continue;
+            std::wstring lp = p.wstring();
+            for (wchar_t& c : lp) c = (wchar_t)towlower(c);
+            tailKnownFiles_.insert(lp);
+        }
+    }
+}
+
+void MainWindow::CheckForNewSourceFiles() {
+    if (sources_.empty()) return;
+    namespace fs = std::filesystem;
+    WatchSet w = WatchSetOf(sources_);
+    std::vector<std::wstring> appeared;
+    for (const std::wstring& folder : w.folders) {
+        std::error_code ec;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_regular_file(ec2)) continue;
+            const fs::path& p = it->path();
+            if (!IsLogExtension(p.extension().wstring())) continue;
+            if (!w.families.count(FamilyKey(p.filename().wstring()))) continue;
+            std::wstring lp = p.wstring();
+            for (wchar_t& c : lp) c = (wchar_t)towlower(c);
+            if (tailKnownFiles_.count(lp)) continue;  // present at start / already added
+            tailKnownFiles_.insert(lp);               // mark so we add it once
+            if (!w.loaded.count(lp)) appeared.push_back(p.wstring());
+        }
+    }
+    for (const std::wstring& f : appeared) AddTailSource(f);
+}
+
+// Merge a freshly-rotated log while keeping the tail going: re-sorts the view,
+// and stays at the bottom if we were following there.
+void MainWindow::AddTailSource(const std::wstring& path) {
+    std::string data;
+    bool fromZip = false;
+    if (!ReadSource(path, data, fromZip)) return;
+
+    bool atBottom = view_ ? view_->isAtBottom() : true;
+    bool wasMerged = model_.merged();
+    AddSourceFromData(path, data, fromZip);
+    model_.setMerged(sources_.size() > 1);
+    model_.applyFilter();  // the new log's lines slot in by timestamp
+
+    lastMatchRow_ = -1;
+    if (results_) results_->clearLines();
+    if (panel_) panel_->Refresh();
+    if (view_) {
+        if (!wasMerged && model_.merged())
+            view_->OnModelChanged();   // first source pair: gutter/columns changed
+        else
+            view_->OnVisibleChanged();  // keep position; visible set was re-sorted
+        view_->OnLinesAppended(atBottom);
+    }
+    UpdateChromeCounts();
+    if (status_)
+        status_->setText(L"New log added: " + std::filesystem::path(path).filename().wstring() +
+                         L" — following " + std::to_wstring(sources_.size()) + L" sources");
 }
 
 std::wstring MainWindow::PlainPreview(std::string_view msg) const {
@@ -657,6 +1717,240 @@ std::wstring MainWindow::PlainPreview(std::string_view msg) const {
     std::wstring w(n, L'\0');
     MultiByteToWideChar(CP_UTF8, 0, plain.data(), (int)plain.size(), w.data(), n);
     return w;
+}
+
+// ---- bookmarks --------------------------------------------------------------
+
+void MainWindow::JoinBmThread() {
+    if (bmThread_.joinable()) bmThread_.join();
+}
+
+void MainWindow::StartBookmarkAvailabilityScan() {
+    JoinBmThread();
+    if (bmStore_.items().empty()) return;
+    bmThread_ = std::thread([this] {
+        bmStore_.RefreshAvailability();
+        PostMessageW(hwnd_, WM_APP_BM_AVAIL, 0, 0);
+    });
+}
+
+void MainWindow::RefreshBookmarkTab() {
+    if (!results_) return;
+    results_->clearBookmarks();
+    const auto& items = bmStore_.items();
+    for (size_t i = 0; i < items.size(); ++i) {
+        const Bookmark& b = items[i];
+        std::wstring name = b.name.empty() ? draw::Widen(b.created) : b.name;
+        std::wstring meta = std::to_wstring(b.sources.size()) +
+                            (b.sources.size() == 1 ? L" source · " : L" sources · ") +
+                            draw::Widen(b.created);
+        // "name \t description \t meta" — ResultsView splits this for the 2-line row.
+        std::wstring row = name + L"\t" + b.description + L"\t" + meta;
+        results_->addBookmark(row, (int)i, b.avail);
+    }
+}
+
+BmAnchor MainWindow::CaptureAnchor(int visRow, int col) const {
+    BmAnchor a;
+    const auto& vis = model_.visible();
+    if (visRow < 0 || visRow >= (int)vis.size()) return a;
+    const LogLine& l = model_.line(vis[visRow]);
+    if (l.srcFileId < model_.sources().size())
+        a.srcPath = draw::Widen(model_.sources()[l.srcFileId].path);
+    a.srcLineNo = l.srcLineNo;
+    a.tsKey = l.tsKey;
+    a.col = col;
+    a.valid = true;
+    return a;
+}
+
+int MainWindow::ResolveAnchor(const BmAnchor& a) const {
+    const auto& vis = model_.visible();
+    if (vis.empty() || !a.valid) return -1;
+
+    // Resolve the source id from the stored path (model source paths are UTF-8).
+    int srcId = -1;
+    std::string want = ToUtf8(a.srcPath);
+    const auto& srcs = model_.sources();
+    for (size_t i = 0; i < srcs.size(); ++i)
+        if (srcs[i].path == want) { srcId = (int)i; break; }
+
+    // Primary: the *exact* line, identified by (source, source line number). This
+    // is unique regardless of merge order — unlike tsKey, which collides across
+    // merged sources and on continuation lines (so a tsKey search lands on the
+    // wrong row in a multi-file view). A linear scan is fine here: restore is a
+    // one-off user action, not a hot path.
+    if (srcId >= 0)
+        for (size_t i = 0; i < vis.size(); ++i) {
+            const LogLine& l = model_.line(vis[i]);
+            if (l.srcFileId == (uint32_t)srcId && l.srcLineNo == a.srcLineNo)
+                return (int)i;
+        }
+
+    // Fallback: the exact line isn't in the visible set (hidden by a filter, or a
+    // source went missing) — pick the nearest visible row by the merge key.
+    int lo = 0, hi = (int)vis.size();
+    if (model_.merged()) {
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (model_.line(vis[mid]).tsKey < a.tsKey) lo = mid + 1;
+            else hi = mid;
+        }
+    } else {
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (model_.line(vis[mid]).srcLineNo < a.srcLineNo) lo = mid + 1;
+            else hi = mid;
+        }
+    }
+    if (lo >= (int)vis.size()) lo = (int)vis.size() - 1;
+    return lo;
+}
+
+void MainWindow::AddBookmark() {
+    if (sources_.empty()) {
+        if (status_) status_->setText(L"Nothing to bookmark — open a log first");
+        return;
+    }
+    Bookmark b;
+    for (const SourceFile& sf : sources_) {
+        BmSource s;
+        s.path = sf.path;
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        if (GetFileAttributesExW(sf.path.c_str(), GetFileExInfoStandard, &fa)) {
+            s.size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+            s.mtime = ((long long)fa.ftLastWriteTime.dwHighDateTime << 32) |
+                      fa.ftLastWriteTime.dwLowDateTime;
+        }
+        b.sources.push_back(std::move(s));
+    }
+
+    int top = view_ ? view_->topRow() : 0;
+    b.top = CaptureAnchor(top, 0);
+
+    if (view_) {
+        int aR, aC, bR, bC;
+        if (view_->GetSelection(aR, aC, bR, bC)) {
+            b.hasSelection = true;
+            b.selA = CaptureAnchor(aR, aC);
+            b.selB = CaptureAnchor(bR, bC);
+        }
+    }
+
+    if (toolbar_) {
+        b.searchTerm = toolbar_->text();
+        b.searchMode = toolbar_->mode();
+        b.searchCase = toolbar_->caseSensitive();
+    }
+
+    // Store the *unchecked* sets (empty == everything visible, the common case).
+    for (const auto& s : model_.sources())
+        if (!s.visible) b.hiddenSources.push_back(s.path);
+    for (const auto& t : model_.threads())
+        if (!t.visible) b.hiddenThreads.push_back(t.name);
+    for (const auto& st : model_.styleList())
+        if (!st.visible) b.hiddenTags.push_back(st.name);
+
+    // Default the name to the top visible line's timestamp; prompt for name+desc.
+    std::wstring name, desc;
+    if (top >= 0 && top < (int)model_.visible().size())
+        name = draw::Widen(model_.ts(model_.line(model_.visible()[top])));
+    if (name.empty()) name = L"Bookmark";
+    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Add bookmark", name, desc)) return;
+    b.name = name;
+    b.description = desc;
+    b.avail = BmAvail::Green;  // every source was just loaded
+
+    JoinBmThread();
+    bmStore_.add(std::move(b));
+    RefreshBookmarkTab();
+    if (results_) results_->setActiveTab(2);
+    if (status_) status_->setText(L"Bookmark added");
+}
+
+void MainWindow::EditBookmark(int index) {
+    auto& items = bmStore_.items();
+    if (index < 0 || index >= (int)items.size()) return;
+    std::wstring name = items[index].name, desc = items[index].description;
+    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Edit bookmark", name, desc)) return;
+    JoinBmThread();
+    items[index].name = name;
+    items[index].description = desc;
+    bmStore_.saveOne(items[index]);
+    RefreshBookmarkTab();
+}
+
+void MainWindow::RestoreBookmark(const Bookmark& bIn, bool newInstance) {
+    Bookmark b = bIn;  // copy: reloading mutates the store vector
+
+    // Which source files still exist?
+    std::vector<std::wstring> avail;
+    for (const BmSource& s : b.sources) {
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        if (GetFileAttributesExW(s.path.c_str(), GetFileExInfoStandard, &fa) &&
+            !(fa.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            avail.push_back(s.path);
+    }
+    if (avail.empty()) {
+        if (status_) status_->setText(L"Cannot restore: all source files are missing");
+        return;
+    }
+
+    if (newInstance) {
+        // Ctrl+restore: open a fresh LogView window with the same logs + search.
+        wchar_t exe[MAX_PATH];
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        std::wstring params;
+        for (const std::wstring& p : avail) params += L"\"" + p + L"\" ";
+        if (!b.searchTerm.empty()) {
+            params += L"/find \"" + draw::Widen(b.searchTerm) + L"\"";
+            if (b.searchMode == SearchMode::Glob) params += L" /glob";
+            if (b.searchCase) params += L" /case";
+        }
+        ShellExecuteW(hwnd_, L"open", exe, params.c_str(), nullptr, SW_SHOWNORMAL);
+        return;
+    }
+
+    OpenMerged(avail);  // replaces the current view (clears filters + search)
+
+    // Re-apply filters from the stored unchecked-name lists.
+    auto contains = [](const std::vector<std::string>& v, const std::string& s) {
+        return std::find(v.begin(), v.end(), s) != v.end();
+    };
+    for (uint32_t i = 0; i < model_.sources().size(); ++i)
+        model_.setSourceVisible(i, !contains(b.hiddenSources, model_.sources()[i].path));
+    for (uint32_t i = 0; i < model_.threads().size(); ++i)
+        model_.setThreadVisible(i, !contains(b.hiddenThreads, model_.threads()[i].name));
+    for (uint16_t i = 0; i < (uint16_t)model_.styleList().size(); ++i)
+        model_.setStyleVisible(i, !contains(b.hiddenTags, model_.styleList()[i].name));
+    model_.applyFilter();
+    if (panel_) panel_->Refresh();
+    if (view_) view_->OnVisibleChanged();
+
+    // Search (also repopulates the line-matches tab).
+    if (!b.searchTerm.empty())
+        SetSearchAndFindAll(b.searchTerm, b.searchMode, b.searchCase);
+    else if (toolbar_) {
+        toolbar_->setSearch(std::string(), b.searchMode, b.searchCase);
+        if (results_) results_->clearLines();
+    }
+
+    // Selection, then scroll (so the bookmarked top line ends up at the top).
+    if (b.hasSelection && view_) {
+        int aR = ResolveAnchor(b.selA), bR = ResolveAnchor(b.selB);
+        if (aR >= 0 && bR >= 0) view_->SetSelection(aR, b.selA.col, bR, b.selB.col);
+    }
+    int topRow = ResolveAnchor(b.top);
+    if (topRow >= 0 && view_) view_->ScrollToTopRow(topRow);
+
+    if (status_) {
+        if (avail.size() < b.sources.size())
+            status_->setText(L"Bookmark restored (" +
+                             std::to_wstring(b.sources.size() - avail.size()) +
+                             L" source(s) missing)");
+        else
+            status_->setText(L"Bookmark restored");
+    }
 }
 
 }  // namespace lv

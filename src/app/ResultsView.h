@@ -1,21 +1,25 @@
-// Collapsible search-results area: a header with two tabs ("Files" /
-// "Line matches") + a collapse chevron, over two owner-drawn list boxes (only
-// the active tab's list is shown). The header is GDI-drawn from the Theme; the
-// lists are native LISTBOXes with LBS_OWNERDRAWFIXED so we draw their rows in
-// theme colors while keeping native (theme-able) scrolling for free.
+// Collapsible search-results area: a header with three tabs ("Files" /
+// "Line matches" / "Bookmarks") + a collapse chevron, over owner-drawn list
+// boxes (only the active tab's list is shown). The header is GDI-drawn from the
+// Theme; the lists are native LISTBOXes with LBS_OWNERDRAWFIXED so we draw their
+// rows in theme colors while keeping native (theme-able) scrolling for free.
+// The Bookmarks tab adds a thin action strip (Add/Restore/… buttons) above its
+// list and draws a per-row availability dot.
 #pragma once
 
 #include <windows.h>
 
 #include <functional>
 #include <string>
+#include <vector>
 
+#include "app/Bookmarks.h"  // BmAvail
 #include "view/Theme.h"
 
 namespace lv {
 
 class ResultsView {
-public:
+ public:
     explicit ResultsView(const Theme& theme) : theme_(theme) {}
 
     static void RegisterClass(HINSTANCE hinst);
@@ -32,37 +36,76 @@ public:
     void addFile(const std::wstring& text, int data);
     void clearLines();
     void addLine(const std::wstring& text, int data);
-    void setActiveTab(int tab);  // 0 = files, 1 = lines
 
-    std::function<void(int data)> onOpenFile;  // files tab, double-click
+    void clearBookmarks();
+    void addBookmark(const std::wstring& text, int data, BmAvail avail);
+    int selectedBookmarkData() const;  // store index of the selected row, or -1
+
+    // Detail tab: stream RTF bytes (built by BuildRtf) into the RichEdit.
+    void setDetail(const std::string& rtf);
+
+    void setActiveTab(int tab);  // 0 = files, 1 = lines, 2 = bookmarks, 3 = detail
+    void expand();               // un-collapse (host re-lays out via collapsed())
+
+    // files tab, double-click; newInstance is true when Ctrl was held (open the
+    // file in a separate LogView window for side-by-side comparison).
+    std::function<void(int data, bool newInstance)> onOpenFile;
     std::function<void(int data)> onJumpLine;  // lines tab, click
     std::function<void()> onToggleCollapse;
 
-private:
+    // Bookmarks tab. Restore mirrors find-in-files: double-click (or the Restore
+    // button) replaces the view; Ctrl+double-click opens a new LogView window.
+    std::function<void(int data, bool newInstance)> onRestoreBookmark;
+    std::function<void()> onAddBookmark;
+    std::function<void(int data)> onEditBookmark;
+    std::function<void(int data)> onRemoveBookmark;
+    std::function<void()> onClearBookmarks;
+    std::function<void()> onPruneBookmarks;
+    std::function<void()> onRefreshBookmarks;
+
+ private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK lbSubclassThunk(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+    bool OnCreate();
 
     int S(int v) const { return MulDiv(v, dpi_, 96); }
     void Layout();
+    void UpdateVisibility();
     void Paint(HDC hdc);
     void DrawItem(const DRAWITEMSTRUCT* di);
-    void HeaderRects(HDC hdc, RECT& tab0, RECT& tab1, RECT& collapse) const;
+    void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
+    void DrawChevron(HDC hdc, const RECT& r);
+    void HeaderRects(HDC hdc, RECT tabs[4], RECT& collapse) const;
     void OnHeaderClick(int x, int y);
     int itemData(HWND lb, int sel) const;
+
+    // Bookmarks action strip.
+    enum BmAction { BA_ADD, BA_RESTORE, BA_EDIT, BA_REMOVE, BA_REFRESH, BA_PRUNE, BA_CLEAR, BA_COUNT };
+    int actionStripHeight() const;                   // 0 unless the bookmarks tab is active
+    int ActionRects(HDC hdc, RECT out[BA_COUNT]) const;  // returns count laid out
+    void OnActionClick(int x, int y);
+    void FireAction(int action);
 
     const Theme& theme_;
     HWND container_ = nullptr;
     HWND filesLB_ = nullptr;
     HWND linesLB_ = nullptr;
+    HWND bmLB_ = nullptr;
+    HWND detailRE_ = nullptr;  // RichEdit for the Detail tab
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;
     HBRUSH listBg_ = nullptr;
     int dpi_ = 96;
 
+    std::vector<BmAvail> bmAvail_;  // parallel to bmLB_ rows (insertion order)
+
     int activeTab_ = 1;  // default to line matches
     bool collapsed_ = false;
     int headerH_ = 30;
+    int actionH_ = 28;
     int hoverTab_ = -1;
+    int hoverAction_ = -1;
     bool trackingHdr_ = false;
 };
 

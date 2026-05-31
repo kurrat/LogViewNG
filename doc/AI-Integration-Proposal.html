@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogView · AI-Assisted Log Analysis — Proposal</title>
+<style>
+  :root{
+    --bg:#0f172a; --bg2:#1e293b;
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --paper:#ffffff; --soft:#f8fafc;
+    --brand:#2563eb; --brand2:#7c3aed; --brand3:#0ea5e9;
+    --green:#10b981; --amber:#f59e0b; --rose:#f43f5e; --teal:#14b8a6;
+    --shadow:0 10px 30px rgba(2,6,23,.08), 0 2px 8px rgba(2,6,23,.05);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); background:var(--soft);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1020px; margin:0 auto; padding:0 20px 80px}
+
+  /* ---- hero ---- */
+  .hero{
+    background:linear-gradient(135deg,#1e293b 0%,#2563eb 55%,#7c3aed 100%);
+    color:#fff; padding:54px 20px 60px; text-align:center;
+    box-shadow:var(--shadow);
+  }
+  .hero .kicker{
+    display:inline-block; letter-spacing:.18em; text-transform:uppercase;
+    font-size:12px; font-weight:700; opacity:.85;
+    background:rgba(255,255,255,.14); padding:6px 14px; border-radius:999px;
+  }
+  .hero h1{font-size:42px; line-height:1.1; margin:18px 0 10px; font-weight:800}
+  .hero p{font-size:19px; opacity:.92; margin:0 auto; max-width:720px}
+  .hero .tag{margin-top:18px; font-size:14px; opacity:.8}
+
+  /* ---- layout bits ---- */
+  section{margin-top:42px}
+  h2{font-size:26px; margin:0 0 6px; font-weight:800; letter-spacing:-.01em}
+  h2 .num{color:var(--brand); font-weight:800}
+  .lead{color:var(--muted); margin:0 0 22px; font-size:16px}
+  h3{font-size:18px; margin:0 0 8px}
+
+  .grid{display:grid; gap:18px}
+  .grid.c2{grid-template-columns:repeat(2,1fr)}
+  .grid.c3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:760px){.grid.c2,.grid.c3{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--paper); border:1px solid var(--line); border-radius:16px;
+    padding:22px; box-shadow:var(--shadow); position:relative; overflow:hidden;
+  }
+  .card .ic{font-size:26px; line-height:1; margin-bottom:10px; display:block}
+  .card h3{margin:0 0 6px}
+  .card p{margin:0; color:#334155; font-size:15px}
+  .card.edge-b{border-top:4px solid var(--brand)}
+  .card.edge-p{border-top:4px solid var(--brand2)}
+  .card.edge-g{border-top:4px solid var(--green)}
+  .card.edge-a{border-top:4px solid var(--amber)}
+
+  /* ---- highlight / callout ---- */
+  .callout{
+    background:linear-gradient(120deg,#eff6ff,#f5f3ff);
+    border:1px solid #dbe4ff; border-left:6px solid var(--brand);
+    border-radius:14px; padding:22px 24px; box-shadow:var(--shadow);
+  }
+  .callout .big{font-size:20px; font-weight:700; margin:0 0 6px; color:#1e293b}
+  .callout p{margin:0; color:#475569}
+
+  /* ---- pills ---- */
+  .pill{
+    display:inline-block; font-size:12.5px; font-weight:700; padding:4px 11px;
+    border-radius:999px; margin:0 6px 6px 0;
+  }
+  .p-blue{background:#dbeafe; color:#1d4ed8}
+  .p-violet{background:#ede9fe; color:#6d28d9}
+  .p-green{background:#d1fae5; color:#047857}
+  .p-amber{background:#fef3c7; color:#b45309}
+  .p-rose{background:#ffe4e6; color:#be123c}
+  .p-teal{background:#ccfbf1; color:#0f766e}
+
+  /* ---- table ---- */
+  table{width:100%; border-collapse:collapse; background:var(--paper);
+    border-radius:14px; overflow:hidden; box-shadow:var(--shadow); font-size:14.5px}
+  th,td{text-align:left; padding:12px 14px; border-bottom:1px solid var(--line)}
+  th{background:#f1f5f9; font-weight:700; color:#334155}
+  tr:last-child td{border-bottom:0}
+  td code{background:#f1f5f9; padding:2px 6px; border-radius:6px; font-size:13px;
+    color:#7c3aed; font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+
+  /* ---- numbered flow ---- */
+  .flow{display:grid; gap:14px}
+  .step{display:flex; gap:16px; align-items:flex-start; background:var(--paper);
+    border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:var(--shadow)}
+  .step .n{flex:0 0 38px; height:38px; width:38px; border-radius:10px;
+    display:grid; place-items:center; font-weight:800; color:#fff; font-size:16px}
+  .step.bad .n{background:linear-gradient(135deg,#fb7185,#e11d48)}
+  .step.good .n{background:linear-gradient(135deg,#34d399,#059669)}
+  .step h3{margin:0 0 2px}
+  .step p{margin:0; color:#475569; font-size:14.5px}
+
+  /* ---- timeline ---- */
+  .timeline{display:grid; gap:14px}
+  .phase{display:grid; grid-template-columns:120px 1fr; gap:18px; align-items:start;
+    background:var(--paper); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; box-shadow:var(--shadow)}
+  .phase .tag{font-weight:800; border-radius:10px; padding:8px 10px; text-align:center;
+    font-size:13px; color:#fff}
+  .ph0{background:#64748b}.ph1{background:var(--brand)}.ph2{background:var(--brand2)}.ph3{background:var(--teal)}
+  .phase h3{margin:0 0 4px}.phase p{margin:0; color:#475569; font-size:14.5px}
+  @media(max-width:620px){.phase{grid-template-columns:1fr}}
+
+  /* ---- decisions ---- */
+  .decision{background:var(--paper); border:1px solid var(--line); border-left:5px solid var(--amber);
+    border-radius:12px; padding:14px 18px; box-shadow:var(--shadow)}
+  .decision strong{color:#1e293b}
+  .decision .q{color:#64748b; font-size:14px}
+
+  /* ---- collapsible deep sections ---- */
+  details{background:var(--paper); border:1px solid var(--line); border-radius:16px;
+    box-shadow:var(--shadow); margin-top:18px; overflow:hidden}
+  details[open]{box-shadow:0 14px 40px rgba(2,6,23,.10)}
+  summary{cursor:pointer; list-style:none; padding:20px 24px; font-weight:800; font-size:19px;
+    display:flex; align-items:center; gap:12px; user-select:none}
+  summary::-webkit-details-marker{display:none}
+  summary .chev{margin-left:auto; transition:transform .2s; color:var(--brand); font-size:22px}
+  details[open] summary .chev{transform:rotate(90deg)}
+  summary .dot{height:11px; width:11px; border-radius:50%; background:var(--brand)}
+  .det-body{padding:0 24px 24px}
+  .badge-deep{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--brand2); background:#ede9fe; padding:3px 9px; border-radius:999px}
+
+  ul.clean{margin:6px 0 0; padding-left:20px}
+  ul.clean li{margin:6px 0; color:#334155}
+  .divider{height:1px; background:var(--line); margin:36px 0}
+  .note{font-size:13px; color:var(--muted)}
+  footer{text-align:center; color:var(--muted); font-size:13px; margin-top:50px}
+  .sec-tag{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--brand2); font-weight:800}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <span class="kicker">LogView · Team Discussion</span>
+  <h1>Bringing AI into the Log Viewer</h1>
+  <p>Turning LogView from a tool that <em>finds</em> things in Tecan logs into one that
+     <em>explains</em> them — without drowning the AI in millions of log lines.</p>
+  <div class="tag">Proposal for discussion · provider &amp; data-posture deliberately left open</div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section id="overview">
+    <span class="sec-tag">The big picture</span>
+    <h2>Where we are &amp; what AI adds</h2>
+    <p class="lead">LogView is fast at <strong>finding</strong>. It doesn't yet <strong>interpret</strong>.
+       That interpretation gap is exactly what AI can fill.</p>
+
+    <div class="grid c2">
+      <div class="card edge-b">
+        <span class="ic">🔎</span>
+        <h3>What we have today</h3>
+        <p>Multi-format parsing, chronological merge, filter by thread/tag/time, regex search,
+           find-in-files, bookmarks. We're great at narrowing a huge log down to what matters.</p>
+      </div>
+      <div class="card edge-p">
+        <span class="ic">🧠</span>
+        <h3>What's missing</h3>
+        <p>Meaning. Someone still has to <em>know</em> that <code>HLM_LOGIN Result:15</code>,
+           a stalled Named-Pipe handshake, or a burst of liquid-class errors signals a problem.</p>
+      </div>
+      <div class="card edge-a">
+        <span class="ic">⚠️</span>
+        <h3>The real challenge</h3>
+        <p>Not "calling an LLM" — it's feeding it the <em>right few hundred lines</em> out of a
+           multi-MB merged log without blowing the context window, latency, or cost.</p>
+      </div>
+      <div class="card edge-g">
+        <span class="ic">✨</span>
+        <h3>The opportunity</h3>
+        <p>An AI that triages an issue, explains it in plain language, points at the exact lines,
+           and drops bookmarks — guided by reusable, Tecan-specific <strong>recipes</strong>.</p>
+      </div>
+    </div>
+
+    <div style="margin-top:22px" class="callout">
+      <p class="big">💡 The key insight</p>
+      <p><strong>LogView is already a context-reduction engine.</strong> Filters, tags, time
+         windows and search are exactly the levers needed to shrink a giant log to its relevant
+         core. We build the AI feature <em>on top of those levers</em> — so the model never has
+         to swallow the whole file.</p>
+    </div>
+  </section>
+
+  <!-- ===================== HOW IT WORKS ===================== -->
+  <section id="how">
+    <span class="sec-tag">The approach</span>
+    <h2>The model <em>queries</em> the log — it doesn't swallow it</h2>
+    <p class="lead">Two ways to give an AI context. The second is the one that scales to our logs.</p>
+
+    <div class="flow">
+      <div class="step bad">
+        <div class="n">1</div>
+        <div>
+          <h3>Stuff-and-ask <span class="pill p-rose">doesn't scale</span></h3>
+          <p>Paste N lines into the prompt and ask. Simple, but it can't fit our logs and burns
+             most of the budget on noise.</p>
+        </div>
+      </div>
+      <div class="step good">
+        <div class="n">2</div>
+        <div>
+          <h3>Retrieval / agentic tool-use <span class="pill p-green">recommended</span></h3>
+          <p>Expose LogView's own capabilities as <strong>tools the model calls</strong>. It asks
+             for a summary first, spots the suspicious region, then pulls only those lines.
+             <strong>Context stays bounded by what the model chooses to look at</strong> — which
+             is the direct answer to flooding.</p>
+        </div>
+      </div>
+    </div>
+
+    <p style="margin-top:24px"><strong>The best part:</strong> every tool wraps code that
+       <em>already exists</em>. We're not building new analysis machinery — we're giving the model
+       a steering wheel for the engine we already have.</p>
+
+    <table style="margin-top:8px">
+      <thead><tr><th>Tool the model can call</th><th>Backed by existing code</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>overview()</code></td><td>thread/tag tables, time-range engine</td><td>Counts &amp; histograms first — cheap orientation, zero raw lines</td></tr>
+        <tr><td><code>search(pattern)</code></td><td>regex/glob search</td><td>Return matching line <em>ids</em>, not text</td></tr>
+        <tr><td><code>read_lines() / read_around()</code></td><td>model line accessors + plain-text export</td><td>Pull a bounded set of actual lines (±N context)</td></tr>
+        <tr><td><code>filter(thread/tag/time)</code></td><td>visibility filters + time keys</td><td>Narrow the working set</td></tr>
+        <tr><td><code>create_bookmark()</code></td><td>bookmark store</td><td>Record a finding the user can jump straight to</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================== RECIPES ===================== -->
+  <section id="recipes">
+    <span class="sec-tag">The reusable unit</span>
+    <h2>“Recipes” — packaged analysis playbooks</h2>
+    <p class="lead">The piece that turns a generic chatbot into a Tecan log expert — and the part
+       the team can grow without a software release.</p>
+
+    <div class="grid c3">
+      <div class="card edge-b">
+        <h3>🎯 A goal + domain prompt</h3>
+        <p>Tecan know-how baked in: what the message classes, instrument handshakes, login
+           results and liquid-class errors actually mean.</p>
+      </div>
+      <div class="card edge-p">
+        <h3>🧭 A context strategy</h3>
+        <p>Which search/filter/time levers to pre-apply before the model starts — e.g. "focus on
+           errors around the last run".</p>
+      </div>
+      <div class="card edge-g">
+        <h3>📋 An output contract</h3>
+        <p>Structured findings: severity, summary, evidence line-ids, suggested fix, and
+           bookmarks to create.</p>
+      </div>
+    </div>
+
+    <div class="grid c2" style="margin-top:18px">
+      <div class="card">
+        <h3>For support / field service</h3>
+        <span class="pill p-blue">Why did this run fail?</span>
+        <span class="pill p-blue">Named-Pipe / comms timeout</span>
+        <span class="pill p-blue">Startup &amp; dongle / license check</span>
+        <span class="pill p-blue">Liquid-handling error summary</span>
+      </div>
+      <div class="card">
+        <h3>For R&amp;D / developers</h3>
+        <span class="pill p-violet">Cross-log correlation</span>
+        <span class="pill p-violet">Timing anomalies / stalls</span>
+        <span class="pill p-violet">Diff vs. a known-good run</span>
+        <span class="pill p-violet">Explain exception + stack</span>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:18px">
+      <p class="big">📦 Recipes are <u>data, not code</u></p>
+      <p>Shareable JSON files stored next to bookmarks — just like our search-favourites work
+         today. Authors need no C++, and the team builds a shared library over time.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+  <p style="text-align:center"><span class="badge-deep">Deeper dive · expand if the discussion goes there</span></p>
+
+  <!-- ===================== DEEP: ANTI-FLOODING ===================== -->
+  <details id="flooding">
+    <summary><span class="dot"></span>Anti-flooding toolbox — keeping context small <span class="chev">›</span></summary>
+    <div class="det-body">
+      <p class="note">These compose; a recipe picks the right mix.</p>
+      <div class="grid c2">
+        <div class="card edge-b"><h3>① Pre-filter to the current view</h3><p>The user's thread/tag/time/search view <em>is</em> the scope. "Analyze visible lines" is the simplest, most predictable entry point.</p></div>
+        <div class="card edge-b"><h3>② Skeleton-first</h3><p>Always start with counts/histograms/time span so the model orients on cheap aggregates before reading any raw line.</p></div>
+        <div class="card edge-p"><h3>③ Search-anchored windows</h3><p>For each hit, include only ±N lines of surrounding context.</p></div>
+        <div class="card edge-p"><h3>④ Map-reduce for big spans</h3><p>Chunk by time/size, summarize each chunk cheaply, then synthesize. Lets us "summarize a 200 MB run" without one giant prompt.</p></div>
+        <div class="card edge-g"><h3>⑤ Collapse repetition</h3><p>Repetitive heartbeats (e.g. long runs of identical <code>IsStartupReady</code> lines) collapse to "×N repeated". Big signal-to-token win.</p></div>
+        <div class="card edge-g"><h3>⑥ Budget &amp; cache</h3><p>A hard token cap per request; cache the overview and chunk summaries (keyed by path+mtime+size).</p></div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ===================== DEEP: WHAT'S NEEDED ===================== -->
+  <details id="needed">
+    <summary><span class="dot" style="background:var(--brand2)"></span>What we'd need to build <span class="chev">›</span></summary>
+    <div class="det-body">
+      <p>Almost everything reuses existing seams. The genuinely new pieces are small.</p>
+
+      <h3 style="margin-top:14px">Technical prerequisites</h3>
+      <ul class="clean">
+        <li><strong>An HTTP/TLS client — we have none today.</strong> Recommend <strong>WinHTTP</strong> (native Win32, zero new dependencies, keeps the standalone static exe). libcurl + OpenSSL is the heavier alternative.</li>
+        <li><strong>JSON</strong> — already in the codebase; reuse for requests, recipes and outputs.</li>
+        <li><strong>Async / streaming</strong> — calls run off the UI thread (the find-in-files background worker is the template); streaming tokens into a panel feels responsive.</li>
+        <li><strong>A provider abstraction</strong> — one interface, swappable backends (cloud endpoint <em>or</em> a local server like Ollama/llama.cpp). This is what lets us defer the cloud-vs-local decision without rework.</li>
+        <li><strong>Config</strong> — endpoint, model, key, token cap, on/off — in the existing registry namespace; the key is never logged or exported.</li>
+      </ul>
+
+      <h3 style="margin-top:16px">UI surfaces (reuse existing patterns)</h3>
+      <ul class="clean">
+        <li>An <strong>“Analyze…”</strong> action in the overflow menu (optionally a toolbar glyph).</li>
+        <li>A <strong>recipe picker</strong>, like the search-favourites dropdown.</li>
+        <li>A <strong>Findings / Report tab</strong> in the existing results area, with click-to-jump and "turn finding into bookmark" using stable line anchors that survive log rotation.</li>
+      </ul>
+
+      <h3 style="margin-top:16px">Product / governance (the team's call)</h3>
+      <ul class="clean">
+        <li><strong>Cloud vs. local</strong> — the central decision; the abstraction supports either. Ship AI <em>off by default</em> and opt-in.</li>
+        <li><strong>Redaction layer</strong> — scrub/hash sensitive tokens (paths, serials, operator names) before anything leaves, regardless of backend.</li>
+        <li><strong>Auditability</strong> — log what was sent and where (matters for regulated/GxP environments).</li>
+        <li><strong>Graceful degradation</strong> — no network / feature off must never affect core viewing.</li>
+      </ul>
+    </div>
+  </details>
+
+  <!-- ===================== DEEP: PHASING ===================== -->
+  <details id="phasing">
+    <summary><span class="dot" style="background:var(--teal)"></span>Suggested phasing <span class="chev">›</span></summary>
+    <div class="det-body">
+      <div class="timeline">
+        <div class="phase"><div class="tag ph0">Phase 0<br>Spike</div><div><h3>Prove the risky bit</h3><p>Provider abstraction + WinHTTP client behind a flag, pointed at a <em>local</em> model. Prove a round-trip on "analyze visible lines" and that the static exe still links clean.</p></div></div>
+        <div class="phase"><div class="tag ph1">Phase 1<br>MVP</div><div><h3>“Analyze visible lines”</h3><p>Stuff-and-ask on the already-filtered view, one or two built-in recipes, results in a Findings panel, click-to-jump. Real value using existing context reduction — no agentic loop yet.</p></div></div>
+        <div class="phase"><div class="tag ph2">Phase 2<br>Agentic</div><div><h3>Tool-use + recipes-as-data</h3><p>Expose the query tools, ship the recipe JSON format and a small built-in library, model creates bookmarks. This is where it scales to huge logs.</p></div></div>
+        <div class="phase"><div class="tag ph3">Phase 3<br>Polish</div><div><h3>Scale &amp; smarts</h3><p>Map-reduce summarization, de-dup/collapsing, caching, run-vs-run diff, cross-log correlation recipes, a shareable recipe library.</p></div></div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ===================== DEEP: DECISIONS ===================== -->
+  <details id="decisions" open>
+    <summary><span class="dot" style="background:var(--amber)"></span>Key decisions for the team <span class="chev">›</span></summary>
+    <div class="det-body">
+      <div class="grid" style="gap:12px">
+        <div class="decision"><strong>1 · Data posture &amp; provider</strong><div class="q">Local, enterprise cloud, or both via the abstraction? <em>The biggest one</em> — design stays provider-agnostic so we can decide later.</div></div>
+        <div class="decision"><strong>2 · Privacy bar</strong><div class="q">What must be redacted, and do we need an audit trail for GxP / regulated use?</div></div>
+        <div class="decision"><strong>3 · MVP scope</strong><div class="q">Is "analyze the visible view" enough to ship and learn from first?</div></div>
+        <div class="decision"><strong>4 · HTTP client</strong><div class="q">WinHTTP (keeps the zero-dependency standalone exe) vs. libcurl?</div></div>
+        <div class="decision"><strong>5 · Recipe ownership</strong><div class="q">Who curates the domain library — and is it shipped or user-grown?</div></div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ===================== DEEP: REUSE MAP ===================== -->
+  <details id="reuse">
+    <summary><span class="dot" style="background:var(--brand3)"></span>Reuse map — how little is actually new <span class="chev">›</span></summary>
+    <div class="det-body">
+      <table>
+        <thead><tr><th>Capability</th><th>Already exists as…</th></tr></thead>
+        <tbody>
+          <tr><td>Context selection</td><td>regex/glob search + visibility filters + line accessors</td></tr>
+          <tr><td>Time slicing</td><td>the time-range engine + packed time keys</td></tr>
+          <tr><td>Prompt serialization</td><td>the plain-text clipboard exporter</td></tr>
+          <tr><td>Findings → bookmarks</td><td>bookmark store with rotation-stable line anchors</td></tr>
+          <tr><td>Config storage</td><td>existing registry namespace (same as log-folders / favourites)</td></tr>
+          <tr><td>UI hooks</td><td>overflow menu + command handler, owner-drawn toolbar, results-tab pattern</td></tr>
+          <tr><td>Async work</td><td>the find-in-files background-worker pattern</td></tr>
+          <tr><td style="color:var(--brand2);font-weight:700">Genuinely new</td><td style="color:var(--brand2);font-weight:700">a WinHTTP AI client · a provider abstraction · the recipe format</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <footer>
+    LogView — AI-assisted log analysis · internal proposal for discussion ·
+    provider &amp; data posture intentionally open
+  </footer>
+
+</div>
+</body>
+</html>

@@ -163,7 +163,7 @@
     <nav class="nav" id="toc">
       <div class="nav-title">Sections</div>
       <a href="#goal">Goal &amp; constraints</a>
-      <a href="#phases">Build phases</a>
+      <a href="#phases">Topics</a>
       <a href="#decisions">Locked-in decisions</a>
     </nav>
 
@@ -186,9 +186,10 @@
         the per-phase working file</b> linked on each card — the dashboard only tracks status.
       </div>
       <div class="meta" style="margin-top: 0.4rem;">
-        Last updated: <b>2026-05-29</b> · Repo: <code>D:\projects\logview</code> ·
-        Branch: <code>develop</code> · 10 phases + Stage 2 + UI redesign — <b>all complete</b>;
-        legacy C++Builder sources removed. Added a Director/FlowPilot parser.
+        Last updated: <b>2026-05-30</b> · Repo: <code>D:\projects\logview</code> ·
+        Branch: <code>develop</code> · The full rebuild (10 phases + Stage 2 + UI redesign +
+        extra parsers) is <b>complete</b> and consolidated below into one
+        <b>Modernization</b> topic. Next up: <b>chronological multi-source log merge</b> (planned).
       </div>
     </header>
 
@@ -208,8 +209,8 @@
       </div>
     </div>
 
-    <!-- ============== PHASES ============== -->
-    <h2 id="phases">Build phases</h2>
+    <!-- ============== TOPICS ============== -->
+    <h2 id="phases">Topics</h2>
 
     <div class="filterbar">
       <span class="label">Filter:</span>
@@ -224,128 +225,160 @@
 
       <article class="card" data-status="done">
         <div class="card-head">
-          <h3 class="card-title">Phase 1 — Scaffold + tracking</h3>
+          <h3 class="card-title">Modernization — LogView NG rebuild</h3>
           <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
         </div>
-        <div class="card-files"><a href="phase01_scaffold.md">phase01_scaffold.md</a></div>
-        <div class="card-summary"><p>CMake + <code>mingw-x64</code> preset + <code>build_gcc.bat</code>; standalone Win32 window that builds &amp; runs; this dashboard.</p></div>
+        <div class="card-files">
+          <a href="phase01_scaffold.md">phase01_scaffold.md</a>
+          <a href="phase02_model_pegasus_tokenizer.md">phase02_model_pegasus_tokenizer.md</a>
+          <a href="phase03_direct2d_view.md">phase03_direct2d_view.md</a>
+          <a href="phase04_theme.md">phase04_theme.md</a>
+          <a href="phase05_panels.md">phase05_panels.md</a>
+          <a href="phase06_search.md">phase06_search.md</a>
+          <a href="phase07_selection_copy.md">phase07_selection_copy.md</a>
+          <a href="phase08_fluent_ulf.md">phase08_fluent_ulf.md</a>
+          <a href="phase09_find_in_files_dragdrop.md">phase09_find_in_files_dragdrop.md</a>
+          <a href="phase10_follow_tail.md">phase10_follow_tail.md</a>
+          <a href="ui_redesign.md">ui_redesign.md</a>
+          <a href="ui_mockup.html">ui_mockup.html</a>
+          <a href="dark_theme_rework.md">dark_theme_rework.md</a>
+          <a href="stage2_zip_and_export.md">stage2_zip_and_export.md</a>
+        </div>
+        <div class="card-summary">
+          <p>The complete ground-up rewrite of the legacy Borland/Embarcadero C++Builder (VCL)
+          viewer into a fast, standalone Win32 + Direct2D exe — delivered across 10 build phases
+          plus a UI redesign, a required dark-theme rework, an extra parser, and Stage&nbsp;2
+          (zip + export). All code lives under <code>src/</code>; the legacy sources were removed.
+          Consolidated detail:</p>
+
+          <p><b>Build &amp; foundations</b></p>
+          <ul class="plain">
+            <li><b>Toolchain / scaffold</b> — MSYS2 UCRT64 + GCC, CMake + Ninja
+              (<code>mingw-x64</code> preset), <code>build_gcc.bat</code>; statically linked
+              standalone <code>.exe</code> (only system + <code>api-ms-win-crt-*</code> DLLs).</li>
+            <li><b>Model + Tokenizer</b> — <code>LogModel</code> (contiguous
+              <code>std::vector&lt;LogLine&gt;</code> + shared text pool, thread/style tables,
+              <code>visible[]</code> index) and the shared inline-tag <code>Tokenizer</code> used by
+              both the canvas and the exporters so screen and copied output never drift.</li>
+          </ul>
+
+          <p><b>Parsers</b> (resumable <code>feed()</code>/<code>reset()</code> + auto-detection)</p>
+          <ul class="plain">
+            <li><b>Pegasus / Gemini / EVOware</b> text logs with STX/ETX CRC validation
+              (verified 8359 lines, CRC 8359/8359 ok).</li>
+            <li><b>FluentControl <code>.ulf</code></b> XML — tolerant record scanner (multi-line
+              <code>&lt;Exception&gt;</code> CDATA), Channel→thread, Type+Severity→named style,
+              XML-entity decode (verified 17,376 records / 103 channels on the 5&nbsp;MB sample).</li>
+            <li><b>Director / FlowPilot</b> .NET logs
+              (<code>YYYY-MM-DD HH:MM:SS.mmm [LEVEL] msg</code>); single FlowPilot thread,
+              LEVEL→named style for color + tag filtering.</li>
+            <li><b>Zipped <code>.zlf</code></b> rotated logs open transparently (raw inflate;
+              525&nbsp;KB → 9.4&nbsp;MB → 52,830 records).</li>
+          </ul>
+
+          <p><b>Rendering, filtering &amp; search</b></p>
+          <ul class="plain">
+            <li><b>Direct2D virtualized canvas</b> — only viewport lines laid out per frame; fixed
+              line#/thread/timestamp columns + scrolling colored message area, zebra striping,
+              current-line bar, both scrollbars + wheel/keyboard nav.</li>
+            <li><b>Threads + Tags side panel</b> — per-line style-id filtering (verified exact),
+              All/None/Invert; later made fully owner-drawn.</li>
+            <li><b>Search</b> — <code>std::regex</code> default + ported PatMatch glob toggle;
+              Find / Find-Next / Find-All with click-to-jump results; <b>find-in-files</b>
+              (threaded recursive scan) and <b>drag-and-drop</b> open.</li>
+          </ul>
+
+          <p><b>Copy / export, theming &amp; live tail</b></p>
+          <ul class="plain">
+            <li><b>Copy with formatting</b> — Ctrl+C writes CF_UNICODETEXT + CF_HTML + RTF together
+              (the headline "paste a colored log into an email" feature); Save-as RTF/HTML.</li>
+            <li><b>Light / dark theme</b> — single central <code>Theme</code> palette; every widget
+              (toolbar, panel, results, status, scrollbars, canvas) owner-drawn so the whole UI
+              recolors together; DWM dark title bar; background-aware contrast fixes.</li>
+            <li><b>Modern UI redesign</b> — no menu bar; flat owner-drawn toolbar with inline search
+              field, <code>.*</code>/<code>Aa</code> chips, icon buttons + <code>⋯</code> overflow;
+              THREADS-scroll / TAGS-pinned panel; collapsible tabbed results; custom status bar.</li>
+            <li><b>Follow-tail</b> — 500&nbsp;ms poll appends new bytes via the resumable parser,
+              auto-scrolls only when at bottom, handles truncation/rotation.</li>
+          </ul>
+
+          <p><b>Post-rebuild refinements</b></p>
+          <ul class="plain">
+            <li>THREADS / TAGS lists <b>natural-sorted</b> (so thread <code>2</code> precedes
+              <code>10</code>) for quick lookup.</li>
+            <li><b>Side-by-side compare</b> — Ctrl+double-click a find-in-files result opens it in a
+              new LogView window, with the current search forwarded via a new
+              <code>/find "term" [/glob] [/case]</code> command line.</li>
+            <li>Follow-tail now <b>extends the threads/tags lists live</b> as new threads/tags appear
+              (no more close-and-reopen), keeping per-row counts current.</li>
+          </ul>
+        </div>
       </article>
 
       <article class="card" data-status="done">
         <div class="card-head">
-          <h3 class="card-title">Phase 2 — Model + Pegasus parser + Tokenizer</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+          <h3 class="card-title">Chronological multi-source log merge</h3>
+          <span class="badge b-done"><span class="dot"></span>done · 2026-05-30</span>
         </div>
-        <div class="card-files"><a href="phase02_model_pegasus_tokenizer.md">phase02_model_pegasus_tokenizer.md</a></div>
-        <div class="card-summary"><p><code>LogModel</code> (<code>std::vector&lt;LogLine&gt;</code>, thread/style tables, <code>visible[]</code>), Pegasus/Gemini/EVOware parser with CRC, and the shared inline-tag <code>Tokenizer</code>. Verified on the sample: 8359 lines, CRC 8359/8359 ok, styles &amp; threaddef names correct.</p></div>
-      </article>
+        <div class="card-files"><span class="mono">~/.claude/plans/tailing-works-and-new-foamy-flurry.md</span></div>
+        <div class="card-summary">
+          <p><b>Foundation implemented (2026-05-30):</b> source axis + packed <code>tsKey</code> in
+          the model, total-order merge sort (<code>applyFilter</code> sorts, <code>filterNewLines</code>
+          <code>inplace_merge</code>s the tail), per-source palette, a <i>Merge logs…</i> overflow
+          action with multi-select, merge-aware multi-source follow-tail, a SOURCES filter section,
+          and a canvas gutter swatch. Verified headless via <code>lv_probe</code> (total-order +
+          incremental-merge checks pass on all three sample formats); GUI merge interaction still to
+          be smoke-tested.</p>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 3 — Direct2D virtualized view</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase03_direct2d_view.md">phase03_direct2d_view.md</a></div>
-        <div class="card-summary"><p>Virtualized DirectWrite canvas: fixed columns + scrolling message area, colored runs, both scrollbars, mouse wheel. File&gt;Open + drag-arg loading. Verified rendering the Pegasus sample (red/bold/italic runs, columns, light theme). Still a standalone exe.</p></div>
-      </article>
+          <p>The driver stack writes many separate logs (Pegasus + DataStore/Threads/Audit,
+          optional Net2CAN A/B/system, FlowPilot + native driver logs, FluentControl). Goal: merge
+          several of them into a single <b>timestamp-ordered</b> view, toggle each source like a
+          thread/tag, mark each line's origin, and keep it working while follow-tail streams new
+          lines (new entries inserted in chronological position).</p>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 4 — Light/dark theme</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase04_theme.md">phase04_theme.md</a></div>
-        <div class="card-summary"><p>View menu Light/Dark toggle, registry persistence, DWM dark title bar, dark-canvas color adaptation (brightens dark log colors). Native panel lists stay light in dark mode — a noted follow-up.</p></div>
-      </article>
+          <p><b>Foundation (this pass)</b></p>
+          <ul class="plain">
+            <li><b>Source axis in the model</b> — each <code>LogLine</code> gains a
+              <code>srcFileId</code> and a packed numeric <code>tsKey</code>; a sources table mirrors
+              the thread table (intern, count, visible flag). Parsers untouched (source id is set as
+              model state before each <code>feed()</code>).</li>
+            <li><b>Total-order merge</b> — when &gt;1 source is loaded, <code>visible[]</code> is
+              sorted by <code>(tsKey, append-index)</code>. The append-index tiebreak keeps a single
+              file's same-millisecond lines in exact order and gives a deterministic, reproducible
+              order across files (ms is the formats' finest resolution).</li>
+            <li><b>Merge-aware tailing</b> — one parser + byte offset per source; <code>PollTail</code>
+              polls them all and <code>inplace_merge</code>s new lines into chronological position.</li>
+            <li><b>UI</b> — a third <b>SOURCES</b> check-list section in the filter panel (shown only
+              when merged), and a thin <b>per-source color swatch in the canvas gutter</b>. A
+              <i>Merge logs…</i> action adds files via multi-select.</li>
+          </ul>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 5 — Threads + Tags panels</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase05_panels.md">phase05_panels.md</a></div>
-        <div class="card-summary"><p>Left panel: Threads + Tags/styles checklists (ListView checkboxes) with All/None/Invert. Improved filter via the per-line style-id set — verified exact (hiding thread 7464 drops 1042 lines, hiding NOK drops 242).</p></div>
-      </article>
+          <p><b>Load around now + auto-load (built 2026-05-30):</b> configurable log folders
+          (auto-detected on first run + add/remove via <code>⋯ → Log folders</code>, stored in
+          <code>HKCU…\LogFolders</code>); <i>Load logs around now</i> groups each folder's files by
+          family (Pegasus / Audit / DataStore / Thread …, via <code>FamilyKey</code>), opens the
+          newest of each as a merged source and tails; an <i>Auto-load latest logs at startup</i>
+          toggle does this automatically when LogView is launched with no file — so on a running
+          system you just start it and everything is live, merged, scrolled to the bottom. Also
+          fixed: line numbers no longer render under the gutter source swatch.</p>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 6 — Search (regex + patmatch)</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase06_search.md">phase06_search.md</a></div>
-        <div class="card-summary"><p>Ported patmatch glob + std::regex (default). Top search bar (Find/Next/Find All, Regex + case toggles, Enter, Ctrl+F/F3), current-match outline, bottom results list with click-to-jump. Verified: regex 'Profiler' and glob '*profiler*' both = 19 hits; bad regex rejected.</p></div>
-      </article>
+          <p><b>Time-range engine + Complete (built 2026-05-30):</b> <code>io/LogTimeRange</code>
+          derives a file's <code>[first,last]</code> tsKey span from a head + tail chunk (no full
+          parse; inflates zips), cached per path+mtime+size — verified headless against the full
+          parse on all four sample formats. <i>Complete with related logs</i> (one-click, <code>⋯</code>)
+          merges every configured log whose span overlaps the loaded view (±5 min slop), skipping
+          already-loaded files.</p>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 7 — Selection + copy (HTML/RTF/plain)</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase07_selection_copy.md">phase07_selection_copy.md</a></div>
-        <div class="card-summary"><p>Mouse + Ctrl+A selection with translucent highlight; Ctrl+C writes CF_UNICODETEXT + CF_HTML + RTF together. Verified end-to-end: clipboard carries plain/HTML/RTF with colors (red span, RTF colortbl). The headline "copy colored log to email" feature.</p></div>
-      </article>
+          <p><b>Go-to-time + selective picker (built 2026-05-30):</b> a <code>GoToBar</code> popup
+          (toolbar clock + Ctrl+G) with now/-5m/-1h/start/end chips and a ± window — <i>Go</i>
+          scrolls the loaded view to a time, <i>Load ±window</i> opens the logs covering that moment
+          from the configured folders (the <i>load at timepoint</i> workflow). The SOURCES panel
+          header gained a <b>＋ Add</b> action opening a <code>SourcePicker</code> checklist of
+          overlapping candidate logs (file · range · size) to merge selectively.</p>
 
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 8 — FluentControl ULF parser</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
+          <p>The chronological multi-source view is now feature-complete: merge, load-around-now,
+          auto-load at startup, complete-with-related, go-to-time, and load-at-timepoint.</p>
         </div>
-        <div class="card-files"><a href="phase08_fluent_ulf.md">phase08_fluent_ulf.md</a></div>
-        <div class="card-summary"><p>Tolerant <code>.ulf</code> record scanner (handles multi-line <code>&lt;Exception&gt;</code> CDATA records), Channel→thread, Type+Severity→named style (filterable), XML-entity decode + auto-detection. Verified on the 5 MB sample: 17376 records, 103 channels, NOTE/DEBUG/WEB/WARNING/ERROR styles; renders correctly.</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 9 — Find-in-files + drag-and-drop</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase09_find_in_files_dragdrop.md">phase09_find_in_files_dragdrop.md</a></div>
-        <div class="card-summary"><p>Threaded recursive folder scan (Edit ▸ Find in Files / Ctrl+Shift+F) → results list; double-click loads + Find All. Drag-and-drop to open (WM_DROPFILES). <code>.zlf</code> zipped logs get a friendly "Stage 2" message. Scan engine verified (2 files, .zlf skipped); dialog confirmed.</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Phase 10 — Follow-tail</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="phase10_follow_tail.md">phase10_follow_tail.md</a></div>
-        <div class="card-summary"><p>Resumable parsers (feed/reset) so appended bytes parse incrementally with continuous CRC. View ▸ Follow tail (Ctrl+T) polls the file every 500 ms, appends new lines, auto-scrolls only when at bottom; handles truncation/rotation. Keyboard nav (Home/End/PgUp/PgDn). Verified: chunked feed == full parse; live append 100→200 lines picked up.</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Modern UI redesign</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="ui_redesign.md">ui_redesign.md</a><a href="ui_mockup.html">ui_mockup.html</a></div>
-        <div class="card-summary"><p>Implemented all six steps: central <code>Theme</code> palette; owner-drawn flat toolbar (no menu bar) with inline search field, <code>.*</code>/<code>Aa</code> chips, icon buttons (find-all, find-in-files, follow, light/dark, ⋯ overflow) + tooltips; owner-drawn side panel (THREADS scroll / TAGS pinned to bottom, swatches, counts, All/None/Invert); collapsible tabbed results + custom status bar; canvas zebra + current-line bar; full light/dark recolor from <code>Theme</code>.</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Dark theme — full UI rework (REQUIRED)</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="dark_theme_rework.md">dark_theme_rework.md</a></div>
-        <div class="card-summary"><p>Resolved by the UI redesign: every widget is owner-drawn from the shared <code>Theme</code>, so the whole UI (toolbar, panel, results, status, scrollbars, canvas, title bar) goes dark together. Also fixed dark-theme contrast for styles with explicit backgrounds (e.g. WARNING = black-on-yellow no longer becomes white-on-yellow). Light theme stays pixel-stable.</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Director / FlowPilot parser</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="../src/parse/DirectorParser.h">DirectorParser</a></div>
-        <div class="card-summary"><p>Added a parser + auto-detection for Tecan Director / FlowPilot .NET logs (<code>YYYY-MM-DD HH:MM:SS.mmm [LEVEL] msg</code>). Single "FlowPilot" thread; LEVEL → named style (color + tag filtering). Verified via <code>lv_probe</code> on <code>log-samples/director-20260508.log</code>. Embedded CR/LF in messages now render on one line (Widen strips C0 controls).</p></div>
-      </article>
-
-      <article class="card" data-status="done">
-        <div class="card-head">
-          <h3 class="card-title">Stage 2 — Zipped logs + save/export</h3>
-          <span class="badge b-done"><span class="dot"></span>done · 2026-05-29</span>
-        </div>
-        <div class="card-files"><a href="stage2_zip_and_export.md">stage2_zip_and_export.md</a></div>
-        <div class="card-summary"><p>Zipped FluentControl <code>.zlf</code> logs open transparently (zlib raw inflate; verified: 525 KB → 9.4 MB → 52,830 records). Save as RTF/HTML shipped in Phase 7. Also: app icon embedded; find-in-files now defaults to the open file's folder (browse optional).</p></div>
       </article>
 
     </div>
@@ -361,6 +394,7 @@
         <tr class="closed"><td>4</td><td>FluentControl — build against the real sample in <code>log-samples\</code>; <b>zip ingestion is Stage 2</b>.</td><td>closed</td></tr>
         <tr class="closed"><td>5</td><td>Toolchain — MSYS2 UCRT64 + CMake/Ninja, mirror Pegasus <code>build_gcc.bat</code>; static-linked runtime.</td><td>closed</td></tr>
         <tr class="closed"><td>6</td><td>Location — new project lives in this repo under <code>src/</code>; the legacy C++Builder sources have been removed.</td><td>closed</td></tr>
+        <tr><td>7</td><td>Multi-source merge — order by a packed <b>ms timestamp key</b> with an <b>append-index tiebreak</b> (exact within a file, deterministic across files); origin shown as a gutter swatch + a SOURCES filter section.</td><td>planned</td></tr>
       </tbody>
     </table>
 

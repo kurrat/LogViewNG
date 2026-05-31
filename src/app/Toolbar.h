@@ -31,12 +31,16 @@ public:
     void SetBounds(int x, int y, int w, int h);
     void ApplyTheme(bool dark);   // recolor (rebuilds the edit's bg brush)
     void Focus();                 // focus the search edit
+    void openGoTime();            // open the go-to-time popup (e.g. Ctrl+G)
 
     // Search field state (same contract the old SearchBar exposed).
     std::string text() const;
     SearchMode mode() const;
     bool caseSensitive() const;
     bool editHasFocus() const;
+    // Populate the field + mode/case chips programmatically (e.g. a search term
+    // passed on the command line). Does not raise onFind.
+    void setSearch(const std::string& text, SearchMode mode, bool caseSensitive);
 
     // Reflect host state in the chrome.
     void setFile(const std::wstring& leafName, size_t lineCount);
@@ -49,10 +53,15 @@ public:
     std::function<void()> onFindInFiles;
     std::function<void()> onToggleFollow;
     std::function<void()> onToggleTheme;
-    std::function<void(int screenX, int screenY)> onOverflow;  // open ⋯ menu
+    std::function<void(int screenX, int screenY)> onGoTime;     // open go-to-time popup
+    std::function<void(int screenX, int screenY)> onSearchMenu;  // open search-favourites menu
+    std::function<void(int screenX, int screenY)> onOverflow;   // open ⋯ menu
 
 private:
-    enum Hit { H_NONE, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_FOLLOW, H_THEME, H_OVERFLOW };
+    enum Hit {
+        H_NONE, H_FAV, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW, H_THEME,
+        H_OVERFLOW
+    };
 
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
@@ -92,8 +101,9 @@ private:
 
     // Hit rectangles, recomputed in Layout().
     RECT rcSearch_{};         // the rounded search field
+    RECT rcFav_{};            // magnifier + chevron dropdown zone (search favourites)
     RECT rcRegex_{}, rcCase_{};
-    RECT rcFindAll_{}, rcFindFiles_{}, rcFollow_{}, rcTheme_{}, rcOverflow_{};
+    RECT rcFindAll_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{}, rcTheme_{}, rcOverflow_{};
 };
 
 }  // namespace lv

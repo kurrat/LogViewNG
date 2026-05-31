@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug LogView (gdb)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/mingw-x64-debug/bin/LogView.exe",
+      // To debug bookmark restore against real logs, pass one or more files here,
+      // e.g. "args": ["${workspaceFolder}/log-samples/Pegasus_2026.05.28-20.40.10#001.log"],
+      // or leave empty and let auto-load / the bookmark itself open the logs.
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [
+        { "name": "PATH", "value": "C:/msys64/ucrt64/bin;${env:PATH}" }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "C:/msys64/ucrt64/bin/gdb.exe",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ],
+      "preLaunchTask": "cmake build debug"
+    }
+  ]
+}

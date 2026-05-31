@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "cmake configure debug",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--preset", "mingw-x64-debug"],
+      "options": { "env": { "PATH": "C:/msys64/ucrt64/bin;${env:PATH}" } },
+      "problemMatcher": []
+    },
+    {
+      "label": "cmake build debug",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--build", "build/mingw-x64-debug", "--target", "LogView"],
+      "options": { "env": { "PATH": "C:/msys64/ucrt64/bin;${env:PATH}" } },
+      "dependsOn": "cmake configure debug",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
