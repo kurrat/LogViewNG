@@ -13,6 +13,7 @@
 #include <windows.h>
 
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "parse/Style.h"
@@ -88,6 +89,11 @@ private:
     int modelIndex(int section, int displayPos) const;
 
     Hit HitTest(int x, int y) const;
+    // Full name + available pixel width for a row, to decide whether its name is
+    // truncated (mirrors PaintRow's layout). Returns false for non-rows.
+    bool RowNameInfo(const Hit& h, std::wstring& fullName, int& availW) const;
+    // Show/hide the hover tooltip carrying a truncated row's full name.
+    void UpdateRowTip(int x, int y);
     void OnClick(const Hit& h);
     void ToggleSectionAll(int section, int mode);  // 0=all,1=none,2=invert
     void Refilter();
@@ -112,6 +118,10 @@ private:
 
     Hit hover_;
     bool tracking_ = false;
+
+    HWND tip_ = nullptr;   // tracking tooltip: a truncated row's full name on hover
+    Hit tipHit_;           // row the tooltip currently shows for
+    bool tipUp_ = false;   // tooltip currently visible
 
     // Metrics (DPI-scaled), set in BuildFonts.
     int rowH_ = 22, headerH_ = 28, dividerH_ = 16, cbSize_ = 15, swSize_ = 9;

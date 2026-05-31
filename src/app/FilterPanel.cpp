@@ -1,5 +1,6 @@
 #include "app/FilterPanel.h"
 
+#include <commctrl.h>
 #include <windowsx.h>
 
 #include <algorithm>
@@ -41,6 +42,47 @@ void FrameRound(HDC hdc, const RECT& rc, int d, COLORREF color, int penW) {
     SelectObject(hdc, op);
     SelectObject(hdc, ob);
     DeleteObject(pen);
+}
+
+// Draw a label in `rc` with MIDDLE elision instead of end-clipping, so a
+// distinguishing suffix survives. FluentControl channel names are deep paths
+// ("Tecan/Fluent Control/.../DRIVE:G") that share a long prefix and differ only
+// at the tail — DT_END_ELLIPSIS made them indistinguishable. We keep a short
+// context head (snapped to an early separator) plus the longest tail that fits,
+// and snap the tail's start to a separator so segments stay whole. Pixel-
+// measured, because the chrome font is proportional.
+void DrawMiddleElided(HDC hdc, std::wstring_view s, RECT& rc, UINT flags) {
+    auto isSep = [](wchar_t c) {
+        return c == L' ' || c == L'/' || c == L'\\' || c == L'.' || c == L':';
+    };
+    int w = rc.right - rc.left;
+    auto fits = [&](const std::wstring& t) {
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, t.c_str(), (int)t.size(), &sz);
+        return sz.cx <= w;
+    };
+    std::wstring full(s);
+    if (w <= 0 || fits(full)) {
+        DrawTextW(hdc, full.c_str(), -1, &rc, flags);
+        return;
+    }
+    size_t head = 0, cap = std::min<size_t>(s.size(), 6);
+    for (size_t i = 0; i < cap; ++i)
+        if (isSep(s[i])) { head = i; break; }
+    if (head == 0) head = cap ? cap - 1 : 0;
+    std::wstring prefix = std::wstring(s.substr(0, head)) + L'\x2026';
+    // Grow the tail toward the start while the whole still fits.
+    std::wstring best = prefix;
+    size_t tailStart = s.size();
+    for (size_t ts = s.size(); ts > head; --ts) {
+        std::wstring cand = prefix + std::wstring(s.substr(ts));
+        if (!fits(cand)) break;
+        best = std::move(cand);
+        tailStart = ts;
+    }
+    for (size_t i = tailStart; i + 1 < s.size(); ++i)  // snap to a clean edge
+        if (isSep(s[i])) { best = prefix + std::wstring(s.substr(i)); break; }
+    DrawTextW(hdc, best.c_str(), -1, &rc, flags);
 }
 
 void DrawGlyph(HDC hdc, HFONT f, const RECT& rc, wchar_t g, COLORREF color) {
@@ -121,7 +163,108 @@ HWND FilterPanel::Create(HINSTANCE hinst, HWND parent) {
     dpi_ = (int)GetDpiForWindow(container_);
     if (dpi_ <= 0) dpi_ = 96;
     BuildFonts();
+
+    // A tracking tooltip we pop manually over a row whose name is middle-elided,
+    // so an unsure user can hover to read the full (long) channel name.
+    tip_ = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+                           WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT,
+                           CW_USEDEFAULT, CW_USEDEFAULT, container_, nullptr, hinst, nullptr);
+    if (tip_) {
+        SendMessageW(tip_, TTM_SETMAXTIPWIDTH, 0, 600);
+        TTTOOLINFOW ti = {};
+        ti.cbSize = sizeof(ti);
+        ti.uFlags = TTF_TRACK | TTF_ABSOLUTE;
+        ti.hwnd = container_;
+        ti.uId = 1;
+        ti.lpszText = const_cast<LPWSTR>(L"");
+        SendMessageW(tip_, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+    }
     return container_;
+}
+
+// Resolve a row's full name and the pixel width its name has to render in
+// (mirrors PaintRow's layout math), so the caller can tell whether it's elided.
+bool FilterPanel::RowNameInfo(const Hit& h, std::wstring& fullName, int& availW) const {
+    if (h.type != Hit::Row) return false;
+    int section = h.section;
+    int index = modelIndex(section, h.index);
+    size_t count;
+    if (section == SEC_SOURCES) {
+        const auto& s = model_.sources()[index];
+        fullName = Widen(s.name);
+        count = s.count;
+    } else if (section == SEC_TAGS) {
+        const auto& s = model_.styleList()[index];
+        fullName = Widen(s.name);
+        count = s.count;
+    } else {
+        const auto& t = model_.threads()[index];
+        fullName = Widen(t.name);
+        count = t.count;
+    }
+    Geom g = geom();
+    const RECT& body = g.body[section];
+    int nameX = body.left + S(10) + cbSize_ + S(8);
+    if (section == SEC_SOURCES || section == SEC_TAGS) nameX += swSize_ + S(8);
+
+    HDC dc = GetDC(container_);
+    HGDIOBJ of = SelectObject(dc, smallFont_);
+    std::wstring cs = Grouped(count);
+    SIZE csz{};
+    GetTextExtentPoint32W(dc, cs.c_str(), (int)cs.size(), &csz);
+    SelectObject(dc, of);
+    ReleaseDC(container_, dc);
+
+    int countRight = body.right - S(12);
+    int nameRight = (countRight - csz.cx) - S(8);
+    availW = nameRight - nameX;
+    return true;
+}
+
+void FilterPanel::UpdateRowTip(int x, int y) {
+    if (!tip_) return;
+    std::wstring full;
+    int availW = 0;
+    bool show = false;
+    if (RowNameInfo(hover_, full, availW) && availW > 0 && !full.empty()) {
+        HDC dc = GetDC(container_);
+        HGDIOBJ of = SelectObject(dc, nameFont_);
+        SIZE sz{};
+        GetTextExtentPoint32W(dc, full.c_str(), (int)full.size(), &sz);
+        SelectObject(dc, of);
+        ReleaseDC(container_, dc);
+        show = sz.cx > availW;  // only when the name actually overflows its cell
+    }
+    if (!show) {
+        if (tipUp_) {
+            TTTOOLINFOW ti = {};
+            ti.cbSize = sizeof(ti);
+            ti.hwnd = container_;
+            ti.uId = 1;
+            SendMessageW(tip_, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
+            tipUp_ = false;
+            tipHit_ = Hit{};
+        }
+        return;
+    }
+    TTTOOLINFOW ti = {};
+    ti.cbSize = sizeof(ti);
+    ti.hwnd = container_;
+    ti.uId = 1;
+    bool rowChanged = tipHit_.type != hover_.type || tipHit_.section != hover_.section ||
+                      tipHit_.index != hover_.index;
+    if (rowChanged || !tipUp_) {
+        ti.lpszText = full.data();
+        SendMessageW(tip_, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
+        tipHit_ = hover_;
+    }
+    POINT pt{x + S(16), y + S(20)};  // a touch below-right of the cursor
+    ClientToScreen(container_, &pt);
+    SendMessageW(tip_, TTM_TRACKPOSITION, 0, MAKELPARAM(pt.x, pt.y));
+    if (!tipUp_) {
+        SendMessageW(tip_, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+        tipUp_ = true;
+    }
 }
 
 void FilterPanel::BuildFonts() {
@@ -233,6 +376,7 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 hover_ = h;
                 InvalidateRect(container_, nullptr, FALSE);
             }
+            UpdateRowTip(x, y);  // every move, so the tip follows the cursor
             return 0;
         }
         case WM_MOUSELEAVE:
@@ -241,6 +385,7 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 hover_ = Hit{};
                 InvalidateRect(container_, nullptr, FALSE);
             }
+            UpdateRowTip(-1, -1);  // hover_ now empty -> hides the tip
             return 0;
         case WM_MOUSEWHEEL: {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -560,8 +705,8 @@ void FilterPanel::PaintRow(HDC hdc, int section, int displayPos, const RECT& rc)
     SelectObject(hdc, nameFont_);
     SetTextColor(hdc, CR(theme_.chromeText));
     RECT nr{nameX, rc.top, cntR.left - S(8), rc.bottom};
-    DrawTextW(hdc, name.c_str(), -1, &nr,
-              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    DrawMiddleElided(hdc, name, nr,
+                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(hdc, of);
 }
 

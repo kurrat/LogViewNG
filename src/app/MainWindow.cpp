@@ -1380,6 +1380,7 @@ void MainWindow::SaveThemePref(bool dark) {
 void MainWindow::BuildSearcher() {
     std::string q = toolbar_->text();
     searcher_.setQuery(q, toolbar_->mode(), toolbar_->caseSensitive());
+    if (view_) view_->SetSearchHighlight(&searcher_);  // mark hits in the canvas
     if (q != lastQuery_) {
         lastQuery_ = q;
         lastMatchRow_ = -1;  // new query -> restart
