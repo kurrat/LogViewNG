@@ -1,5 +1,7 @@
 #include "search/Search.h"
 
+#include <windows.h>
+
 #include <cctype>
 
 #include "model/LogModel.h"
@@ -72,6 +74,30 @@ int Searcher::findFrom(const LogModel& model, int startRow, bool forward) const 
             if (matches(model.msg(model.line(vis[r])))) return r;
     }
     return -1;
+}
+
+void Searcher::matchRangesUtf16(std::string_view plain,
+                                std::vector<std::pair<int, int>>& out) const {
+    if (!ok_ || mode_ != SearchMode::Regex || plain.empty()) return;
+    // Map a byte offset within `plain` (UTF-8) to a UTF-16 code-unit column,
+    // which is the unit the canvas measures text in (one cell per code unit).
+    auto col = [&](size_t bytes) -> int {
+        if (bytes == 0) return 0;
+        int n = MultiByteToWideChar(CP_UTF8, 0, plain.data(), (int)bytes, nullptr, 0);
+        return n > 0 ? n : (int)bytes;
+    };
+    try {
+        const char* b = plain.data();
+        const char* e = b + plain.size();
+        for (std::cregex_iterator it(b, e, re_), end; it != end; ++it) {
+            const auto& m = *it;
+            if (m.length() == 0) continue;  // skip zero-width hits (e.g. `a*`)
+            size_t off = (size_t)m.position();
+            out.emplace_back(col(off), col(off + (size_t)m.length()));
+        }
+    } catch (...) {
+        // A pathological pattern can throw on huge inputs; just mark nothing.
+    }
 }
 
 std::vector<uint32_t> Searcher::findAll(const LogModel& model) const {

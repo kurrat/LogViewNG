@@ -23,6 +23,7 @@ namespace lv {
 
 class LogModel;
 class Tokenizer;
+class Searcher;
 
 class LogView {
 public:
@@ -62,6 +63,11 @@ public:
 
     // Double-click on a row: host renders that visible-set row in the Detail tab.
     std::function<void(int visRow)> onShowDetail;
+
+    // The active searcher, so the canvas can outline the matched text in every
+    // visible row (pass nullptr to stop marking). The pointer is borrowed; the
+    // host keeps it alive. Repaints.
+    void SetSearchHighlight(const Searcher* s) { search_ = s; Invalidate(); }
 
     // Scroll a visible-row index into view and mark it as the current match.
     void GoToVisibleRow(int row);
@@ -135,6 +141,7 @@ private:
     LogModel& model_;
     Tokenizer& tok_;
     const Theme& theme_;
+    const Searcher* search_ = nullptr;  // active search, for marking hits (borrowed)
 
     HWND hwnd_ = nullptr;
 
@@ -155,6 +162,7 @@ private:
     float gutterBarW_ = 0;  // per-source color bar width when merged (else 0)
     float xLineNo_ = 0, wLineNo_ = 0;
     float xThread_ = 0, wThread_ = 0;
+    int threadCells_ = 6;  // chars that fit in the thread column (for mid-elide)
     float xTime_ = 0, wTime_ = 0;
     float xMsg_ = 0;
 

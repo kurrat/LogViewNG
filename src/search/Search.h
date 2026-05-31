@@ -6,6 +6,7 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace lv {
@@ -33,6 +34,14 @@ public:
 
     // All matching visible-row indices, in order.
     std::vector<uint32_t> findAll(const LogModel& model) const;
+
+    // Locate the hits within an already-displayed (tag-stripped) line so the
+    // canvas can mark them. Appends [startCol,endCol) ranges in UTF-16 code
+    // units (the same column space the canvas/selection use). Regex mode only;
+    // glob matches the whole line and yields no meaningful sub-span (returns
+    // nothing). Zero-width matches are skipped.
+    void matchRangesUtf16(std::string_view plain,
+                          std::vector<std::pair<int, int>>& out) const;
 
 private:
     SearchMode mode_ = SearchMode::Regex;

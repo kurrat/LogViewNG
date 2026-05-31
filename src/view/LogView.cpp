@@ -6,11 +6,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 #include <vector>
 
 #include "export/ClipboardExport.h"
 #include "model/LogModel.h"
 #include "parse/Tokenizer.h"
+#include "search/Search.h"
 #include "view/SourceColors.h"
 
 // (d2d1/dwrite are linked via CMake; no #pragma comment for GCC.)
@@ -37,6 +39,33 @@ std::wstring Widen(std::string_view utf8) {
 
 D2D1_COLOR_F ToD2D(const Color& c) {
     return D2D1::ColorF(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f);
+}
+
+// Elide a label (here: a thread name) in the MIDDLE rather than at the end so a
+// distinguishing suffix survives. FluentControl channel names are deep paths
+// ("Tecan/Fluent Control/.../DRIVE:G") that share a long prefix and differ only
+// at the tail — clipping the end made them indistinguishable. We keep a short
+// context head (snapped to the first separator near the start) plus as much of
+// the tail as fits, joined by "…". Char-count based: the canvas is monospaced,
+// so one char == one cell.
+std::wstring ElideMiddle(std::wstring_view s, size_t maxChars) {
+    auto isSep = [](wchar_t c) {
+        return c == L' ' || c == L'/' || c == L'\\' || c == L'.' || c == L':';
+    };
+    if (maxChars <= 1 || s.size() <= maxChars) return std::wstring(s);
+    const size_t budget = maxChars - 1;  // reserve one cell for the ellipsis
+    size_t headCap = std::max<size_t>(1, budget / 3);
+    size_t head = headCap;
+    for (size_t i = 0; i < s.size() && i <= headCap; ++i)
+        if (isSep(s[i])) { head = i; break; }
+    size_t tail = budget - head;
+    size_t tailStart = s.size() - tail;
+    for (size_t i = tailStart; i + 1 < s.size(); ++i)
+        if (isSep(s[i])) { tailStart = i; break; }
+    std::wstring out(s.substr(0, head));
+    out += L'\x2026';
+    out += s.substr(tailStart);
+    return out;
 }
 
 int digitsOf(uint32_t v) {
@@ -237,11 +266,12 @@ void LogView::RecomputeColumns() {
     for (const auto& t : model_.threads())
         maxThread = std::max(maxThread, t.name.size());
     maxThread = std::min<size_t>(maxThread, 20);
+    threadCells_ = (int)maxThread;
 
     const float pad = cellW_;
     // When merged, reserve a strip at the far left for the per-source color bar
     // so it never sits under the (right-aligned) line numbers.
-    gutterBarW_ = model_.merged() ? 1.0f : 0.0f;
+    gutterBarW_ = model_.merged() ? 2.0f : 0.0f;
     // Gap between the source color bar and the (right-aligned) line numbers. The
     // number box adds another ~1 cell of left padding, so the visible gap to the
     // first digit is this plus that.
@@ -463,6 +493,8 @@ void LogView::OnPaint() {
     const auto& vis = model_.visible();
     int rows = visibleRows();
     std::vector<Run> runs;
+    std::string plainMsg;                          // displayed (tag-stripped) text, for hit marks
+    std::vector<std::pair<int, int>> matchRanges;  // [startCol,endCol) hits in plainMsg
 
     for (int r = 0; r <= rows && topRow_ + r < (int)vis.size(); ++r) {
         const LogLine& l = model_.line(vis[topRow_ + r]);
@@ -500,7 +532,8 @@ void LogView::OnPaint() {
         wchar_t no[16];
         swprintf(no, 16, L"%u", l.srcLineNo);
         DrawColumnText(fmt_[0], theme_.lineNo, xLineNo_, y, wLineNo_, no, true);
-        DrawColumnText(fmt_[0], theme_.meta, xThread_, y, wThread_, Widen(model_.threadName(l.threadId)), false);
+        DrawColumnText(fmt_[0], theme_.meta, xThread_, y, wThread_,
+                       ElideMiddle(Widen(model_.threadName(l.threadId)), threadCells_), false);
         DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(model_.ts(l)), false);
 
         // Message area: tokenized, colored runs, horizontally scrolled + clipped.
@@ -510,9 +543,11 @@ void LogView::OnPaint() {
         tok_.tokenize(model_.msg(l), runs);
         float x = xMsg_ - hScrollCols_ * cellW_;
         int plainCells = 0;
+        plainMsg.clear();
         for (const Run& run : runs) {
             std::wstring w = Widen(run.text);
             plainCells += (int)w.size();
+            if (search_) plainMsg += run.text;  // accumulate the displayed text for hit marks
             float rw = w.size() * cellW_;
             Color bg = run.ctrlChip ? Color{128, 128, 128} : run.bg;
             if (bg.set)
@@ -565,6 +600,29 @@ void LogView::OnPaint() {
                         D2D1::ColorF(s.r / 255.0f, s.g / 255.0f, s.b / 255.0f, 0.40f));
                     rt_->FillRectangle(D2D1::RectF(sx0, y, sx1, y + lineH_), scratchBrush_);
                 }
+            }
+        }
+
+        // Search hits: outline the matched text in each visible row so jumping to
+        // a result lands you on a clearly boxed hit. A translucent accent fill
+        // (text stays readable, like the selection) plus a solid accent border —
+        // what the eye locks onto.
+        if (search_ && !plainMsg.empty()) {
+            matchRanges.clear();
+            search_->matchRangesUtf16(plainMsg, matchRanges);
+            const Color& a = theme_.accent;
+            for (auto [c0, c1] : matchRanges) {
+                float mx0 = std::max(xMsg_, xMsg_ + (c0 - hScrollCols_) * cellW_);
+                float mx1 = std::min((float)contentW_, xMsg_ + (c1 - hScrollCols_) * cellW_);
+                if (mx1 <= mx0) continue;  // scrolled out of the message viewport
+                scratchBrush_->SetColor(
+                    D2D1::ColorF(a.r / 255.0f, a.g / 255.0f, a.b / 255.0f, 0.22f));
+                rt_->FillRectangle(D2D1::RectF(mx0, y, mx1, y + lineH_), scratchBrush_);
+                scratchBrush_->SetColor(
+                    D2D1::ColorF(a.r / 255.0f, a.g / 255.0f, a.b / 255.0f, 0.95f));
+                rt_->DrawRectangle(
+                    D2D1::RectF(mx0 + 0.5f, y + 0.5f, mx1 - 0.5f, y + lineH_ - 0.5f),
+                    scratchBrush_, 1.3f);
             }
         }
 
