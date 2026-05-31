@@ -11,8 +11,10 @@
 #include <d2d1.h>
 #include <dwrite.h>
 
+#include <cstdint>
 #include <functional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "export/ClipboardExport.h"
@@ -64,10 +66,23 @@ public:
     // Double-click on a row: host renders that visible-set row in the Detail tab.
     std::function<void(int visRow)> onShowDetail;
 
+    // Right-click on a row: host shows the line context menu (add/edit/remove
+    // note). Coordinates are screen-space (for TrackPopupMenu).
+    std::function<void(int visRow, int screenX, int screenY)> onLineContextMenu;
+
+    // Host returns the note text for a visible row (empty if none) — used to show
+    // a hover tooltip over annotated rows. Title on line 1, description on line 2.
+    std::function<std::wstring(int visRow)> noteTextForRow;
+
     // The active searcher, so the canvas can outline the matched text in every
     // visible row (pass nullptr to stop marking). The pointer is borrowed; the
     // host keeps it alive. Repaints.
     void SetSearchHighlight(const Searcher* s) { search_ = s; Invalidate(); }
+
+    // The set of annotated lines, keyed by (uint64_t(srcFileId)<<32 | srcLineNo),
+    // so the canvas can mark them in the gutter. Borrowed; the host keeps it
+    // alive and refreshes its contents. Repaints.
+    void SetAnnotations(const std::unordered_set<uint64_t>* a) { annotated_ = a; Invalidate(); }
 
     // Scroll a visible-row index into view and mark it as the current match.
     void GoToVisibleRow(int row);
@@ -123,6 +138,9 @@ private:
     void OnLButtonDown(int x, int y);
     void OnMouseMove(int x, int y);
     void OnLButtonUp(int x, int y);
+    void CreateTip();                  // tracking tooltip for note hover
+    void UpdateHoverTip(int x, int y); // show/move/hide the note tooltip
+    void HideTip();
     void OnKeyDown(WPARAM key);
     void hitTest(int x, int y, int& row, int& col) const;
     void rowRuns(int visRow, std::vector<Run>& runs) const;  // tokenized message
@@ -142,6 +160,7 @@ private:
     Tokenizer& tok_;
     const Theme& theme_;
     const Searcher* search_ = nullptr;  // active search, for marking hits (borrowed)
+    const std::unordered_set<uint64_t>* annotated_ = nullptr;  // annotated lines (borrowed)
 
     HWND hwnd_ = nullptr;
 
@@ -184,6 +203,12 @@ private:
 
     // Selection anchor/caret in (visible-row, message UTF-16 column).
     bool selecting_ = false;   // mouse drag in progress
+
+    // Note-hover tooltip (a tracking tooltip the canvas positions itself).
+    HWND tip_ = nullptr;
+    int hoverNoteRow_ = -1;    // annotated row the tip currently shows (-1 = none)
+    bool tipTracking_ = false; // WM_MOUSELEAVE requested for the current hover
+
     int anchorRow_ = -1, anchorCol_ = 0;
     int caretRow_ = -1, caretCol_ = 0;
     bool copyMeta_ = false;    // prepend line# / thread / timestamp when copying

@@ -1,5 +1,6 @@
 #include "view/LogView.h"
 
+#include <commctrl.h>
 #include <shellapi.h>
 #include <windowsx.h>
 
@@ -114,6 +115,7 @@ HWND LogView::Create(HINSTANCE hinst, HWND parent) {
         0, kClassName, L"", WS_CHILD | WS_VISIBLE,
         0, 0, 100, 100, parent, nullptr, hinst, this);
     DragAcceptFiles(hwnd_, TRUE);
+    CreateTip();
     return hwnd_;
 }
 
@@ -155,6 +157,7 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 OnLButtonDown(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
             return 0;
         case WM_MOUSEMOVE:    OnMouseMove(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return 0;
+        case WM_MOUSELEAVE:   tipTracking_ = false; HideTip(); return 0;
         case WM_LBUTTONUP:    OnLButtonUp(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return 0;
         case WM_LBUTTONDBLCLK: {
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
@@ -164,6 +167,21 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 int row = 0, col = 0;
                 hitTest(x, y, row, col);
                 if (onShowDetail && !model_.visible().empty()) onShowDetail(row);
+            }
+            return 0;
+        }
+        case WM_RBUTTONUP: {
+            int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+            // Don't pop a line menu over the scrollbars.
+            if (onLineContextMenu && !model_.visible().empty() &&
+                !(vbarOn_ && PtInRect(&vTrack_, POINT{x, y})) &&
+                !(hbarOn_ && PtInRect(&hTrack_, POINT{x, y}))) {
+                SetFocus(hwnd_);
+                int row = 0, col = 0;
+                hitTest(x, y, row, col);
+                POINT p{x, y};
+                ClientToScreen(hwnd_, &p);
+                onLineContextMenu(row, p.x, p.y);
             }
             return 0;
         }
@@ -516,17 +534,33 @@ void LogView::OnPaint() {
 
         // Current search-match row: a gentle accent tint + a left accent bar
         // (replaces the old full-row outline; matches the mockup "current line").
+        // The bar starts past gutterBarW_ so it never paints over the per-source
+        // color bar (otherwise the current row's source color reads as the accent).
         if (absRow == currentMatch_) {
             rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
                                Brush(theme_.accentWeak));
-            rt_->FillRectangle(D2D1::RectF(0, y, std::max(2.0f, cellW_ * 0.35f), y + lineH_),
-                               Brush(theme_.accent));
+            rt_->FillRectangle(
+                D2D1::RectF(gutterBarW_, y, gutterBarW_ + std::max(2.0f, cellW_ * 0.35f), y + lineH_),
+                Brush(theme_.accent));
         }
 
         // CRC-failed row tint (spans whole width).
         if (l.hasCrc && !l.crcOk)
             rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
                                Brush(theme_.crcBadBg));
+
+        // Annotated line: a solid amber dot in the line-number gutter's left
+        // padding (where right-aligned numbers never reach). Drawn after the
+        // source/match bars so it stays legible, and deliberately *just* a dot
+        // (no row tint) so it never competes with the per-source color bar.
+        // Keyed by line identity, so it survives reload/tail.
+        if (annotated_ &&
+            annotated_->count(((uint64_t)l.srcFileId << 32) | l.srcLineNo)) {
+            float cx = gutterBarW_ + std::max(4.0f, cellW_ * 0.6f);
+            float r = std::max(2.5f, cellW_ * 0.35f);
+            rt_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, y + lineH_ * 0.5f), r, r),
+                             Brush(theme_.noteMarker));
+        }
 
         // Fixed columns.
         wchar_t no[16];
@@ -726,6 +760,7 @@ void LogView::OnMouseMove(int x, int y) {
         int h = (vbarOn_ && PtInRect(&vThumb_, p)) ? 1
                 : (hbarOn_ && PtInRect(&hThumb_, p)) ? 2 : 0;
         if (h != sbHover_) { sbHover_ = h; Invalidate(); }
+        UpdateHoverTip(x, y);
         return;
     }
     // Auto-scroll when dragging past the top/bottom edge so the selection can
@@ -754,6 +789,72 @@ void LogView::OnLButtonUp(int x, int y) {
     ReleaseCapture();
     hitTest(x, y, caretRow_, caretCol_);
     Invalidate();
+}
+
+// A tracking tooltip we position ourselves, so it can show different note text
+// per row as the pointer moves. Multi-line text needs a non-negative max width.
+void LogView::CreateTip() {
+    tip_ = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+                           WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0, 0, 0, hwnd_, nullptr,
+                           (HINSTANCE)GetWindowLongPtrW(hwnd_, GWLP_HINSTANCE), nullptr);
+    if (!tip_) return;
+    TTTOOLINFOW ti = {};
+    ti.cbSize = sizeof(ti);
+    ti.uFlags = TTF_TRACK | TTF_ABSOLUTE;
+    ti.hwnd = hwnd_;
+    ti.uId = 1;
+    ti.lpszText = const_cast<wchar_t*>(L"");
+    SendMessageW(tip_, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+    SendMessageW(tip_, TTM_SETMAXTIPWIDTH, 0, 480);  // enables wrapping + explicit '\n'
+}
+
+void LogView::HideTip() {
+    if (!tip_ || hoverNoteRow_ < 0) return;
+    TTTOOLINFOW ti = {};
+    ti.cbSize = sizeof(ti);
+    ti.hwnd = hwnd_;
+    ti.uId = 1;
+    SendMessageW(tip_, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
+    hoverNoteRow_ = -1;
+}
+
+void LogView::UpdateHoverTip(int x, int y) {
+    if (!tip_ || !annotated_ || !noteTextForRow) { HideTip(); return; }
+
+    // Only over the content area (not the scrollbar gutters) and over a real row.
+    int total = (int)model_.visible().size();
+    int row = (x >= 0 && x < contentW_ && y >= 0 && y < contentH_)
+                  ? topRow_ + (int)std::floor(y / lineH_)
+                  : -1;
+    if (row < 0 || row >= total) { HideTip(); return; }
+
+    const LogLine& l = model_.line(model_.visible()[row]);
+    bool noted = annotated_->count(((uint64_t)l.srcFileId << 32) | l.srcLineNo) != 0;
+    if (!noted) { HideTip(); return; }
+
+    // Make sure we get a WM_MOUSELEAVE to hide the tip when the pointer exits.
+    if (!tipTracking_) {
+        TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, hwnd_, 0};
+        TrackMouseEvent(&tme);
+        tipTracking_ = true;
+    }
+
+    if (row != hoverNoteRow_) {
+        std::wstring text = noteTextForRow(row);
+        if (text.empty()) { HideTip(); return; }
+        TTTOOLINFOW ti = {};
+        ti.cbSize = sizeof(ti);
+        ti.hwnd = hwnd_;
+        ti.uId = 1;
+        ti.lpszText = text.data();
+        SendMessageW(tip_, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
+        SendMessageW(tip_, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+        hoverNoteRow_ = row;
+    }
+    // Follow the cursor (offset so it doesn't sit under the pointer).
+    POINT p{x + 16, y + 22};
+    ClientToScreen(hwnd_, &p);
+    SendMessageW(tip_, TTM_TRACKPOSITION, 0, (LPARAM)MAKELPARAM(p.x, p.y));
 }
 
 void LogView::SelectAll() {

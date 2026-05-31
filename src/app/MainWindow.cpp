@@ -7,12 +7,15 @@
 #include <shobjidl.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 #include "app/BookmarkDialog.h"
@@ -36,6 +39,7 @@ constexpr int kToolbarH = 44;
 constexpr int kResultsH = 160;          // default results height (first run)
 constexpr int kSplitterH = 6;           // drag handle between canvas and results
 constexpr int kStatusH = 24;
+constexpr int kNoteGraceDays = 14;       // delete a note this long after its log is gone
 constexpr wchar_t kRegKey[] = L"Software\\Tecan\\LogView";
 
 enum MenuId : int {
@@ -238,6 +242,47 @@ std::vector<std::wstring> EnumerateLogFiles(const std::vector<std::wstring>& fol
     return out;
 }
 
+// Return the subset of `files` whose tsKey span overlaps [lo,hi]. FileTimeRange
+// does real per-file work (parses a head+tail chunk; fully inflates a .zlf), so
+// for the thousands of logs a support box accumulates this is worth fanning out
+// across a CPU-bounded pool. FileTimeRange is already thread-safe (its cache is
+// mutex-guarded and the compute path touches only locals), so workers just call
+// it concurrently. Order is not preserved — callers sort.
+// "Name — description" for a note's one-line Notes-tab row (description omitted
+// when empty).
+std::wstring NoteLabel(const Annotation& a) {
+    std::wstring s = a.text;
+    if (!a.description.empty()) s += (s.empty() ? L"" : L" — ") + a.description;
+    return s;
+}
+
+std::vector<std::wstring> OverlappingLogs(const std::vector<std::wstring>& files,
+                                          uint64_t lo, uint64_t hi) {
+    std::vector<std::wstring> out;
+    if (files.empty()) return out;
+    std::atomic<size_t> next{0};
+    std::mutex outMx;
+    auto worker = [&]() {
+        for (;;) {
+            size_t i = next.fetch_add(1, std::memory_order_relaxed);
+            if (i >= files.size()) return;
+            if (RangeOverlaps(FileTimeRange(files[i]), lo, hi)) {
+                std::lock_guard<std::mutex> lk(outMx);
+                out.push_back(files[i]);
+            }
+        }
+    };
+    unsigned hw = std::thread::hardware_concurrency();
+    if (hw == 0) hw = 4;
+    unsigned n = (unsigned)std::min<size_t>(hw, files.size());
+    std::vector<std::thread> pool;
+    pool.reserve(n > 0 ? n - 1 : 0);
+    for (unsigned t = 1; t < n; ++t) pool.emplace_back(worker);
+    worker();  // also use the calling thread
+    for (std::thread& th : pool) th.join();
+    return out;
+}
+
 // Read a REG_SZ value, or "" if absent.
 std::wstring RegReadString(HKEY root, const wchar_t* subkey, const wchar_t* value) {
     wchar_t buf[1024];
@@ -420,6 +465,15 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
 
     view_->onFilesDropped = [this](const std::wstring& p) { LoadFile(p); };
     view_->onShowDetail = [this](int row) { ShowDetail(row); };
+    view_->onLineContextMenu = [this](int row, int x, int y) { ShowLineMenu(row, x, y); };
+    view_->noteTextForRow = [this](int row) -> std::wstring {
+        const Annotation* a = AnnotationForRow(row);
+        if (!a) return std::wstring();
+        std::wstring s = a->text;  // title on line 1, description (if any) on line 2
+        if (!a->description.empty()) s += (s.empty() ? L"" : L"\n") + a->description;
+        return s;
+    };
+    view_->SetAnnotations(&annotatedKeys_);  // borrowed; rebuilt as notes/sources change
     DragAcceptFiles(hwnd_, TRUE);
 
     results_ = std::make_unique<ResultsView>(theme_);
@@ -489,6 +543,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (status_) status_->setText(std::to_wstring(n) + L" bookmark(s) pruned");
     };
     results_->onRefreshBookmarks = [this] { StartBookmarkAvailabilityScan(); };
+    results_->onJumpNote = [this](int data) {
+        const auto& items = annStore_.items();
+        if (data < 0 || data >= (int)items.size() || !view_) return;
+        int row = ResolveAnchor(items[data].anchor);
+        if (row >= 0) { view_->GoToVisibleRow(row); lastMatchRow_ = row; }
+    };
+    results_->onNoteContextMenu = [this](int data, int x, int y) {
+        const auto& items = annStore_.items();
+        if (data >= 0 && data < (int)items.size()) ShowNoteMenu(items[data].id, x, y);
+    };
 
     splitter_ = CreateWindowExW(0, kSplitterClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
                                 hwnd_, nullptr, hinst, this);
@@ -528,6 +592,15 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     bmStore_.Load();
     RefreshBookmarkTab();
     StartBookmarkAvailabilityScan();
+
+    // Per-line annotations: load the store, garbage-collect notes whose source log
+    // has been gone past the grace period (support logs get deleted when a case
+    // closes), then populate the Notes tab. The tab lists only notes for the
+    // currently-loaded file(s), so it stays empty until a log is open; the canvas
+    // markers light up via RebuildAnnotationIndex once a log loads.
+    annStore_.Load();
+    annStore_.SweepOrphans(kNoteGraceDays);
+    RefreshNotesTab();
 
     RenderDetail();  // seed the Detail tab with its "double-click a line" hint
 
@@ -1053,6 +1126,7 @@ void MainWindow::RefreshAfterModelChange() {
         panel_->ApplyTheme(theme_.dark);
     }
     if (view_) view_->OnModelChanged();
+    RebuildAnnotationIndex();  // source set changed -> re-resolve note line ids
     if (status_) status_->setText(L"Ready");
     UpdateChromeCounts();
 }
@@ -1162,10 +1236,12 @@ std::vector<std::wstring> MainWindow::RelatedCandidates() {
     std::set<std::wstring> loaded;
     for (const auto& sf : sources_) loaded.insert(lower(sf.path));
 
-    for (const std::wstring& f : EnumerateLogFiles(logFolders_)) {
-        if (loaded.count(lower(f))) continue;
-        if (RangeOverlaps(FileTimeRange(f), wlo, whi)) out.push_back(f);
-    }
+    // Skip already-loaded logs, then time-range scan the rest in parallel.
+    std::vector<std::wstring> candidates;
+    for (const std::wstring& f : EnumerateLogFiles(logFolders_))
+        if (!loaded.count(lower(f))) candidates.push_back(f);
+
+    out = OverlappingLogs(candidates, wlo, whi);
     std::sort(out.begin(), out.end());
     return out;
 }
@@ -1291,9 +1367,7 @@ void MainWindow::LoadAroundTime(const std::wstring& text, int windowMin) {
     uint64_t w = (uint64_t)windowMin * 60 * 1000;
     uint64_t lo = (T > w) ? T - w : 0, hi = T + w;
 
-    std::vector<std::wstring> picks;
-    for (const std::wstring& f : EnumerateLogFiles(logFolders_))
-        if (RangeOverlaps(FileTimeRange(f), lo, hi)) picks.push_back(f);
+    std::vector<std::wstring> picks = OverlappingLogs(EnumerateLogFiles(logFolders_), lo, hi);
     std::sort(picks.begin(), picks.end());
     if (picks.empty()) {
         if (status_) status_->setText(L"No logs cover that time in the configured folders");
@@ -1700,6 +1774,7 @@ void MainWindow::AddTailSource(const std::wstring& path) {
             view_->OnVisibleChanged();  // keep position; visible set was re-sorted
         view_->OnLinesAppended(atBottom);
     }
+    RebuildAnnotationIndex();  // a rotated source was added -> re-resolve note ids
     UpdateChromeCounts();
     if (status_)
         status_->setText(L"New log added: " + std::filesystem::path(path).filename().wstring() +
@@ -1806,6 +1881,140 @@ int MainWindow::ResolveAnchor(const BmAnchor& a) const {
     }
     if (lo >= (int)vis.size()) lo = (int)vis.size() - 1;
     return lo;
+}
+
+// ---- annotations ------------------------------------------------------------
+
+void MainWindow::RebuildAnnotationIndex() {
+    annotatedKeys_.clear();
+    const auto& srcs = model_.sources();
+    for (const Annotation& a : annStore_.items()) {
+        std::string want = ToUtf8(a.anchor.srcPath);
+        for (uint32_t i = 0; i < srcs.size(); ++i)
+            if (srcs[i].path == want) {
+                annotatedKeys_.insert(((uint64_t)i << 32) | a.anchor.srcLineNo);
+                break;
+            }
+    }
+    if (view_) view_->SetAnnotations(&annotatedKeys_);  // also repaints
+    RefreshNotesTab();  // the tab lists notes for the loaded sources -> refresh with them
+}
+
+const Annotation* MainWindow::AnnotationForRow(int visRow) const {
+    const auto& vis = model_.visible();
+    if (visRow < 0 || visRow >= (int)vis.size()) return nullptr;
+    const LogLine& l = model_.line(vis[visRow]);
+    if (!annotatedKeys_.count(((uint64_t)l.srcFileId << 32) | l.srcLineNo)) return nullptr;
+    std::string path =
+        l.srcFileId < model_.sources().size() ? model_.sources()[l.srcFileId].path : std::string();
+    for (const Annotation& a : annStore_.items())
+        if (a.anchor.srcLineNo == l.srcLineNo && ToUtf8(a.anchor.srcPath) == path) return &a;
+    return nullptr;
+}
+
+void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
+    if (visRow < 0 || visRow >= (int)model_.visible().size()) return;
+    const Annotation* ann = AnnotationForRow(visRow);
+    std::string annId = ann ? ann->id : std::string();  // copy: the store may move
+
+    enum { C_ADD = 1, C_EDIT, C_REMOVE };
+    HMENU m = CreatePopupMenu();
+    if (ann) {
+        AppendMenuW(m, MF_STRING, C_EDIT, L"Edit note…");
+        AppendMenuW(m, MF_STRING, C_REMOVE, L"Remove note");
+    } else {
+        AppendMenuW(m, MF_STRING, C_ADD, L"Add note…");
+    }
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, 0, hwnd_,
+                                  nullptr);
+    DestroyMenu(m);
+    switch (cmd) {
+        case C_ADD:    AddNote(visRow); break;
+        case C_EDIT:   EditNote(annId); break;
+        case C_REMOVE: RemoveNote(annId); break;
+    }
+}
+
+void MainWindow::AddNote(int visRow) {
+    if (visRow < 0 || visRow >= (int)model_.visible().size()) return;
+    std::wstring name, desc;
+    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Add note", name, desc)) return;
+    if (name.empty()) { name = desc; desc.clear(); }  // a lone description becomes the title
+    if (name.empty()) return;
+
+    Annotation a;
+    a.anchor = CaptureAnchor(visRow, 0);
+    if (!a.anchor.valid) return;
+    a.text = name;
+    a.description = desc;  // stored separately so Edit round-trips the two fields
+    annStore_.add(std::move(a));
+    RebuildAnnotationIndex();  // resolves the new note + refreshes the Notes tab
+    if (status_) status_->setText(L"Note added");
+}
+
+void MainWindow::EditNote(const std::string& id) {
+    Annotation* a = annStore_.find(id);
+    if (!a) return;
+    std::wstring name = a->text, desc = a->description;  // pre-fill both fields
+    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Edit note", name, desc)) return;
+    if (name.empty()) { name = desc; desc.clear(); }
+    if (name.empty()) return;
+    a->text = name;
+    a->description = desc;
+    annStore_.saveOne(*a);
+    RefreshNotesTab();
+    if (status_) status_->setText(L"Note updated");
+}
+
+void MainWindow::ShowNoteMenu(const std::string& id, int screenX, int screenY) {
+    if (!annStore_.find(id)) return;
+    enum { C_GOTO = 1, C_EDIT, C_REMOVE };
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, C_GOTO, L"Go to line");
+    AppendMenuW(m, MF_STRING, C_EDIT, L"Edit note…");
+    AppendMenuW(m, MF_STRING, C_REMOVE, L"Remove note");
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, 0, hwnd_,
+                                  nullptr);
+    DestroyMenu(m);
+    if (cmd == C_EDIT) {
+        EditNote(id);
+    } else if (cmd == C_REMOVE) {
+        RemoveNote(id);
+    } else if (cmd == C_GOTO) {
+        Annotation* a = annStore_.find(id);
+        if (a && view_) {
+            int row = ResolveAnchor(a->anchor);
+            if (row >= 0) { view_->GoToVisibleRow(row); lastMatchRow_ = row; }
+        }
+    }
+}
+
+void MainWindow::RemoveNote(const std::string& id) {
+    if (id.empty()) return;
+    annStore_.remove(id);
+    RebuildAnnotationIndex();  // drops the marker + refreshes the Notes tab
+    if (status_) status_->setText(L"Note removed");
+}
+
+void MainWindow::RefreshNotesTab() {
+    if (!results_) return;
+    results_->clearNotes();
+    // List only notes that belong to a currently-loaded source, so the tab stays
+    // relevant (a support machine accumulates notes across many closed cases) and
+    // every listed note resolves to a real line. Orphaned notes stay on disk until
+    // the grace-period sweep removes them.
+    const auto& srcs = model_.sources();
+    const auto& items = annStore_.items();
+    for (size_t i = 0; i < items.size(); ++i) {
+        const Annotation& a = items[i];
+        std::string want = ToUtf8(a.anchor.srcPath);
+        bool loaded = false;
+        for (const auto& s : srcs)
+            if (s.path == want) { loaded = true; break; }
+        if (!loaded) continue;
+        std::wstring row = std::to_wstring(a.anchor.srcLineNo) + L":  " + NoteLabel(a);
+        results_->addNote(row, (int)i);
+    }
 }
 
 void MainWindow::AddBookmark() {

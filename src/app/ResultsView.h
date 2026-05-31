@@ -37,6 +37,9 @@ class ResultsView {
     void clearLines();
     void addLine(const std::wstring& text, int data);
 
+    void clearNotes();
+    void addNote(const std::wstring& text, int data);
+
     void clearBookmarks();
     void addBookmark(const std::wstring& text, int data, BmAvail avail);
     int selectedBookmarkData() const;  // store index of the selected row, or -1
@@ -44,13 +47,15 @@ class ResultsView {
     // Detail tab: stream RTF bytes (built by BuildRtf) into the RichEdit.
     void setDetail(const std::string& rtf);
 
-    void setActiveTab(int tab);  // 0 = files, 1 = lines, 2 = bookmarks, 3 = detail
+    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes
     void expand();               // un-collapse (host re-lays out via collapsed())
 
     // files tab, double-click; newInstance is true when Ctrl was held (open the
     // file in a separate LogView window for side-by-side comparison).
     std::function<void(int data, bool newInstance)> onOpenFile;
     std::function<void(int data)> onJumpLine;  // lines tab, click
+    std::function<void(int data)> onJumpNote;  // notes tab, click
+    std::function<void(int data, int screenX, int screenY)> onNoteContextMenu;  // notes tab, right-click
     std::function<void()> onToggleCollapse;
 
     // Bookmarks tab. Restore mirrors find-in-files: double-click (or the Restore
@@ -76,7 +81,7 @@ class ResultsView {
     void DrawItem(const DRAWITEMSTRUCT* di);
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    void HeaderRects(HDC hdc, RECT tabs[4], RECT& collapse) const;
+    void HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const;
     void OnHeaderClick(int x, int y);
     int itemData(HWND lb, int sel) const;
 
@@ -92,6 +97,7 @@ class ResultsView {
     HWND filesLB_ = nullptr;
     HWND linesLB_ = nullptr;
     HWND bmLB_ = nullptr;
+    HWND notesLB_ = nullptr;
     HWND detailRE_ = nullptr;  // RichEdit for the Detail tab
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;

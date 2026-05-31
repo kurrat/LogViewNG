@@ -20,6 +20,7 @@ constexpr int IDC_FILES = 1;
 constexpr int IDC_LINES = 2;
 constexpr int IDC_BMARKS = 3;
 constexpr int IDC_DETAIL = 4;
+constexpr int IDC_NOTES = 5;
 constexpr wchar_t GL_CHEV_UP = L'';     // ChevronUp (expanded -> click collapses)
 constexpr wchar_t GL_CHEV_DOWN = L'';   // ChevronDown (collapsed)
 
@@ -88,9 +89,13 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
                                (HMENU)(INT_PTR)IDC_LINES, hinst, nullptr);
     bmLB_ = CreateWindowExW(0, L"LISTBOX", L"", st, 0, 0, 10, 10, container_,
                             (HMENU)(INT_PTR)IDC_BMARKS, hinst, nullptr);
+    notesLB_ = CreateWindowExW(0, L"LISTBOX", L"", st, 0, 0, 10, 10, container_,
+                               (HMENU)(INT_PTR)IDC_NOTES, hinst, nullptr);
+    SetWindowSubclass(notesLB_, &ResultsView::lbSubclassThunk, IDC_NOTES, (DWORD_PTR)this);
     SendMessageW(filesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(linesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(bmLB_, WM_SETFONT, (WPARAM)tabFont_, TRUE);
+    SendMessageW(notesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
 
     // Detail tab: a read-only RichEdit. No ES_AUTOHSCROLL -> it word-wraps long
     // lines to the control width; colors arrive baked into the streamed RTF.
@@ -159,6 +164,9 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             if (id == IDC_LINES && (code == LBN_SELCHANGE || code == LBN_DBLCLK)) {
                 int sel = (int)SendMessageW(linesLB_, LB_GETCURSEL, 0, 0);
                 if (sel != LB_ERR && onJumpLine) onJumpLine(itemData(linesLB_, sel));
+            } else if (id == IDC_NOTES && (code == LBN_SELCHANGE || code == LBN_DBLCLK)) {
+                int sel = (int)SendMessageW(notesLB_, LB_GETCURSEL, 0, 0);
+                if (sel != LB_ERR && onJumpNote) onJumpNote(itemData(notesLB_, sel));
             } else if (id == IDC_FILES && code == LBN_DBLCLK) {
                 int sel = (int)SendMessageW(filesLB_, LB_GETCURSEL, 0, 0);
                 bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -189,10 +197,10 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             int ht = -1, ha = -1;
             if (y < headerH_) {
                 HDC dc = GetDC(container_);
-                RECT tabs[4], cb;
+                RECT tabs[5], cb;
                 HeaderRects(dc, tabs, cb);
                 ReleaseDC(container_, dc);
-                for (int i = 0; i < 4; ++i)
+                for (int i = 0; i < 5; ++i)
                     if (PtInRect(&tabs[i], POINT{x, y})) ht = i;
             } else if (activeTab_ == 2 && !collapsed_ && y < headerH_ + actionH_) {
                 HDC dc = GetDC(container_);
@@ -226,6 +234,30 @@ int ResultsView::itemData(HWND lb, int sel) const {
     return (int)SendMessageW(lb, LB_GETITEMDATA, sel, 0);
 }
 
+// Notes list right-click -> select the row under the pointer and ask the host to
+// show the note context menu (edit / remove / go to line).
+LRESULT CALLBACK ResultsView::lbSubclassThunk(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id,
+                                              DWORD_PTR ref) {
+    auto* self = reinterpret_cast<ResultsView*>(ref);
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, &ResultsView::lbSubclassThunk, id);
+    } else if (msg == WM_RBUTTONUP && self && self->onNoteContextMenu) {
+        int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
+        int count = (int)SendMessageW(h, LB_GETCOUNT, 0, 0);
+        DWORD r = (DWORD)SendMessageW(h, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y));
+        int item = (HIWORD(r) == 0) ? (int)LOWORD(r) : -1;  // HIWORD!=0 => outside any item
+        if (item >= 0 && item < count) {
+            SendMessageW(h, LB_SETCURSEL, item, 0);
+            int data = (int)SendMessageW(h, LB_GETITEMDATA, item, 0);
+            POINT p{x, y};
+            ClientToScreen(h, &p);
+            self->onNoteContextMenu(data, p.x, p.y);
+        }
+        return 0;
+    }
+    return DefSubclassProc(h, msg, w, l);
+}
+
 int ResultsView::actionStripHeight() const {
     return (activeTab_ == 2 && !collapsed_) ? actionH_ : 0;
 }
@@ -241,31 +273,36 @@ void ResultsView::Layout() {
     int bmTop = headerH_ + actionH_;
     int bmH = (H > bmTop) ? H - bmTop : 0;
     MoveWindow(bmLB_, 0, bmTop, W, bmH, TRUE);
+    MoveWindow(notesLB_, 0, top, W, lh, TRUE);
     MoveWindow(detailRE_, 0, top, W, lh, TRUE);
     bool showFiles = !collapsed_ && activeTab_ == 0;
     bool showLines = !collapsed_ && activeTab_ == 1;
     bool showBm = !collapsed_ && activeTab_ == 2;
     bool showDetail = !collapsed_ && activeTab_ == 3;
+    bool showNotes = !collapsed_ && activeTab_ == 4;
     ShowWindow(filesLB_, showFiles ? SW_SHOW : SW_HIDE);
     ShowWindow(linesLB_, showLines ? SW_SHOW : SW_HIDE);
     ShowWindow(bmLB_, showBm ? SW_SHOW : SW_HIDE);
     ShowWindow(detailRE_, showDetail ? SW_SHOW : SW_HIDE);
+    ShowWindow(notesLB_, showNotes ? SW_SHOW : SW_HIDE);
 }
 
-void ResultsView::HeaderRects(HDC hdc, RECT tabs[4], RECT& collapse) const {
+void ResultsView::HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const {
     int fcount = (int)SendMessageW(filesLB_, LB_GETCOUNT, 0, 0);
     int lcount = (int)SendMessageW(linesLB_, LB_GETCOUNT, 0, 0);
     int bcount = (int)SendMessageW(bmLB_, LB_GETCOUNT, 0, 0);
-    std::wstring labels[4] = {
+    int ncount = (int)SendMessageW(notesLB_, LB_GETCOUNT, 0, 0);
+    std::wstring labels[5] = {
         L"Files  " + std::to_wstring(fcount),
         L"Line matches  " + std::to_wstring(lcount),
         L"Bookmarks  " + std::to_wstring(bcount),
         L"Detail",
+        L"Notes  " + std::to_wstring(ncount),
     };
     HGDIOBJ of = SelectObject(hdc, tabFont_);
     int pad = S(12), gap = S(6);
     int x = S(4);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         SIZE sz{};
         GetTextExtentPoint32W(hdc, labels[i].c_str(), (int)labels[i].size(), &sz);
         tabs[i] = RECT{x, 0, x + pad + sz.cx + pad, headerH_};
@@ -312,17 +349,19 @@ void ResultsView::Paint(HDC hdc) {
     DeleteObject(border);
 
     SetBkMode(hdc, TRANSPARENT);
-    RECT tabs[4], cb;
+    RECT tabs[5], cb;
     HeaderRects(hdc, tabs, cb);
 
-    static const wchar_t* kNames[4] = {L"Files  ", L"Line matches  ", L"Bookmarks  ", L"Detail"};
-    int counts[4] = {
+    static const wchar_t* kNames[5] = {L"Files  ", L"Line matches  ", L"Bookmarks  ", L"Detail",
+                                       L"Notes  "};
+    int counts[5] = {
         (int)SendMessageW(filesLB_, LB_GETCOUNT, 0, 0),
         (int)SendMessageW(linesLB_, LB_GETCOUNT, 0, 0),
         (int)SendMessageW(bmLB_, LB_GETCOUNT, 0, 0),
         -1,  // Detail has no count
+        (int)SendMessageW(notesLB_, LB_GETCOUNT, 0, 0),
     };
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         bool active = (activeTab_ == i) && !collapsed_;
         bool hov = (hoverTab_ == i);
         SelectObject(hdc, tabFont_);
@@ -458,7 +497,7 @@ void ResultsView::DrawItem(const DRAWITEMSTRUCT* di) {
 void ResultsView::OnHeaderClick(int x, int y) {
     if (y >= headerH_) return;
     HDC dc = GetDC(container_);
-    RECT tabs[4], cb;
+    RECT tabs[5], cb;
     HeaderRects(dc, tabs, cb);
     ReleaseDC(container_, dc);
     if (PtInRect(&cb, POINT{x, y})) {
@@ -468,7 +507,7 @@ void ResultsView::OnHeaderClick(int x, int y) {
         if (onToggleCollapse) onToggleCollapse();  // host re-lays out (shrinks our band)
         return;
     }
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         if (PtInRect(&tabs[i], POINT{x, y})) {
             setActiveTab(i);
             return;
@@ -520,12 +559,14 @@ void ResultsView::ApplyTheme(bool dark) {
     SetWindowTheme(filesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SetWindowTheme(linesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SetWindowTheme(bmLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    SetWindowTheme(notesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SendMessageW(detailRE_, EM_SETBKGNDCOLOR, 0, (LPARAM)CR(theme_.chromeBg));
     InvalidateRect(detailRE_, nullptr, TRUE);
     InvalidateRect(container_, nullptr, TRUE);
     InvalidateRect(filesLB_, nullptr, TRUE);
     InvalidateRect(linesLB_, nullptr, TRUE);
     InvalidateRect(bmLB_, nullptr, TRUE);
+    InvalidateRect(notesLB_, nullptr, TRUE);
 }
 
 void ResultsView::clearFiles() {
@@ -547,6 +588,17 @@ void ResultsView::clearLines() {
 void ResultsView::addLine(const std::wstring& text, int data) {
     int idx = (int)SendMessageW(linesLB_, LB_ADDSTRING, 0, (LPARAM)text.c_str());
     SendMessageW(linesLB_, LB_SETITEMDATA, idx, (LPARAM)data);
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::clearNotes() {
+    SendMessageW(notesLB_, LB_RESETCONTENT, 0, 0);
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::addNote(const std::wstring& text, int data) {
+    int idx = (int)SendMessageW(notesLB_, LB_ADDSTRING, 0, (LPARAM)text.c_str());
+    SendMessageW(notesLB_, LB_SETITEMDATA, idx, (LPARAM)data);
     InvalidateRect(container_, nullptr, FALSE);
 }
 

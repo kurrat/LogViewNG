@@ -26,6 +26,7 @@ struct Theme {
     Color crcBadBg;    // background tint for CRC-failed lines
     Color rowAlt;      // subtle zebra shade for alternate rows
     Color accent;      // current search-match outline / accents
+    Color noteMarker;  // per-line annotation flag (gutter dot + faint row tint)
 
     // ---- Chrome (toolbar, panels, results, status) ----
     Color chromeBg;     // toolbar / canvas surface (= bg)
@@ -54,6 +55,7 @@ struct Theme {
         t.crcBadBg = {255, 228, 228};
         t.rowAlt = {250, 250, 250};
         t.accent = {37, 99, 235};
+        t.noteMarker = {217, 119, 6};  // amber-600
         // chrome
         t.chromeBg = {255, 255, 255};
         t.chromeSoft = {247, 247, 248};
@@ -83,6 +85,7 @@ struct Theme {
         t.crcBadBg = {74, 30, 30};
         t.rowAlt = {25, 28, 33};
         t.accent = {96, 165, 250};
+        t.noteMarker = {251, 191, 36};  // amber-400
         // chrome
         t.chromeBg = {22, 24, 29};
         t.chromeSoft = {27, 30, 36};
