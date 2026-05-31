@@ -1,4 +1,5 @@
-// Parser for Pegasus / Gemini / EVOware text logs.
+// Parser for Pegasus text logs. (EVOware / Gemini share a different, older
+// format — see parse/EVOwareParser.h.)
 //
 // Line format:  thread : yyyy.mm.dd-hh:mm:ss[.zzz] : message<STX>crc8<ETX>
 // The message may carry inline markup tags and (for some sources) a leading
@@ -23,7 +24,7 @@ public:
     void reset() override;
     size_t feed(std::string_view data, LogModel& model, bool final) override;
     void parse(std::string_view data, LogModel& model) override;
-    const char* name() const override { return "Pegasus/Gemini/EVOware"; }
+    const char* name() const override { return "Pegasus"; }
 
     // Heuristic: does this buffer look like a Pegasus text log?
     static bool looksLikePegasus(std::string_view head);

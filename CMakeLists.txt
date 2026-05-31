@@ -28,6 +28,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/PegasusParser.cpp
   src/parse/FluentUlfParser.cpp
   src/parse/DirectorParser.cpp
+  src/parse/EVOwareParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/search/PatMatch.cpp
@@ -35,6 +36,8 @@ set(LOGVIEW_CORE_SOURCES
   src/search/FileScan.cpp
   src/export/ClipboardExport.cpp
   src/io/Zip.cpp
+  src/io/LogTimeRange.cpp
+  src/app/Bookmarks.cpp
 )
 
 add_executable(LogView WIN32)
@@ -44,8 +47,12 @@ target_sources(LogView PRIVATE
   src/main.cpp
   src/app/MainWindow.cpp
   src/app/FilterPanel.cpp
+  src/app/GoToBar.cpp
+  src/app/SourcePicker.cpp
   src/app/Toolbar.cpp
   src/app/ResultsView.cpp
+  src/app/DetailRender.cpp
+  src/app/BookmarkDialog.cpp
   src/app/StatusBar.cpp
   src/view/LogView.cpp
   src/logview.rc

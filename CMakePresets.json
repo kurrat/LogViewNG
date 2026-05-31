@@ -18,12 +18,26 @@
       "environment": {
         "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}"
       }
+    },
+    {
+      "name": "mingw-x64-debug",
+      "inherits": "mingw-x64",
+      "displayName": "MinGW-w64 x64 (UCRT64, GCC) Debug",
+      "description": "Debug build (-g, no -O2) for breakpoint debugging in VS Code.",
+      "binaryDir": "${sourceDir}/build/mingw-x64-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "mingw-x64",
       "configurePreset": "mingw-x64"
+    },
+    {
+      "name": "mingw-x64-debug",
+      "configurePreset": "mingw-x64-debug"
     }
   ]
 }

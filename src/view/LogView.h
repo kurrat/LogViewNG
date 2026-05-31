@@ -60,9 +60,30 @@ public:
     // Invoked when files are dropped on the canvas (host opens the first).
     std::function<void(const std::wstring&)> onFilesDropped;
 
+    // Double-click on a row: host renders that visible-set row in the Detail tab.
+    std::function<void(int visRow)> onShowDetail;
+
     // Scroll a visible-row index into view and mark it as the current match.
     void GoToVisibleRow(int row);
     int currentMatch() const { return currentMatch_; }
+    int topRow() const { return topRow_; }  // first visible-set row on screen
+
+    // Bookmark capture/restore. Selection is in (visible-row, message UTF-16
+    // column) space — the same space a snapshot is later resolved back into.
+    bool GetSelection(int& aRow, int& aCol, int& bRow, int& bCol) const {
+        if (anchorRow_ < 0 || caretRow_ < 0) return false;
+        aRow = anchorRow_; aCol = anchorCol_;
+        bRow = caretRow_;  bCol = caretCol_;
+        return true;
+    }
+    void SetSelection(int aRow, int aCol, int bRow, int bCol) {
+        anchorRow_ = aRow; anchorCol_ = aCol;
+        caretRow_ = bRow;  caretCol_ = bCol;
+        Invalidate();
+    }
+    void ClearSelection() { anchorRow_ = caretRow_ = -1; Invalidate(); }
+    // Scroll so `row` is the first row on screen (top-aligned); clamps to range.
+    void ScrollToTopRow(int row);
 
     // Prepend line# / thread / timestamp to copied lines.
     void SetCopyMeta(bool on) { copyMeta_ = on; }
@@ -87,9 +108,10 @@ private:
     Color adaptFg(const Color& c) const;  // brighten dark colors in dark theme
     void OnPaint();
     void OnSize(int w, int h);
-    void OnVScroll(WPARAM wParam);
-    void OnHScroll(WPARAM wParam);
     void OnMouseWheel(int delta);
+    void DrawScrollbars();          // owner-drawn two-tone track + accent thumb
+    bool OnScrollbarDown(int x, int y);  // true if the press hit a scrollbar
+    bool OnScrollbarDrag(int x, int y);  // true while dragging a thumb
 
     // Selection (message-area, character-granular, multi-row).
     void OnLButtonDown(int x, int y);
@@ -103,6 +125,7 @@ private:
     void normalizedSelection(int& r0, int& c0, int& r1, int& c1) const;
     void buildExportRange(int r0, int c0, int r1, int c1, ExportLines& out) const;
     void UpdateScrollBars();
+    void RecomputeColumns();  // (re)size the fixed gutter columns from the model
     void Invalidate() { if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE); }
 
     int visibleRows() const;        // rows that fit in the client area
@@ -129,6 +152,7 @@ private:
     float lineH_ = 16.0f;
 
     // Layout (DIP), computed in OnModelChanged.
+    float gutterBarW_ = 0;  // per-source color bar width when merged (else 0)
     float xLineNo_ = 0, wLineNo_ = 0;
     float xThread_ = 0, wThread_ = 0;
     float xTime_ = 0, wTime_ = 0;
@@ -139,6 +163,16 @@ private:
     int hScrollCols_ = 0;  // first message column shown
     int clientW_ = 0, clientH_ = 0;
     int currentMatch_ = -1;  // visible-row index of the current search match
+
+    // Owner-drawn scrollbars (the window has no native WS_*SCROLL). Geometry is
+    // recomputed by UpdateScrollBars(); content* is the client minus whichever
+    // scrollbar gutters are currently shown.
+    int contentW_ = 0, contentH_ = 0;
+    bool vbarOn_ = false, hbarOn_ = false;
+    RECT vTrack_{}, vThumb_{}, hTrack_{}, hThumb_{};
+    int sbDrag_ = 0;      // 0 none, 1 vertical thumb, 2 horizontal thumb
+    int sbDragOff_ = 0;   // mouse grab offset within the thumb
+    int sbHover_ = 0;     // 0 none, 1 v thumb, 2 h thumb (hover highlight)
 
     // Selection anchor/caret in (visible-row, message UTF-16 column).
     bool selecting_ = false;   // mouse drag in progress

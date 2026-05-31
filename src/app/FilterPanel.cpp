@@ -3,11 +3,14 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <cctype>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "model/LogModel.h"
 #include "parse/Tokenizer.h"
+#include "view/SourceColors.h"
 
 namespace lv {
 
@@ -61,6 +64,31 @@ std::wstring Grouped(size_t n) {
     std::wstring s = std::to_wstring(n);
     for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert(i, L",");
     return s;
+}
+
+// Case-insensitive natural-order compare: digit runs compare by numeric value
+// so "thread2" sorts before "thread10" rather than lexicographically.
+bool NatLess(std::string_view a, std::string_view b) {
+    auto lower = [](char c) { return (char)std::tolower((unsigned char)c); };
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (std::isdigit((unsigned char)a[i]) && std::isdigit((unsigned char)b[j])) {
+            size_t si = i, sj = j;
+            while (i < a.size() && std::isdigit((unsigned char)a[i])) ++i;
+            while (j < b.size() && std::isdigit((unsigned char)b[j])) ++j;
+            std::string_view na = a.substr(si, i - si), nb = b.substr(sj, j - sj);
+            na.remove_prefix(std::min(na.find_first_not_of('0'), na.size()));
+            nb.remove_prefix(std::min(nb.find_first_not_of('0'), nb.size()));
+            if (na.size() != nb.size()) return na.size() < nb.size();
+            if (int c = na.compare(nb)) return c < 0;
+        } else {
+            char ca = lower(a[i]), cb = lower(b[j]);
+            if (ca != cb) return ca < cb;
+            ++i;
+            ++j;
+        }
+    }
+    return (a.size() - i) < (b.size() - j);
 }
 
 // Brighten dark log colors on a dark background (mirrors LogView::adaptFg).
@@ -161,11 +189,9 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
             Hit h = HitTest(x, y);
             if (h.type == Hit::ScrollThumb) {
                 Geom g = geom();
-                const RECT& body = (h.section == 0) ? g.thBody : g.tgBody;
-                int contentH = (h.section == 0) ? g.thContentH : g.tgContentH;
-                int scroll = (h.section == 0) ? scrollTh_ : scrollTg_;
                 RECT thumb;
-                if (thumbFor(body, contentH, scroll, thumb)) {
+                if (thumbFor(g.body[h.section], g.contentH[h.section], scroll_[h.section],
+                             thumb)) {
                     dragSection_ = h.section;
                     dragOffset_ = y - thumb.top;
                     SetCapture(container_);
@@ -185,15 +211,14 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
             int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
             if (dragSection_ >= 0) {
                 Geom g = geom();
-                const RECT& body = (dragSection_ == 0) ? g.thBody : g.tgBody;
-                int contentH = (dragSection_ == 0) ? g.thContentH : g.tgContentH;
+                const RECT& body = g.body[dragSection_];
+                int contentH = g.contentH[dragSection_];
                 int bh = body.bottom - body.top;
                 int thumbH = std::max(S(24), (contentH > 0) ? bh * bh / contentH : bh);
                 int track = bh - thumbH, range = contentH - bh;
                 int top = y - dragOffset_ - body.top;
                 top = std::clamp(top, 0, std::max(0, track));
-                int s = (track > 0) ? top * range / track : 0;
-                if (dragSection_ == 0) scrollTh_ = s; else scrollTg_ = s;
+                scroll_[dragSection_] = (track > 0) ? top * range / track : 0;
                 ClampScrolls();
                 InvalidateRect(container_, nullptr, FALSE);
                 return 0;
@@ -222,10 +247,10 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
             ScreenToClient(container_, &p);
             Geom g = geom();
             int d = GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA * rowH_ * 3;
-            if (!tagsCollapsed_ && PtInRect(&g.tgBody, p))
-                scrollTg_ -= d;
-            else
-                scrollTh_ -= d;
+            int target = SEC_THREADS;  // default if not over a specific body
+            for (int s = 0; s < SEC_COUNT; ++s)
+                if (g.shown[s] && !collapsed_[s] && PtInRect(&g.body[s], p)) { target = s; break; }
+            scroll_[target] -= d;
             ClampScrolls();
             InvalidateRect(container_, nullptr, FALSE);
             return 0;
@@ -247,37 +272,58 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
     }
 }
 
+int FilterPanel::SectionCount(int section) const {
+    switch (section) {
+        case SEC_SOURCES: return (int)model_.sources().size();
+        case SEC_THREADS: return (int)model_.threads().size();
+        default:          return (int)model_.styleList().size();
+    }
+}
+
 FilterPanel::Geom FilterPanel::geom() const {
     RECT rc;
     GetClientRect(container_, &rc);
     int W = rc.right, H = rc.bottom;
     Geom g;
-    g.thContentH = threadsCollapsed_ ? 0 : (int)model_.threads().size() * rowH_;
-    g.tgContentH = tagsCollapsed_ ? 0 : (int)model_.styleList().size() * rowH_;
+    g.shown[SEC_SOURCES] = !model_.sources().empty();  // shown once any log is loaded (so
+                                                       // "+ Add" is reachable); hidden only when
+                                                       // nothing is open
+    g.shown[SEC_THREADS] = true;
+    g.shown[SEC_TAGS] = true;
+    for (int s = 0; s < SEC_COUNT; ++s)
+        g.contentH[s] = collapsed_[s] ? 0 : SectionCount(s) * rowH_;
 
-    if (threadsCollapsed_) {
-        // Threads is just a header at the top; Tags fills the remaining height.
-        g.thHeader = {0, 0, W, headerH_};
-        g.thBody = {0, headerH_, W, headerH_};
-        g.divider = {0, headerH_, W, headerH_ + dividerH_};
-        int tgTop = g.divider.bottom;
-        g.tgHeader = {0, tgTop, W, tgTop + headerH_};
-        g.tgBody = {0, tgTop + headerH_, W, H};
-    } else {
-        // Threads scroll at the top; Tags are pinned to the bottom. The space
-        // between the two headers is shared: Tags take what they need up to half,
-        // Threads take the rest (so Tags sit against the bottom edge).
-        int region = H - headerH_ - dividerH_ - headerH_;
-        if (region < 0) region = 0;
-        int tgBodyH = tagsCollapsed_ ? 0 : std::min(g.tgContentH, region / 2);
-        int thBodyH = region - tgBodyH;
-        g.thHeader = {0, 0, W, headerH_};
-        g.thBody = {0, headerH_, W, headerH_ + thBodyH};
-        g.divider = {0, g.thBody.bottom, W, g.thBody.bottom + dividerH_};
-        int tgTop = g.divider.bottom;
-        g.tgHeader = {0, tgTop, W, tgTop + headerH_};
-        g.tgBody = {0, tgTop + headerH_, W, tgTop + headerH_ + tgBodyH};
+    int y = 0;
+    // SOURCES: compact at the top, auto-height up to a cap, then its own scroll.
+    if (g.shown[SEC_SOURCES]) {
+        g.header[SEC_SOURCES] = {0, y, W, y + headerH_};
+        y += headerH_;
+        int cap = 8 * rowH_;
+        int srcBodyH = collapsed_[SEC_SOURCES] ? 0 : std::min(g.contentH[SEC_SOURCES], cap);
+        g.body[SEC_SOURCES] = {0, y, W, y + srcBodyH};
+        y += srcBodyH;
+        g.dividerTh = {0, y, W, y + dividerH_};
+        y += dividerH_;
     }
+
+    // THREADS scroll in the middle; TAGS pinned to the bottom. The space between
+    // the THREADS header and the bottom edge is shared: TAGS take what they need
+    // up to half, THREADS take the rest (so TAGS sit against the bottom edge).
+    g.header[SEC_THREADS] = {0, y, W, y + headerH_};
+    int regionTop = y + headerH_;
+    int avail = H - regionTop - dividerH_ - headerH_;
+    if (avail < 0) avail = 0;
+    int tgBodyH;
+    if (collapsed_[SEC_TAGS]) tgBodyH = 0;
+    else if (collapsed_[SEC_THREADS]) tgBodyH = avail;  // collapsed threads -> tags fill region
+    else tgBodyH = std::min(g.contentH[SEC_TAGS], avail / 2);
+    int thBodyH = collapsed_[SEC_THREADS] ? 0 : (avail - tgBodyH);
+
+    g.body[SEC_THREADS] = {0, regionTop, W, regionTop + thBodyH};
+    g.dividerTg = {0, g.body[SEC_THREADS].bottom, W, g.body[SEC_THREADS].bottom + dividerH_};
+    int tgTop = g.dividerTg.bottom;
+    g.header[SEC_TAGS] = {0, tgTop, W, tgTop + headerH_};
+    g.body[SEC_TAGS] = {0, tgTop + headerH_, W, tgTop + headerH_ + tgBodyH};
     return g;
 }
 
@@ -293,12 +339,10 @@ bool FilterPanel::thumbFor(const RECT& body, int contentH, int scroll, RECT& out
 
 void FilterPanel::ClampScrolls() {
     Geom g = geom();
-    auto cl = [&](int& s, const RECT& body, int contentH) {
-        int h = body.bottom - body.top;
-        s = std::clamp(s, 0, std::max(0, contentH - h));
-    };
-    cl(scrollTh_, g.thBody, g.thContentH);
-    cl(scrollTg_, g.tgBody, g.tgContentH);
+    for (int s = 0; s < SEC_COUNT; ++s) {
+        int h = g.body[s].bottom - g.body[s].top;
+        scroll_[s] = std::clamp(scroll_[s], 0, std::max(0, g.contentH[s] - h));
+    }
 }
 
 void FilterPanel::Paint(HDC hdc) {
@@ -312,21 +356,24 @@ void FilterPanel::Paint(HDC hdc) {
     SetBkMode(hdc, TRANSPARENT);
 
     Geom g = geom();
-    PaintHeader(hdc, 0, g.thHeader);
-    if (!threadsCollapsed_) PaintBody(hdc, 0, g.thBody, g.thContentH, scrollTh_);
+    for (int s = 0; s < SEC_COUNT; ++s) {
+        if (!g.shown[s]) continue;
+        PaintHeader(hdc, s, g.header[s]);
+        if (!collapsed_[s]) PaintBody(hdc, s, g.body[s], g.contentH[s], scroll_[s]);
+    }
 
-    {  // divider hairline
+    auto hairline = [&](const RECT& d) {
+        if (d.bottom <= d.top) return;
         HPEN p = CreatePen(PS_SOLID, 1, CR(theme_.border));
         HGDIOBJ o = SelectObject(hdc, p);
-        int yy = (g.divider.top + g.divider.bottom) / 2;
+        int yy = (d.top + d.bottom) / 2;
         MoveToEx(hdc, S(10), yy, nullptr);
         LineTo(hdc, W - S(10), yy);
         SelectObject(hdc, o);
         DeleteObject(p);
-    }
-
-    PaintHeader(hdc, 1, g.tgHeader);
-    if (!tagsCollapsed_) PaintBody(hdc, 1, g.tgBody, g.tgContentH, scrollTg_);
+    };
+    if (g.shown[SEC_SOURCES]) hairline(g.dividerTh);
+    hairline(g.dividerTg);
 
     // Right separator.
     HPEN bp = CreatePen(PS_SOLID, 1, CR(theme_.border));
@@ -341,7 +388,7 @@ void FilterPanel::PaintBody(HDC hdc, int section, const RECT& body, int contentH
     if (body.bottom <= body.top) return;
     HRGN clip = CreateRectRgn(body.left, body.top, body.right, body.bottom);
     SelectClipRgn(hdc, clip);
-    int n = section == 0 ? (int)model_.threads().size() : (int)model_.styleList().size();
+    int n = SectionCount(section);
     int first = std::max(0, scroll / rowH_);
     for (int i = first; i < n; ++i) {
         int top = body.top - scroll + i * rowH_;
@@ -376,10 +423,23 @@ int FilterPanel::ActionRects(HDC hdc, int section, const RECT& header, RECT out[
     return 3;
 }
 
+bool FilterPanel::AddActionRect(HDC hdc, int section, const RECT& header, const RECT acts[3],
+                                RECT& out) const {
+    if (section != SEC_SOURCES) return false;
+    HGDIOBJ of = SelectObject(hdc, smallFont_);
+    SIZE s{};
+    GetTextExtentPoint32W(hdc, L"+ Add", 5, &s);
+    SelectObject(hdc, of);
+    int right = acts[0].left - S(10);
+    out = RECT{right - s.cx, header.top, right, header.bottom};
+    return true;
+}
+
 void FilterPanel::PaintHeader(HDC hdc, int section, const RECT& rc) {
-    const wchar_t* title = section == 0 ? L"THREADS" : L"TAGS";
-    bool collapsed = section == 0 ? threadsCollapsed_ : tagsCollapsed_;
-    int count = section == 0 ? (int)model_.threads().size() : (int)model_.styleList().size();
+    static const wchar_t* kTitles[SEC_COUNT] = {L"SOURCES", L"THREADS", L"TAGS"};
+    const wchar_t* title = kTitles[section];
+    bool collapsed = collapsed_[section];
+    int count = SectionCount(section);
 
     RECT chev{rc.left + S(8), rc.top, rc.left + S(8) + S(14), rc.bottom};
     DrawGlyph(hdc, iconFont_, chev, collapsed ? GL_CHEV_RIGHT : GL_CHEV_DOWN, CR(theme_.faint));
@@ -415,16 +475,37 @@ void FilterPanel::PaintHeader(HDC hdc, int section, const RECT& rc) {
             DeleteObject(p);
         }
     }
+    // SOURCES gets an extra "+ Add" action (discover & merge related logs).
+    RECT addR;
+    if (AddActionRect(hdc, section, rc, acts, addR)) {
+        bool hov = hover_.type == Hit::Action && hover_.section == section && hover_.index == 3;
+        SetTextColor(hdc, CR(theme_.accent));
+        DrawTextW(hdc, L"+ Add", -1, &addR, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        if (hov) {
+            HPEN p = CreatePen(PS_SOLID, 1, CR(theme_.accent));
+            HGDIOBJ o = SelectObject(hdc, p);
+            int uy = addR.bottom - S(6);
+            MoveToEx(hdc, addR.left, uy, nullptr);
+            LineTo(hdc, addR.right, uy);
+            SelectObject(hdc, o);
+            DeleteObject(p);
+        }
+    }
     SelectObject(hdc, of);
 }
 
-void FilterPanel::PaintRow(HDC hdc, int section, int index, const RECT& rc) {
-    bool isTag = (section == 1);
+void FilterPanel::PaintRow(HDC hdc, int section, int displayPos, const RECT& rc) {
+    int index = modelIndex(section, displayPos);
 
     bool checked, hov;
     std::wstring name;
     size_t count;
-    if (isTag) {
+    if (section == SEC_SOURCES) {
+        const auto& s = model_.sources()[index];
+        checked = s.visible;
+        name = Widen(s.name);
+        count = s.count;
+    } else if (section == SEC_TAGS) {
         const auto& s = model_.styleList()[index];
         checked = s.visible;
         name = Widen(s.name);
@@ -435,7 +516,7 @@ void FilterPanel::PaintRow(HDC hdc, int section, int index, const RECT& rc) {
         name = Widen(t.name);
         count = t.count;
     }
-    hov = hover_.type == Hit::Row && hover_.section == section && hover_.index == index;
+    hov = hover_.type == Hit::Row && hover_.section == section && hover_.index == displayPos;
 
     if (hov) {
         RECT hr{rc.left + S(4), rc.top + S(1), rc.right - S(4), rc.bottom - S(1)};
@@ -459,8 +540,9 @@ void FilterPanel::PaintRow(HDC hdc, int section, int index, const RECT& rc) {
     }
 
     int nameX = cb.right + S(8);
-    if (isTag) {
-        Color sc = AdaptFg(swatch_[index], theme_);
+    if (section == SEC_SOURCES || section == SEC_TAGS) {
+        Color sc = (section == SEC_SOURCES) ? SourceColor((uint32_t)index)
+                                            : AdaptFg(swatch_[index], theme_);
         RECT sw{nameX, cy - swSize_ / 2, nameX + swSize_, cy - swSize_ / 2 + swSize_};
         FillRound(hdc, sw, S(2), sc.set ? CR(sc) : CR(theme_.faint));
         nameX = sw.right + S(8);
@@ -488,25 +570,29 @@ FilterPanel::Hit FilterPanel::HitTest(int x, int y) const {
     Geom g = geom();
     POINT p{x, y};
 
-    RECT thumb;
-    if (!threadsCollapsed_ && thumbFor(g.thBody, g.thContentH, scrollTh_, thumb) &&
-        PtInRect(&thumb, p)) {
-        h.type = Hit::ScrollThumb;
-        h.section = 0;
-        return h;
-    }
-    if (!tagsCollapsed_ && thumbFor(g.tgBody, g.tgContentH, scrollTg_, thumb) &&
-        PtInRect(&thumb, p)) {
-        h.type = Hit::ScrollThumb;
-        h.section = 1;
-        return h;
+    for (int s = 0; s < SEC_COUNT; ++s) {
+        if (!g.shown[s] || collapsed_[s]) continue;
+        RECT thumb;
+        if (thumbFor(g.body[s], g.contentH[s], scroll_[s], thumb) && PtInRect(&thumb, p)) {
+            h.type = Hit::ScrollThumb;
+            h.section = s;
+            return h;
+        }
     }
 
     HDC dc = GetDC(container_);
-    auto testHeader = [&](int section, const RECT& hdr) -> bool {
-        if (!PtInRect(&hdr, p)) return false;
+    auto testHeader = [&](int section) -> bool {
+        const RECT& hdr = g.header[section];
+        if (!g.shown[section] || !PtInRect(&hdr, p)) return false;
         RECT acts[3];
         ActionRects(dc, section, hdr, acts);
+        RECT addR;
+        if (AddActionRect(dc, section, hdr, acts, addR) && PtInRect(&addR, p)) {
+            h.type = Hit::Action;
+            h.section = section;
+            h.index = 3;  // "+ Add"
+            return true;
+        }
         for (int i = 0; i < 3; ++i)
             if (PtInRect(&acts[i], p)) {
                 h.type = Hit::Action;
@@ -518,65 +604,68 @@ FilterPanel::Hit FilterPanel::HitTest(int x, int y) const {
         h.section = section;
         return true;
     };
-    bool done = testHeader(0, g.thHeader) || testHeader(1, g.tgHeader);
+    bool done = false;
+    for (int s = 0; s < SEC_COUNT && !done; ++s) done = testHeader(s);
     ReleaseDC(container_, dc);
     if (done) return h;
 
-    auto rowAt = [&](int section, const RECT& body, int scroll, int n) {
-        if (x < body.left || x >= body.right || y < body.top || y >= body.bottom) return;
-        int i = (y - body.top + scroll) / rowH_;
-        if (i >= 0 && i < n) {
+    for (int s = 0; s < SEC_COUNT && h.type == Hit::None; ++s) {
+        if (!g.shown[s] || collapsed_[s]) continue;
+        const RECT& body = g.body[s];
+        if (x < body.left || x >= body.right || y < body.top || y >= body.bottom) continue;
+        int i = (y - body.top + scroll_[s]) / rowH_;
+        if (i >= 0 && i < SectionCount(s)) {
             h.type = Hit::Row;
-            h.section = section;
+            h.section = s;
             h.index = i;
         }
-    };
-    if (!threadsCollapsed_) rowAt(0, g.thBody, scrollTh_, (int)model_.threads().size());
-    if (h.type == Hit::None && !tagsCollapsed_)
-        rowAt(1, g.tgBody, scrollTg_, (int)model_.styleList().size());
+    }
     return h;
 }
 
 void FilterPanel::OnClick(const Hit& h) {
     switch (h.type) {
         case Hit::Header:
-            if (h.section == 0)
-                threadsCollapsed_ = !threadsCollapsed_;
-            else
-                tagsCollapsed_ = !tagsCollapsed_;
+            collapsed_[h.section] = !collapsed_[h.section];
             ClampScrolls();
             InvalidateRect(container_, nullptr, FALSE);
             break;
         case Hit::Action:
-            ToggleSectionAll(h.section, h.index);
+            if (h.section == SEC_SOURCES && h.index == 3) {
+                if (onAddSources) onAddSources();
+            } else {
+                ToggleSectionAll(h.section, h.index);
+            }
             break;
-        case Hit::Row:
-            if (h.section == 0)
-                model_.setThreadVisible((uint32_t)h.index, !model_.threads()[h.index].visible);
+        case Hit::Row: {
+            int mi = modelIndex(h.section, h.index);
+            if (h.section == SEC_SOURCES)
+                model_.setSourceVisible((uint32_t)mi, !model_.sources()[mi].visible);
+            else if (h.section == SEC_THREADS)
+                model_.setThreadVisible((uint32_t)mi, !model_.threads()[mi].visible);
             else
-                model_.setStyleVisible((uint16_t)h.index, !model_.styleList()[h.index].visible);
+                model_.setStyleVisible((uint16_t)mi, !model_.styleList()[mi].visible);
             Refilter();
             break;
+        }
         default:
             break;
     }
 }
 
 void FilterPanel::ToggleSectionAll(int section, int mode) {
-    if (section == 0) {
-        int n = (int)model_.threads().size();
-        for (int i = 0; i < n; ++i) {
-            bool cur = model_.threads()[i].visible;
-            bool v = (mode == 0) ? true : (mode == 1) ? false : !cur;
+    int n = SectionCount(section);
+    for (int i = 0; i < n; ++i) {
+        bool cur = (section == SEC_SOURCES)   ? model_.sources()[i].visible
+                   : (section == SEC_THREADS) ? model_.threads()[i].visible
+                                              : model_.styleList()[i].visible;
+        bool v = (mode == 0) ? true : (mode == 1) ? false : !cur;
+        if (section == SEC_SOURCES)
+            model_.setSourceVisible((uint32_t)i, v);
+        else if (section == SEC_THREADS)
             model_.setThreadVisible((uint32_t)i, v);
-        }
-    } else {
-        int n = (int)model_.styleList().size();
-        for (int i = 0; i < n; ++i) {
-            bool cur = model_.styleList()[i].visible;
-            bool v = (mode == 0) ? true : (mode == 1) ? false : !cur;
+        else
             model_.setStyleVisible((uint16_t)i, v);
-        }
     }
     Refilter();
 }
@@ -591,7 +680,7 @@ void FilterPanel::SetBounds(int x, int y, int w, int h) {
     MoveWindow(container_, x, y, w, h, TRUE);
 }
 
-void FilterPanel::Rebuild() {
+void FilterPanel::RebuildLists() {
     // Resolve each tag's swatch color by probing the tokenizer with "<NAME>x"
     // and reading the resulting run's background (highlight tags) or foreground.
     swatch_.clear();
@@ -606,8 +695,48 @@ void FilterPanel::Rebuild() {
         }
         swatch_.push_back(c);
     }
-    scrollTh_ = scrollTg_ = 0;
+
+    // Sorted display order (model index per display row) so both lists read
+    // alphabetically/naturally, making an item easy to find. Visibility flags
+    // and swatches stay keyed by model index; only the row order changes.
+    auto order = [](size_t n, auto nameOf) {
+        std::vector<int> o(n);
+        for (size_t i = 0; i < n; ++i) o[i] = (int)i;
+        std::sort(o.begin(), o.end(),
+                  [&](int a, int b) { return NatLess(nameOf(a), nameOf(b)); });
+        return o;
+    };
+    order_[SEC_SOURCES] = order(model_.sources().size(),
+                                [&](int i) -> std::string_view { return model_.sources()[i].name; });
+    order_[SEC_THREADS] = order(model_.threads().size(),
+                                [&](int i) -> std::string_view { return model_.threads()[i].name; });
+    order_[SEC_TAGS] = order(model_.styleList().size(),
+                             [&](int i) -> std::string_view { return model_.styleList()[i].name; });
+}
+
+void FilterPanel::Rebuild() {
+    RebuildLists();
+    for (int s = 0; s < SEC_COUNT; ++s) scroll_[s] = 0;
     InvalidateRect(container_, nullptr, FALSE);
+}
+
+void FilterPanel::Refresh() {
+    // Called as follow-tail appends lines. Re-sort/extend the lists only when a
+    // new source/thread/tag actually appeared (cheap, and keeps scroll/order
+    // stable otherwise); always repaint so the per-row counts stay live.
+    if (order_[SEC_SOURCES].size() != model_.sources().size() ||
+        order_[SEC_THREADS].size() != model_.threads().size() ||
+        swatch_.size() != model_.styleList().size()) {
+        RebuildLists();
+        ClampScrolls();
+    }
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+int FilterPanel::modelIndex(int section, int displayPos) const {
+    const auto& o = order_[section];
+    if (displayPos >= 0 && displayPos < (int)o.size()) return o[displayPos];
+    return displayPos;  // not yet built: identity
 }
 
 void FilterPanel::ApplyTheme(bool dark) {

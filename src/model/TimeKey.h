@@ -1,0 +1,73 @@
+// Packs a textual timestamp into a single monotonically-sortable integer so the
+// multi-source merge can order lines from different files by time. Header-only.
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+namespace lv {
+
+// Pack date/time fields into the sortable key. Mixed-radix but monotonic, and
+// each unit's delta is constant (1 s == 1000, 1 min == 60000, …) as long as the
+// fields stay within their natural ranges — so time arithmetic on the key works.
+inline uint64_t PackTsKey(uint64_t Y, uint64_t M, uint64_t D, uint64_t h, uint64_t m,
+                          uint64_t s, uint64_t ms) {
+    return ((((((Y * 13 + M) * 32 + D) * 24 + h) * 60 + m) * 60 + s) * 1000 + ms);
+}
+
+struct TsParts { uint64_t Y, M, D, h, m, s, ms; };
+
+inline TsParts UnpackTsKey(uint64_t k) {
+    TsParts p{};
+    p.ms = k % 1000; k /= 1000;
+    p.s = k % 60;     k /= 60;
+    p.m = k % 60;     k /= 60;
+    p.h = k % 24;     k /= 24;
+    p.D = k % 32;     k /= 32;
+    p.M = k % 13;     k /= 13;
+    p.Y = k;
+    return p;
+}
+
+// True if a packed key lands in a sane calendar range. ParseTsKey blindly grabs
+// the first numeric groups it sees, so a message digit run, or a tail chunk read
+// without its file's date header (e.g. EVOware, whose date lives only in the head
+// line), can pack into an absurd key — a tiny year (a bare "hh:mm:ss" → Y=hh) or a
+// gigantic one (a long id → Y=999999). Such keys must not be used to size a
+// file's time span or the "related logs" overlap window, or they pull in months
+// of unrelated logs. Real logs here are dated ~2018+, so [2000,2200] is generous.
+inline bool PlausibleTsKey(uint64_t k) {
+    TsParts p = UnpackTsKey(k);
+    return p.Y >= 2000 && p.Y <= 2200 && p.M >= 1 && p.M <= 12 && p.D >= 1 && p.D <= 31;
+}
+
+// Scan up to 7 numeric groups (Y, M, D, h, m, s, ms) in order and pack them into
+// a sortable uint64_t. This works uniformly across all supported formats because
+// they differ only in their separators:
+//   Pegasus          2026.05.28-20:40:10.132
+//   Fluent / Director 2026-05-28 20:40:10.132
+// All sample timestamps carry a full date + millisecond. Returns 0 when the
+// string holds no digits (e.g. a continuation line) — the caller substitutes the
+// previous line's key so such lines stay next to their parent.
+inline uint64_t ParseTsKey(std::string_view ts) {
+    uint32_t parts[7] = {0, 0, 0, 0, 0, 0, 0};
+    int n = 0;
+    size_t i = 0;
+    while (i < ts.size() && n < 7) {
+        unsigned char c = (unsigned char)ts[i];
+        if (c >= '0' && c <= '9') {
+            uint32_t v = 0;
+            while (i < ts.size() && ts[i] >= '0' && ts[i] <= '9') {
+                v = v * 10 + (uint32_t)(ts[i] - '0');
+                ++i;
+            }
+            parts[n++] = v;
+        } else {
+            ++i;
+        }
+    }
+    if (n == 0) return 0;
+    return PackTsKey(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]);
+}
+
+}  // namespace lv

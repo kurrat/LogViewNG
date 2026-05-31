@@ -6,13 +6,17 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "app/Bookmarks.h"
 #include "export/ClipboardExport.h"
+#include "io/LogTimeRange.h"
 #include "io/Zip.h"
 #include "model/LogModel.h"
+#include "model/TimeKey.h"
 #include "parse/Detect.h"
 #include "parse/Tokenizer.h"
 #include "search/FileScan.h"
@@ -166,6 +170,147 @@ int main(int argc, char** argv) {
         std::printf("\n== incremental feed (2 chunks) ==\n");
         std::printf("lines=%zu (full=%zu)  crcOk=%zu  %s\n", m2.lineCount(), model.lineCount(),
                     ok, m2.lineCount() == model.lineCount() ? "MATCH" : "MISMATCH");
+    }
+
+    // Per-line timestamp keys should be monotonically non-decreasing within a
+    // single source (the file is already in chronological order).
+    {
+        uint64_t prev = 0;
+        size_t regress = 0, withKey = 0;
+        for (size_t i = 0; i < model.lineCount(); ++i) {
+            uint64_t k = model.line(i).tsKey;
+            if (k) ++withKey;
+            if (k && prev && k < prev) ++regress;
+            if (k) prev = k;
+        }
+        std::printf("\n== tsKey check ==\n");
+        std::printf("withKey=%zu/%zu  regressions=%zu  %s\n", withKey, model.lineCount(),
+                    regress, regress == 0 ? "monotonic" : "OUT-OF-ORDER");
+    }
+
+    // Multi-source merge: load the same file under two source ids and confirm
+    // the merged visible set is fully sorted by (tsKey, append-index) and that
+    // an incremental merge (filterNewLines) preserves that order.
+    {
+        lv::LogModel mm;
+        mm.internSource("A");
+        mm.setCurrentSource(0);
+        auto pa = lv::MakeParser(data);
+        pa->reset();
+        pa->feed(data, mm, /*final=*/true);
+        size_t after1 = mm.lineCount();
+
+        mm.internSource("B");
+        mm.setCurrentSource(1);
+        auto pb = lv::MakeParser(data);
+        pb->reset();
+        pb->feed(data, mm, /*final=*/true);
+        mm.setMerged(true);
+        mm.applyFilter();
+
+        const auto& vis = mm.visible();
+        bool sorted = true;
+        for (size_t i = 1; i < vis.size(); ++i) {
+            const auto& a = mm.line(vis[i - 1]);
+            const auto& b = mm.line(vis[i]);
+            if (a.tsKey > b.tsKey || (a.tsKey == b.tsKey && vis[i - 1] > vis[i])) {
+                sorted = false;
+                break;
+            }
+        }
+        std::printf("\n== merge check ==\n");
+        std::printf("sources=%zu  src0=%u src1=%u  merged lines=%zu  visible=%zu  totalOrder=%s\n",
+                    mm.sources().size(), mm.sources()[0].count, mm.sources()[1].count,
+                    mm.lineCount(), vis.size(), sorted ? "yes" : "NO");
+
+        // Incremental (mirrors the real follow-tail flow): start from an
+        // already-sorted merged baseline (A+B, applyFilter), then append a third
+        // source C via filterNewLines and confirm it equals a full re-sort of the
+        // same three sources line-for-line. (filterNewLines requires the existing
+        // run to be sorted, which applyFilter/MergeFile always guarantee.)
+        auto build3 = [&](bool incremental) {
+            auto m = std::make_unique<lv::LogModel>();
+            for (int s = 0; s < 2; ++s) {  // A + B baseline
+                m->internSource(s == 0 ? "A" : "B");
+                m->setCurrentSource((uint32_t)s);
+                auto p = lv::MakeParser(data);
+                p->reset();
+                p->feed(data, *m, /*final=*/true);
+            }
+            m->setMerged(true);
+            m->applyFilter();
+            size_t base = m->lineCount();
+            m->internSource("C");  // a third source = "tail"
+            m->setCurrentSource(2);
+            auto p = lv::MakeParser(data);
+            p->reset();
+            p->feed(data, *m, /*final=*/true);
+            if (incremental) m->filterNewLines(base);
+            else m->applyFilter();
+            return m;
+        };
+        auto incM = build3(true);
+        auto refM = build3(false);
+        bool incOk = incM->visible() == refM->visible();
+        std::printf("incremental(3-src) visible=%zu (full-resort=%zu) %s\n",
+                    incM->visible().size(), refM->visible().size(), incOk ? "MATCH" : "MISMATCH");
+        (void)after1;
+    }
+
+    // Time-range engine: the head+tail range must bracket the full-parse range
+    // (which we already have from `model`, in parse order = chronological).
+    {
+        std::wstring wpath = std::filesystem::path(argv[1]).wstring();
+        lv::LogTimeRange r = lv::FileTimeRange(wpath);
+        uint64_t fullFirst = 0, fullLast = 0;
+        for (size_t i = 0; i < model.lineCount(); ++i)
+            if (model.line(i).tsKey) { fullFirst = model.line(i).tsKey; break; }
+        for (size_t i = model.lineCount(); i-- > 0;)
+            if (model.line(i).tsKey) { fullLast = model.line(i).tsKey; break; }
+        bool ok = r.valid && r.firstKey == fullFirst && r.lastKey <= fullLast &&
+                  r.firstKey <= r.lastKey;
+        std::printf("\n== time-range engine ==\n");
+        std::printf("range first=%llu last=%llu  full first=%llu last=%llu  %s\n",
+                    (unsigned long long)r.firstKey, (unsigned long long)r.lastKey,
+                    (unsigned long long)fullFirst, (unsigned long long)fullLast,
+                    ok ? "ok" : "CHECK");
+    }
+
+    // Bookmark JSON round-trip: a fully-populated bookmark must serialize and
+    // parse back field-for-field (the persistence path is otherwise GUI-only).
+    {
+        lv::Bookmark b;
+        b.id = "bm_20260531_120000_123";
+        b.name = L"Crash window";
+        b.description = L"two sources, filtered\nmulti-line note";
+        b.created = "2026-05-31 12:00:00";
+        b.sources.push_back({L"C:\\logs\\Pegasus_1.log", 12345, 130000000000LL, false});
+        b.sources.push_back({L"C:\\logs\\Audit_1.log", 6789, 130000000001LL, false});
+        b.top = {L"C:\\logs\\Pegasus_1.log", 4200, 0xABCDEF12u, 0, true};
+        b.hasSelection = true;
+        b.selA = {L"C:\\logs\\Pegasus_1.log", 4200, 0xABCDEF12u, 3, true};
+        b.selB = {L"C:\\logs\\Pegasus_1.log", 4205, 0xABCDEF99u, 17, true};
+        b.searchTerm = "error|warning";
+        b.searchMode = lv::SearchMode::Glob;
+        b.searchCase = true;
+        b.hiddenThreads = {"Worker", "GUI"};
+        b.hiddenTags = {"DEBUG"};
+
+        std::string js = b.ToJson();
+        lv::Bookmark r;
+        bool parsed = lv::Bookmark::FromJson(js, r);
+        bool ok = parsed && r.id == b.id && r.name == b.name && r.description == b.description &&
+                  r.created == b.created && r.sources.size() == b.sources.size() &&
+                  (!r.sources.empty() && r.sources[0].path == b.sources[0].path &&
+                   r.sources[0].size == b.sources[0].size) &&
+                  r.top.srcLineNo == b.top.srcLineNo && r.top.tsKey == b.top.tsKey &&
+                  r.hasSelection == b.hasSelection && r.selB.col == b.selB.col &&
+                  r.searchTerm == b.searchTerm && r.searchMode == b.searchMode &&
+                  r.searchCase == b.searchCase && r.hiddenThreads == b.hiddenThreads &&
+                  r.hiddenTags == b.hiddenTags;
+        std::printf("\n== bookmark round-trip ==\n");
+        std::printf("json bytes=%zu  parsed=%s  fields=%s\n", js.size(), parsed ? "yes" : "NO",
+                    ok ? "MATCH" : "MISMATCH");
     }
 
     std::printf("\n== first %d lines ==\n", dumpLines);
