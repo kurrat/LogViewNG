@@ -6,12 +6,15 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
+#include "app/Annotations.h"
 #include "app/Bookmarks.h"
 #include "app/FilterPanel.h"
 #include "app/GoToBar.h"
@@ -133,6 +136,18 @@ private:
     BmAnchor CaptureAnchor(int visRow, int col) const;
     int ResolveAnchor(const BmAnchor& a) const;  // -> visible row (-1 if none)
 
+    // Per-line annotations (free-text notes). Add/Edit/Remove are reached from the
+    // canvas right-click menu; RebuildAnnotationIndex re-resolves every note's
+    // stored source path to the loaded source ids so the canvas can mark the rows.
+    void ShowLineMenu(int visRow, int screenX, int screenY);
+    void ShowNoteMenu(const std::string& id, int screenX, int screenY);  // Notes-tab right-click
+    void AddNote(int visRow);
+    void EditNote(const std::string& id);
+    void RemoveNote(const std::string& id);
+    void RefreshNotesTab();              // repopulate the Notes list from the store
+    void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
+    const Annotation* AnnotationForRow(int visRow) const;  // note on this line, or null
+
     HWND hwnd_ = nullptr;
     HINSTANCE hinst_ = nullptr;
     HACCEL accel_ = nullptr;
@@ -196,6 +211,11 @@ private:
     // Bookmarks store + the background source-availability worker.
     BookmarkStore bmStore_;
     std::thread bmThread_;
+
+    // Per-line annotations: the on-disk store + the resolved set of annotated
+    // lines (key = uint64_t(srcFileId)<<32 | srcLineNo) handed to the canvas.
+    AnnotationStore annStore_;
+    std::unordered_set<uint64_t> annotatedKeys_;
 };
 
 }  // namespace lv

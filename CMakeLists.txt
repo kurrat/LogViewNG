@@ -53,6 +53,7 @@ target_sources(LogView PRIVATE
   src/app/ResultsView.cpp
   src/app/DetailRender.cpp
   src/app/BookmarkDialog.cpp
+  src/app/Annotations.cpp
   src/app/StatusBar.cpp
   src/view/LogView.cpp
   src/logview.rc
