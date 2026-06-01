@@ -141,12 +141,12 @@
     <a href="#follow"><b>Follow-tail</b><span>Live + auto rotation pickup</span></a>
     <a href="#detail"><b>Detail tab</b><span>Inspect a line, pretty-print XML</span></a>
     <a href="#bookmarks"><b>Bookmarks</b><span>Save &amp; restore investigations</span></a>
+    <a href="#notes"><b>Notes</b><span>Per-line annotations</span></a>
     <a href="#theme"><b>Theme</b><span>Light / dark</span></a>
     <a href="#keys"><b>Keyboard shortcuts</b><span>The full list</span></a>
     <a href="#tags"><b>Tag &amp; style reference</b><span>Markup syntax + named styles</span></a>
     <a href="#syntax"><b>Search syntax reference</b><span>The glob grammar</span></a>
     <a href="#config"><b>Configuration</b><span>Folders &amp; registry</span></a>
-    <a href="#shots"><b>Updating screenshots</b><span>Re-embed images</span></a>
   </nav>
 </section>
 
@@ -405,6 +405,46 @@
   and shareable with a colleague who has the same logs.</div>
 </section>
 
+<!-- =================== NOTES =================== -->
+<section id="notes">
+  <h2><span class="ic">📝</span> Notes (per-line annotations)</h2>
+  <p>A <b>note</b> attaches free-text to a single log line — a lightweight way to mark <i>"this is
+  where the gripper stalls"</i> or leave a reminder for a colleague. Unlike a
+  <a href="#bookmarks">bookmark</a> (which snapshots the whole view), a note is just per-line metadata.</p>
+
+  <h3>Adding &amp; editing</h3>
+  <ul class="tight">
+    <li><b>Right-click any line</b> in the canvas and choose <b>Add note…</b>. A small dialog asks for
+        a name and an optional description.</li>
+    <li>Right-clicking a line that already has a note offers <b>Edit note…</b> and <b>Remove note</b>
+        instead.</li>
+  </ul>
+
+  <h3>On the canvas</h3>
+  <ul class="tight">
+    <li>An annotated line shows a small <b>amber dot</b> in the left edge of the line-number gutter —
+        deliberately just a dot (no row tint) so it never competes with the per-source color bar.</li>
+    <li><b>Hover</b> the noted line and a tooltip shows the note's text, so you can read it without
+        opening anything.</li>
+    <li>The marker is keyed by <b>line identity</b> (source file + source line number + timestamp), so
+        it stays on the right line after the log grows, rotates, or is re-merged.</li>
+  </ul>
+
+  <h3>The Notes tab</h3>
+  <p>The results panel has a <b>Notes</b> tab (alongside Files / Line&nbsp;matches / Bookmarks /
+  Detail) listing every note for the <b>currently-loaded</b> log(s):</p>
+  <ul class="tight">
+    <li><b>Click</b> a row to jump the canvas to that line.</li>
+    <li><b>Right-click</b> a row for <b>Go to line</b>, <b>Edit note…</b> and <b>Remove note</b>.</li>
+    <li>The tab lists only notes whose source is open right now, so it stays relevant on a support
+        machine that accumulates notes across many cases.</li>
+  </ul>
+
+  <div class="note"><b>ℹ️ Note</b> Notes persist as one JSON file each under
+  <code>%LOCALAPPDATA%\Tecan\LogView\annotations</code>. A note whose source log has been gone from
+  disk for more than two weeks is garbage-collected automatically at startup.</div>
+</section>
+
 <!-- =================== THEME =================== -->
 <section id="theme">
   <h2><span class="ic">🌗</span> Theme</h2>
@@ -433,6 +473,7 @@
     <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Go to time</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Add bookmark</td></tr>
     <tr><td class="k">Double-click a line</td><td>Show it in the Detail tab</td></tr>
+    <tr><td class="k">Right-click a line</td><td>Add / edit / remove a note</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+double-click</td><td>Open file / restore bookmark in a new window</td></tr>
   </table>
 </section>
