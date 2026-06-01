@@ -22,6 +22,7 @@ constexpr wchar_t GL_SUN = L'';     // -> switch to light
 constexpr wchar_t GL_MORE = L'';    // overflow
 
 constexpr wchar_t GL_CLOCK = L'';  // go to time (Clock)
+constexpr wchar_t GL_CONDENSE = L'';  // condense repeated (CollapseContent)
 
 COLORREF CR(const Color& c) { return RGB(c.r, c.g, c.b); }
 
@@ -119,6 +120,7 @@ void Toolbar::CreateTips() {
     add(7, L"More — open, save as…, settings");
     add(8, L"Go to time  (Ctrl+G)");
     add(9, L"Search favourites — pick a saved term, or add/remove the current one");
+    add(10, L"Condense repeated lines — fold runs of similar messages");
     UpdateTipRects();
 }
 
@@ -141,6 +143,7 @@ void Toolbar::UpdateTipRects() {
     setr(7, rcOverflow_);
     setr(8, rcGoTime_);
     setr(9, rcFav_);
+    setr(10, rcCondense_);
 }
 
 void Toolbar::BuildFonts() {
@@ -294,10 +297,11 @@ void Toolbar::Layout() {
 
     rcOverflow_ = btnRect(0);
     rcTheme_ = btnRect(1);
-    rcFollow_ = btnRect(2);
-    rcFindFiles_ = btnRect(3);
-    rcFindAll_ = btnRect(4);
-    rcGoTime_ = btnRect(5);
+    rcCondense_ = btnRect(2);
+    rcFollow_ = btnRect(3);
+    rcFindFiles_ = btnRect(4);
+    rcFindAll_ = btnRect(5);
+    rcGoTime_ = btnRect(6);
 
     int searchW = S(440);
     if (searchW > W * 42 / 100) searchW = W * 42 / 100;
@@ -449,6 +453,7 @@ void Toolbar::Paint(HDC hdc) {
     icon(rcFindFiles_, GL_FOLDER, hover_ == H_FINDFILES, false);
     icon(rcGoTime_, GL_CLOCK, hover_ == H_GOTIME, false);
     icon(rcFollow_, GL_PLAY, hover_ == H_FOLLOW, followOn_);
+    icon(rcCondense_, GL_CONDENSE, hover_ == H_CONDENSE, condenseOn_);
     icon(rcTheme_, dark_ ? GL_SUN : GL_MOON, hover_ == H_THEME, false);
     icon(rcOverflow_, GL_MORE, hover_ == H_OVERFLOW, false);
 }
@@ -462,6 +467,7 @@ Toolbar::Hit Toolbar::HitTest(int x, int y) const {
     if (PtInRect(&rcFindFiles_, p)) return H_FINDFILES;
     if (PtInRect(&rcGoTime_, p)) return H_GOTIME;
     if (PtInRect(&rcFollow_, p)) return H_FOLLOW;
+    if (PtInRect(&rcCondense_, p)) return H_CONDENSE;
     if (PtInRect(&rcTheme_, p)) return H_THEME;
     if (PtInRect(&rcOverflow_, p)) return H_OVERFLOW;
     return H_NONE;
@@ -486,6 +492,7 @@ void Toolbar::OnClick(Hit h, int x, int y) {
             break;
         }
         case H_FOLLOW: if (onToggleFollow) onToggleFollow(); break;
+        case H_CONDENSE: if (onToggleCondense) onToggleCondense(); break;
         case H_THEME: if (onToggleTheme) onToggleTheme(); break;
         case H_OVERFLOW: {
             POINT p{rcOverflow_.right, rcOverflow_.bottom + 2};
@@ -526,6 +533,11 @@ void Toolbar::setFile(const std::wstring& leafName, size_t lineCount) {
 
 void Toolbar::setFollow(bool on) {
     followOn_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setCondense(bool on) {
+    condenseOn_ = on;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

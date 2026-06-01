@@ -45,6 +45,7 @@ public:
     // Reflect host state in the chrome.
     void setFile(const std::wstring& leafName, size_t lineCount);
     void setFollow(bool on);
+    void setCondense(bool on);
     void setDark(bool dark);
 
     // Callbacks raised on user actions; the host performs the work.
@@ -52,6 +53,7 @@ public:
     std::function<void()> onFindAll;           // (kept for parity; Ctrl+Enter)
     std::function<void()> onFindInFiles;
     std::function<void()> onToggleFollow;
+    std::function<void()> onToggleCondense;
     std::function<void()> onToggleTheme;
     std::function<void(int screenX, int screenY)> onGoTime;     // open go-to-time popup
     std::function<void(int screenX, int screenY)> onSearchMenu;  // open search-favourites menu
@@ -59,8 +61,8 @@ public:
 
 private:
     enum Hit {
-        H_NONE, H_FAV, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW, H_THEME,
-        H_OVERFLOW
+        H_NONE, H_FAV, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW, H_CONDENSE,
+        H_THEME, H_OVERFLOW
     };
 
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
@@ -94,6 +96,7 @@ private:
     bool regexOn_ = true;     // regex default
     bool caseOn_ = false;
     bool followOn_ = false;
+    bool condenseOn_ = false;
     bool dark_ = false;
 
     Hit hover_ = H_NONE;
@@ -103,7 +106,8 @@ private:
     RECT rcSearch_{};         // the rounded search field
     RECT rcFav_{};            // magnifier + chevron dropdown zone (search favourites)
     RECT rcRegex_{}, rcCase_{};
-    RECT rcFindAll_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{}, rcTheme_{}, rcOverflow_{};
+    RECT rcFindAll_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{}, rcCondense_{}, rcTheme_{},
+        rcOverflow_{};
 };
 
 }  // namespace lv

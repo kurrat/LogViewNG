@@ -446,6 +446,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     toolbar_->onFindAll = [this] { OnFindAll(); };
     toolbar_->onFindInFiles = [this] { OnFindInFiles(); };
     toolbar_->onToggleFollow = [this] { ToggleFollow(); };
+    toolbar_->onToggleCondense = [this] {
+        bool on = !view_->condensing();
+        view_->SetCondense(on);
+        toolbar_->setCondense(on);
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"Condense", REG_SZ,
+                        on ? L"1" : L"0", (DWORD)(2 * sizeof(wchar_t)));
+        if (status_)
+            status_->setText(on ? L"Condensing repeated lines"
+                                : L"Showing all lines");
+    };
     toolbar_->onToggleTheme = [this] { ApplyTheme(!theme_.dark); };
     toolbar_->onGoTime = [this](int x, int y) { ShowGoTo(x, y); };
     toolbar_->onSearchMenu = [this](int x, int y) { ShowSearchMenu(x, y); };
@@ -583,6 +593,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         copyMeta_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"CopyMeta", RRF_RT_REG_SZ,
                                   nullptr, buf, &cb) == ERROR_SUCCESS) && buf[0] == L'1';
         view_->SetCopyMeta(copyMeta_);
+    }
+
+    // Restore the "condense repeated lines" preference (feature #9). Default off.
+    {
+        wchar_t buf[8] = L"";
+        DWORD cb = sizeof(buf);
+        bool on = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"Condense", RRF_RT_REG_SZ,
+                                nullptr, buf, &cb) == ERROR_SUCCESS) && buf[0] == L'1';
+        view_->SetCondense(on);
+        toolbar_->setCondense(on);
     }
 
     LoadConfig();

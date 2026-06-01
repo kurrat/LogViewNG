@@ -130,7 +130,8 @@ size_t PegasusParser::feed(std::string_view data, LogModel& model, bool final) {
             std::string_view nm = after.substr(0, after.find('<'));
             if (nm.size() > 15) nm = nm.substr(0, 15);
             if (!nm.empty()) model.setThreadName(threadId, nm);
-            message = message.substr(0, td);
+            // Keep the tag in the message so the line still shows text instead
+            // of looking blank (Pegasus repeats <threaddef> rows on rotation).
         }
 
         // ---- <logstyledef> : register a style ------------------------

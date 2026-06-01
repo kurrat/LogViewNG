@@ -47,7 +47,7 @@ public:
     // Lighter refresh after a filter toggle: the visible set changed but the
     // columns/data did not, so keep the scroll position (just clamp it). The
     // selection indexes into the visible set, so it is cleared.
-    void OnVisibleChanged() { anchorRow_ = caretRow_ = -1; UpdateScrollBars(); Invalidate(); }
+    void OnVisibleChanged();
 
     // True if the last visible row is currently on screen (used by follow-tail
     // to decide whether to auto-scroll).
@@ -85,23 +85,25 @@ public:
     void SetAnnotations(const std::unordered_set<uint64_t>* a) { annotated_ = a; Invalidate(); }
 
     // Scroll a visible-row index into view and mark it as the current match.
+    // If the row sits inside a collapsed run, that run is auto-expanded first.
     void GoToVisibleRow(int row);
     int currentMatch() const { return currentMatch_; }
-    int topRow() const { return topRow_; }  // first visible-set row on screen
+    int topRow() const;  // first visible-set row on screen (in visible-row space)
+
+    // ---- Condense repeated (feature #9) --------------------------------
+    // Fold runs of >= kMinRun consecutive same-template lines into one summary
+    // row so high-frequency "noise" lines stop burying the real messages.
+    // Default off: when off, display rows are identity with visible rows and the
+    // canvas behaves exactly as before. Persisted by the host.
+    void SetCondense(bool on);
+    bool condensing() const { return condense_; }
 
     // Bookmark capture/restore. Selection is in (visible-row, message UTF-16
     // column) space — the same space a snapshot is later resolved back into.
-    bool GetSelection(int& aRow, int& aCol, int& bRow, int& bCol) const {
-        if (anchorRow_ < 0 || caretRow_ < 0) return false;
-        aRow = anchorRow_; aCol = anchorCol_;
-        bRow = caretRow_;  bCol = caretCol_;
-        return true;
-    }
-    void SetSelection(int aRow, int aCol, int bRow, int bCol) {
-        anchorRow_ = aRow; anchorCol_ = aCol;
-        caretRow_ = bRow;  caretCol_ = bCol;
-        Invalidate();
-    }
+    // Internally the selection lives in display-row space; these convert at the
+    // seam so snapshots stay stable across the condense toggle.
+    bool GetSelection(int& aRow, int& aCol, int& bRow, int& bCol) const;
+    void SetSelection(int aRow, int aCol, int bRow, int bCol);
     void ClearSelection() { anchorRow_ = caretRow_ = -1; Invalidate(); }
     // Scroll so `row` is the first row on screen (top-aligned); clamps to range.
     void ScrollToTopRow(int row);
@@ -145,6 +147,30 @@ private:
     void hitTest(int x, int y, int& row, int& col) const;
     void rowRuns(int visRow, std::vector<Run>& runs) const;  // tokenized message
     int rowPlainLen(int visRow) const;                       // UTF-16 length
+
+    // ---- Condense repeated: display-row layer (feature #9) -------------
+    // A display row maps 1:1 to a screen row. When condensing is off, disp_ is
+    // unused and display rows are identity with model.visible() rows.
+    struct DisplayRow {
+        uint32_t visStart;    // index into model.visible() of the row / run head
+        uint32_t visCount;    // 1 for a normal row; folded line count (period*reps)
+        bool folded;          // true => one summary row standing in for visCount lines
+        uint32_t runHeadLen;  // >0 on the first row of an *expanded* run (caret hint)
+        uint32_t period;      // 1 = single-line run; >1 = repeated multi-line block
+    };
+    void RebuildDisplay();                  // (re)group visible() into disp_
+    int displayCount() const;               // # display rows (== visible().size() when off)
+    void displayRowInfo(int dr, uint32_t& visStart, uint32_t& visCount,
+                        bool& folded, uint32_t& runHeadLen, uint32_t& period) const;
+    // Smallest period p in [1,kMaxPeriod] whose block repeats >=2x at visible row
+    // i, with the repeat count; period 1 with <kMinRun reps counts as "no fold".
+    void detectRepeat(size_t i, size_t n, uint32_t& period, uint32_t& reps);
+    int displayToVisible(int dr) const;     // representative visible-row of a display row
+    int visibleToDisplay(int visRow) const; // display row that contains a visible row
+    uint64_t sigHashOf(uint32_t lineIdx);   // cached per-line signature hash
+    uint64_t runKeyOf(uint32_t lineIdx) const;  // first-line identity for expandedRuns_
+    // Append one visible row's styled message (cols [from,to)) to an export set.
+    void appendExportLine(int visRow, int from, int to, ExportLines& out) const;
     bool hasSelection() const;
     void normalizedSelection(int& r0, int& c0, int& r1, int& c1) const;
     void buildExportRange(int r0, int c0, int r1, int c1, ExportLines& out) const;
@@ -185,8 +211,19 @@ private:
     float xTime_ = 0, wTime_ = 0;
     float xMsg_ = 0;
 
+    // Condense-repeated state (feature #9). topRow_/caretRow_/anchorRow_/
+    // currentMatch_ are display-row indices; they equal visible-row indices when
+    // condense_ is off.
+    bool condense_ = false;
+    static constexpr uint32_t kMinRun = 3;     // fold runs of at least this many lines
+    static constexpr uint32_t kMaxPeriod = 32; // largest repeated-block size we detect
+    static constexpr uint64_t kNoSig = ~0ull;  // "uncomputed" sentinel in sigHash_
+    std::vector<uint64_t> sigHash_;             // per line index (lazily filled)
+    std::unordered_set<uint64_t> expandedRuns_; // runs the user/search has expanded
+    std::vector<DisplayRow> disp_;              // built only while condense_ is on
+
     // Scroll state.
-    int topRow_ = 0;       // index into model.visible()
+    int topRow_ = 0;       // index into the display rows (see condense_)
     int hScrollCols_ = 0;  // first message column shown
     int clientW_ = 0, clientH_ = 0;
     int currentMatch_ = -1;  // visible-row index of the current search match
