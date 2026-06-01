@@ -1,7 +1,7 @@
 # LogView — Analysis/Visualization Roadmap
 
 Eight feature ideas were assessed against the current architecture. Status and
-priority below; the per-feature reasoning follows.
+priority below; the per-feature reasoning follows. (#9 added later — see notes.)
 
 ## Status & decisions
 
@@ -12,6 +12,7 @@ priority below; the per-feature reasoning follows.
 | 2 | Diagrams (severity/tag counts) | M | Low | Planned |
 | 3 | Time visualization (activity/bursts) | M–L | Med | Planned |
 | 7 | Heatmap (time-of-day) | M | Low | Planned |
+| 9 | Condense repeated (collapse noise runs) | S–M | Low | **Done** (Tier A single-line + Tier B blocks) |
 | 4 | Top-N analysis | S→L | Low→Med | Planned |
 | 6 | Log diff (good vs failed run) | L–XL | Med–High | Planned |
 | 5 | Anomaly detection | L–XL | High | Planned (scope first) |
@@ -24,8 +25,11 @@ Decisions made:
 ## Suggested build order
 1. ~~Annotations (#8)~~ ✅ · Multi-filter (#1) · Diagrams (#2)
 2. Dockable analytics panel + chart toolkit · Time-viz (#3) · Heatmap (#7)
-3. Message normalization/templating engine → Top-N (#4) → Log-diff (#6)
+3. Message normalization/templating engine → **Condense-repeated (#9)** → Top-N (#4) → Log-diff (#6)
 4. Anomaly detection (#5), scoped to one concrete heuristic that reuses the above
+
+(#9 is the cheapest, highest-payoff consumer of the normalization layer — a thin
+adjacency collapse can even ship before the full templating engine. See addendum.)
 
 ## Shared building blocks (build once, reuse)
 1. **Dockable analytics panel** + a small Direct2D chart toolkit — underpins #2/#3/#4/#5/#7.
@@ -90,3 +94,163 @@ Highest risk; "anomaly" is undefined and false positives erode trust. Do **not**
 general/ML detection. Pick one concrete heuristic that rides on the others: error-rate spikes
 (#3), rare templated events (#4), silence/gaps (#3), or new-in-this-run vs a reference good
 run (#6).
+
+### 9 — Condense repeated (collapse noise runs)
+**Problem (real, from a customer log):** a single template can dominate a file — e.g.
+~185 000 lines of `GIO, send ICP command 86 4 RDI <*>` with the occasional "real" message
+buried between them. The user effectively sees nothing else and has to hunt. Example run:
+
+```
+8180 : 18.03.2020-00:00:30 : GIO, send ICP command 86 4 RDI 28NKDBKBOH
+8180 : 18.03.2020-00:00:30 : GIO, send ICP command 86 4 RDI 21MKIMCICC
+5380 : 18.03.2020-00:00:30 : GIO, send ICP command 22 4 RDI 28LIDAGC@O
+…
+```
+
+(Here even the thread alternates 8180/5380 and the trailing token is volatile, so plain
+"identical adjacent line" dedup is *not* enough — it must collapse by *template*, ignoring
+the variable tail and optionally the thread.)
+
+**Concept.** Collapse a consecutive run of same-template lines into one **summary row** that
+stays inline in the canvas: e.g. `▸ GIO, send ICP command … ×184 962  (00:00:29–02:14:11)`.
+Expanding restores the run; collapsing is the default. "Real" messages (different template)
+break the run and show normally, so they pop out of the noise. This is *not* filtering —
+nothing is hidden, it's folded, and counts/time-span stay visible.
+
+**Why it's the cheap win.** It's the most immediately useful consumer of the normalization
+layer (shared block #2) and needs no new panel/chart toolkit — it's a fold in the existing
+canvas. Two tiers:
+- **Tier A (ship first):** mask volatile tokens (numbers, hex, the `…@D`-style codes,
+  optionally thread) → signature; fold maximal adjacent runs with equal signature whose count
+  exceeds a threshold. O(n) single pass, streaming-friendly (works during follow-tail).
+- **Tier B:** use the Top-N/Drain templates (#4) as the signature source, and let the user
+  pick *which* templates auto-condense (a "mute this pattern" affordance from a noisy line or
+  from the Top-N list). M:N "noisy template" management.
+
+**Implementation surface.** A fold layer over `model.visible()`: a parallel "display run"
+index (run start, length, signature, count, first/last tsKey) computed after `applyFilter()`
+and incrementally after `filterNewLines()`. The canvas already virtualizes viewport lines, so
+it renders display rows (line or summary) instead of raw `visible[]` entries; selection/copy
+need run-aware expansion. Interacts with merge (signature compare should ignore srcFileId but
+the summary can note multiple sources) and with tail (a growing trailing run just bumps its
+count). Right-click a summary → Expand / Expand all of this template / Keep expanded.
+
+**Decision knobs:** which tokens to mask (reuse the shared normalizer), whether thread is part
+of the signature, min run length to fold, and whether folding is on by default or a toolbar
+toggle.
+
+**Complication — multi-line repeated blocks (the harder, real case).** The repeating noise is
+often not one template but a whole **cycle of lines** (a polling/handshake loop) repeated as a
+unit, e.g. (one cycle, masked):
+
+```
+serial port 17: OUT [6] ch:bs{0D} Status?
+serial port 17: IN  [6] bs{20}<*>{0D}
+serial port 17: OUT [6] ch:bw{0D} Warning?
+serial port 17: IN  [6] bw{20}<*>{0D}
+WarningRegister: [MTP not loaded on handler/shovel]
+Status: [BUSY] [WARNING]
+serial port 17: OUT [6] ch:ba{0D} get current action
+serial port 17: IN  [6] ba{20}<*>{0D}
+MoveRegister: <empty>
+VOID
+```
+
+…then the whole block repeats. Note (a) lines within the cycle differ between iterations (the
+`IN … <*>` payloads), so block matching must run on **template ids, not raw text** — single-line
+masking is a prerequisite; and (b) the `GIO, send ICP command …` lines are **interleaved**
+through the block, almost certainly from a *different thread*, so adjacency in the merged view is
+broken.
+
+**Reframing that makes it tractable.** Map each line → template id (the same normalizer/Drain as
+Tier A / #4). The log becomes a *string of symbols*; then:
+- **Single-line run** = run of one repeated symbol (Tier A, already covered).
+- **Repeated block** = a **tandem repeat** (period-`p` substring repeated `k×`) in the symbol
+  string. Detection options:
+  - *Cheap online:* ring buffer of the last `N` template ids; for candidate periods `p = 1…Pmax`
+    (cap `Pmax`, e.g. ≤ 64), test whether the stream equals its own copy shifted by `p` for ≥ `k`
+    periods → emit a "loop ×k" fold. Bounded `Pmax` keeps it O(n·Pmax), streaming-friendly.
+  - *Offline/exact:* suffix automaton or suffix array + LCP over the symbol string to find maximal
+    repeats; heavier, only if the cheap detector proves inadequate.
+- **Interleaving:** detect periodicity **per thread (or per source) stream**, not on the merged
+  interleave — splitting by thread separates the `GIO` poller from the `serial port 17` cycle so
+  each loop is clean. Render the fold back in the merged canvas spanning the block's line range.
+
+**Fold UI for blocks:** `▸ [loop · 10 lines] ×320  (00:00:29–02:14:11)`, expand → show one
+representative cycle (or all). This is a meaningful complexity bump over single-line folding —
+likely a Tier-B/later increment; ship single-line condense first, add block detection after the
+template engine (#4) exists.
+
+**Tier B — built (2026-06-01).** Multi-line block/loop folding, as a clean generalization of
+Tier A: `visible()` is treated as a string of signature symbols and `detectRepeat()` finds, at
+each row, the *smallest* period `p∈[1,kMaxPeriod=32]` whose block repeats ≥2× (a tandem repeat).
+`p==1` is the Tier-A single-line run; `p>1` is a repeated block. A block fold is one summary row
+(`▸ [P lines] ×R  <first template> …  (ts0–ts1)`) with `visCount = p·reps`; click expands to all
+underlying lines, ▾ collapses. No new toggle, no model/search/bookmark changes — only
+`RebuildDisplay`/`DisplayRow.period` and the summary label. Detection is O(n·kMaxPeriod) and the
+dominant 185k-identical-line case stays O(n) (p=1 wins immediately). Validated headlessly on a
+reconstruction of the customer's serial-port cycle (10-line cycle ×50 → one block summary). The
+interleaving caveat (unrelated lines *between* cycles) is moot for the contiguous case; a stray
+line simply ends the repeat (same as Tier A). Sample: `log-samples/Pegasus_noisy-block_*.log`.
+
+**Tier A — built (2026-06-01).** Single-line condense shipped behind a toolbar toggle
+(CollapseContent glyph, persisted at `HKCU\…\LogView\Condense`, default off). New shared
+`src/model/Signature.h` (`MsgSignatureHash`/`MsgSignatureText`: mask digit-bearing tokens to
+`<*>`) is the foundation Drain/#4 will reuse. The fold lives entirely in `LogView` as a
+*display-row* layer (`disp_`, `expandedRuns_`, `RebuildDisplay`) so `LogModel`/search/bookmarks
+were untouched; topRow/selection/goto convert display↔visible at the seam. Click a summary to
+expand; ▾ caret to re-collapse; search/go-to auto-expands the containing run; copy of a folded
+run yields all underlying lines. Test sample: `log-samples/Pegasus_noisy-gio_*.log`.
+
+## Addendum — similarity & grouping techniques (exploration)
+
+Captured from a design discussion on how to power Top-N (#4), Condense-repeated (#9), Log-diff
+(#6), and a possible "find similar lines" search. **No decision yet — this records the option
+space and the recommended direction.**
+
+**Key insight.** Tecan/instrument log lines are not prose — they're `printf`-style *templates*
+(fixed text + variable parameters). So "similar" almost always means **same template, different
+parameters**, which collapses the problem into *log template mining* — far smaller and more
+robust than general text-retrieval/NLP. Build for that, don't fight it with generic IR.
+
+**Tiers, cheapest → heaviest:**
+- **Tier 0 — Mask & hash.** Regex-replace volatile tokens (numbers, hex/CRC, GUIDs, IPs, paths,
+  barcodes, well coords, durations, quoted strings) → the masked string is the group key; hash +
+  count → Top-N. O(n), streaming. Timestamp/thread are already split into columns so they're out
+  of the message. Brittle at template boundaries (variable-length lists split into groups).
+- **Tier 1 — Drain (recommended).** The de-facto online log parser: fixed-depth tree keyed by
+  token count then leading tokens, matched within a leaf by token similarity threshold; emits
+  `<*>` templates and merges Tier-0's brittle cases. **Online/streaming → fits `feed()` +
+  follow-tail; no training, no model, no deps → a few hundred lines of STL C++ → stays
+  standalone.** Top accuracy *and* speed on the LogPai logparser benchmarks. Cousins: **Spell**
+  (LCS, streaming), **SLCT/LogMine** (offline frequent-token).
+- **Tier 2 — Fingerprints for graded "find similar".** Drain gives exact-bucket membership; for a
+  ranked "lines like this one" use a distance:
+  - **SimHash** (Charikar): 64-bit fingerprint/line, similar ⇒ small Hamming distance. 8 bytes/line,
+    "find similar" = sort by `popcount(xor)`. Tiny footprint — ideal for a desktop viewer.
+  - **MinHash + LSH:** estimate Jaccard over token shingles, bucket near-dups without all-pairs.
+    More machinery; worth it only for whole-file near-dup clustering at scale.
+  - **Token Jaccard / normalized edit distance:** simplest one-off score; prefilter by cluster or
+    token-count to avoid O(n²).
+- **Tier 3 — TF-IDF / vector space.** Classic IR, cosine sim. For templated logs it mostly
+  rediscovers what masking gives. Skippable.
+- **Tier 4 — Embeddings (semantic).** Small sentence model (e.g. all-MiniLM-L6-v2, ~22M) gives true
+  semantics ("failed" ≈ "error"), but **breaks the statically-linked / system-DLLs-only property**
+  (needs ONNX Runtime / llama.cpp + a model, tens of MB, latency) and buys little on templated
+  machine logs. **Explicitly rejected for this app.** Cheap fake middle-ground if ever wanted:
+  char n-gram **feature hashing** → fixed-dim vector (pseudo-embeddings, no model).
+
+**Recommendation.** Drain (Tier 1) for grouping, sharing a masking layer (Tier 0) exposed as the
+"skeleton" key; per-line **cluster id (free)** or **SimHash (8 B)** for ranked similarity (Tier 2).
+Small, dependency-free, streaming-compatible, true to the standalone ethos.
+
+**Fit with this codebase.** One shared pipeline serves all four features: (1) a normalizer hanging
+off the existing `Tokenizer` (it already knows tag/value structure — mask `value` runs, keep tag
+skeletons); (2) Drain on top → Top-N panel, clusters clickable to filter the canvas; (3) per-line
+cluster id (or SimHash) → "find similar" as a line context action reusing the results line-match
+list; (4) Condense-repeated (#9) folds adjacent same-signature runs. Free pivots from existing
+axes: Top-N per thread / per tag / per source.
+
+**Open question / honest test:** are there cases where two lines are "similar" in a way a human
+cares about but that *don't* share a code template? On instrument logs that's rare — which is why
+the small approach should win. Revisit only if real counter-examples show up.

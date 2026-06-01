@@ -132,6 +132,7 @@
   <nav class="toc">
     <a href="#opening"><b>Opening logs</b><span>Open, drag &amp; drop, command line</span></a>
     <a href="#canvas"><b>The log canvas</b><span>Colors, columns, selection, copy</span></a>
+    <a href="#condense"><b>Condense repeated</b><span>Fold noise runs &amp; loops</span></a>
     <a href="#search"><b>Searching</b><span>Regex / glob, find-all, favourites</span></a>
     <a href="#findfiles"><b>Find in files</b><span>Recursive folder search</span></a>
     <a href="#filter"><b>Filtering</b><span>Sources, threads, tags</span></a>
@@ -203,6 +204,55 @@
   </ul>
   <div class="tip"><b>💡 Tip</b> Turn on <code>⋯ → Copy with line# / thread / timestamp</code> to
   prepend the metadata columns to copied lines — handy when pasting an excerpt into a ticket.</div>
+</section>
+
+<!-- =================== CONDENSE =================== -->
+<section id="condense">
+  <h2><span class="ic">🗜️</span> Condense repeated lines</h2>
+  <p>Some logs are dominated by high-frequency <b>noise</b> — thousands of near-identical poll /
+  command lines that bury the messages you actually care about. <b>Condense repeated</b> folds those
+  runs into a single, expandable <b>summary row</b> so the real events surface. It is
+  <i>folding, not filtering</i>: nothing is removed, the count and time span stay visible, and any run
+  expands on demand.</p>
+
+  <p>Toggle it from the <b>Condense</b> button on the toolbar (the collapse icon, beside follow /
+  theme). It is <b>off by default</b>, and the choice persists in
+  <code>HKCU\Software\Tecan\LogView</code>.</p>
+
+  <h3>What gets folded</h3>
+  <ul class="tight">
+    <li><b>Single-line runs</b> — consecutive lines that are the <i>same kind</i> of message collapse
+        to one row: <code>▸ &lt;template&gt;  ×N  (first – last time)</code>.</li>
+    <li><b>Repeated blocks / loops</b> — a whole multi-line cycle that repeats (e.g. a device polling
+        handshake) folds as a block:
+        <code>▸ [P lines] ×R  &lt;first line&gt; …  (first – last time)</code>, where <i>P</i> is the
+        cycle length and <i>R</i> the number of repetitions.</li>
+  </ul>
+  <p>Two lines count as the “same kind” once their <b>variable parts are masked</b> — numbers, ids,
+  hex and similar tokens become <code>&lt;*&gt;</code>. So
+  <code>GIO, send ICP command 86 4 RDI 28NK…</code> and
+  <code>GIO, send ICP command 22 4 RDI 21MK…</code> both reduce to
+  <code>GIO, send ICP command &lt;*&gt; &lt;*&gt; RDI &lt;*&gt;</code> and fold together — even across
+  different threads.</p>
+
+  <h3>Working with folds</h3>
+  <ul class="tight">
+    <li><b>Click</b> a summary row to <b>expand</b> it; a <b>▾</b> caret on the first line of an
+        expanded run collapses it again.</li>
+    <li><b>Search, Go to time and bookmark restore auto-expand</b> the run a target lands in, so the
+        real matched line is always shown and highlighted in place.</li>
+    <li><b>Copy</b> (and <kbd>Ctrl</kbd>+<kbd>A</kbd> Select-All) of a folded run yields <b>all</b> the
+        underlying lines, so an excerpt you paste never silently drops the hidden ones.</li>
+  </ul>
+
+  <figure>
+    <img src="" alt="condense">
+    <figcaption>A noisy run folded to one summary row — click to expand.</figcaption>
+  </figure>
+
+  <div class="tip"><b>💡 Best practice</b> Leave it off for normal reading; flip it on when a log is
+  “all noise” (continuous device polling, serial handshakes) to make the occasional real event pop
+  out. Pair it with <a href="#filter">thread filtering</a> when one device is the noisy one.</div>
 </section>
 
 <!-- =================== SEARCH =================== -->
@@ -561,6 +611,7 @@
     <tr><td><code>AutoLoadNow</code></td><td>Auto-load latest logs at startup (on/off)</td></tr>
     <tr><td><code>SearchFavourites</code></td><td>Your saved search terms</td></tr>
     <tr><td><code>ResultsHeight</code></td><td>Height of the results panel</td></tr>
+    <tr><td><code>Condense</code></td><td>Fold repeated lines on/off</td></tr>
     <tr><td>theme</td><td>Light / dark choice</td></tr>
   </table>
   <h3>First-run folder auto-detection</h3>

@@ -12,6 +12,7 @@
 
 #include "export/ClipboardExport.h"
 #include "model/LogModel.h"
+#include "model/Signature.h"
 #include "parse/Tokenizer.h"
 #include "search/Search.h"
 #include "view/SourceColors.h"
@@ -163,10 +164,15 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
             if (!OnScrollbarDown(x, y)) {
                 SetFocus(hwnd_);
-                OnLButtonDown(x, y);  // place the caret/anchor on the row too
                 int row = 0, col = 0;
                 hitTest(x, y, row, col);
-                if (onShowDetail && !model_.visible().empty()) onShowDetail(row);
+                // A double-click on a folded summary row just expands it (handled
+                // by OnLButtonDown) — don't also open the Detail tab.
+                bool wasFolded =
+                    condense_ && row >= 0 && row < (int)disp_.size() && disp_[row].folded;
+                OnLButtonDown(x, y);  // place the caret/anchor (or expand the run)
+                if (!wasFolded && onShowDetail && !model_.visible().empty())
+                    onShowDetail(displayToVisible(row));
             }
             return 0;
         }
@@ -181,7 +187,7 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 hitTest(x, y, row, col);
                 POINT p{x, y};
                 ClientToScreen(hwnd_, &p);
-                onLineContextMenu(row, p.x, p.y);
+                onLineContextMenu(displayToVisible(row), p.x, p.y);
             }
             return 0;
         }
@@ -302,25 +308,182 @@ void LogView::RecomputeColumns() {
     xMsg_ = xTime_ + wTime_ + pad;
 }
 
+// ---- Condense repeated: display-row layer (feature #9) ---------------------
+
+uint64_t LogView::sigHashOf(uint32_t lineIdx) {
+    if (lineIdx >= sigHash_.size()) sigHash_.resize(model_.lineCount(), kNoSig);
+    uint64_t& h = sigHash_[lineIdx];
+    if (h == kNoSig) {
+        h = MsgSignatureHash(model_.msg(model_.line(lineIdx)));
+        if (h == kNoSig) h = 0;  // keep the sentinel free
+    }
+    return h;
+}
+
+uint64_t LogView::runKeyOf(uint32_t lineIdx) const {
+    const LogLine& l = model_.line(lineIdx);
+    return ((uint64_t)l.srcFileId << 32) | l.srcLineNo;
+}
+
+// Find the smallest period p (1..kMaxPeriod) whose block of p signatures repeats
+// consecutively at visible row i, and how many times. Treats visible() as a string
+// of signature symbols and looks for a tandem repeat. period 1 covers Tier A
+// (a run of identical lines); period >1 is a repeated multi-line block (Tier B).
+// Returns period=1, reps=1 when nothing worth folding starts here.
+void LogView::detectRepeat(size_t i, size_t n, uint32_t& period, uint32_t& reps) {
+    const auto& vis = model_.visible();
+    auto blockEqual = [&](size_t a, size_t b, uint32_t p) {
+        for (uint32_t m = 0; m < p; ++m)
+            if (sigHashOf(vis[a + m]) != sigHashOf(vis[b + m])) return false;
+        return true;
+    };
+    uint32_t maxP = (uint32_t)std::min<size_t>(kMaxPeriod, (n - i) / 2);
+    for (uint32_t p = 1; p <= maxP; ++p) {
+        uint32_t r = 1;
+        while (i + (size_t)(r + 1) * p <= n && blockEqual(i, i + (size_t)r * p, p)) ++r;
+        // A repeat must occur at least twice and cover at least kMinRun lines. The
+        // smallest period wins (so AAAA folds as p=1 ×4, not p=2 ×2).
+        if (r >= 2 && p * r >= kMinRun) {
+            period = p;
+            reps = r;
+            return;
+        }
+    }
+    period = 1;
+    reps = 1;
+}
+
+// Group model.visible() into single rows + folded runs/blocks. A fold collapses
+// period*reps lines into one summary row, unless the user/search expanded it (then
+// each line gets its own row and the head carries runHeadLen for the collapse caret).
+void LogView::RebuildDisplay() {
+    disp_.clear();
+    if (!condense_) return;
+    const auto& vis = model_.visible();
+    size_t n = vis.size();
+    if (sigHash_.size() < model_.lineCount()) sigHash_.resize(model_.lineCount(), kNoSig);
+
+    size_t i = 0;
+    while (i < n) {
+        uint32_t period = 1, reps = 1;
+        detectRepeat(i, n, period, reps);
+        uint32_t foldLen = period * reps;
+        if (reps >= 2 && foldLen >= kMinRun) {
+            bool expanded = expandedRuns_.count(runKeyOf(vis[i])) != 0;
+            if (expanded) {
+                disp_.push_back({(uint32_t)i, 1, false, foldLen, period});  // head + caret
+                for (uint32_t k = 1; k < foldLen; ++k)
+                    disp_.push_back({(uint32_t)i + k, 1, false, 0, 1});
+            } else {
+                disp_.push_back({(uint32_t)i, foldLen, true, 0, period});   // folded summary
+            }
+            i += foldLen;
+        } else {
+            disp_.push_back({(uint32_t)i, 1, false, 0, 1});
+            ++i;
+        }
+    }
+}
+
+int LogView::displayCount() const {
+    return condense_ ? (int)disp_.size() : (int)model_.visible().size();
+}
+
+void LogView::displayRowInfo(int dr, uint32_t& visStart, uint32_t& visCount,
+                             bool& folded, uint32_t& runHeadLen, uint32_t& period) const {
+    if (!condense_ || dr < 0 || dr >= (int)disp_.size()) {
+        visStart = (uint32_t)std::max(0, dr);
+        visCount = 1;
+        folded = false;
+        runHeadLen = 0;
+        period = 1;
+        return;
+    }
+    const DisplayRow& d = disp_[dr];
+    visStart = d.visStart;
+    visCount = d.visCount;
+    folded = d.folded;
+    runHeadLen = d.runHeadLen;
+    period = d.period;
+}
+
+int LogView::displayToVisible(int dr) const {
+    if (!condense_) return dr;
+    if (dr < 0 || dr >= (int)disp_.size()) return 0;
+    return (int)disp_[dr].visStart;
+}
+
+int LogView::visibleToDisplay(int visRow) const {
+    if (!condense_) return visRow;
+    if (disp_.empty()) return 0;
+    // disp_ is sorted by visStart and tiles [0, visible().size()); find the last
+    // entry whose visStart <= visRow.
+    int lo = 0, hi = (int)disp_.size() - 1, ans = 0;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if ((int)disp_[mid].visStart <= visRow) { ans = mid; lo = mid + 1; }
+        else hi = mid - 1;
+    }
+    return ans;
+}
+
+void LogView::SetCondense(bool on) {
+    if (condense_ == on) return;
+    int visTop = displayToVisible(topRow_);  // remember in visible space (old state)
+    condense_ = on;
+    anchorRow_ = caretRow_ = -1;  // selection space changes
+    currentMatch_ = -1;
+    RebuildDisplay();
+    topRow_ = visibleToDisplay(visTop);  // restore the same top line in the new space
+    UpdateScrollBars();
+    Invalidate();
+}
+
+int LogView::topRow() const { return displayToVisible(topRow_); }
+
+void LogView::OnVisibleChanged() {
+    anchorRow_ = caretRow_ = -1;
+    RebuildDisplay();
+    UpdateScrollBars();
+    Invalidate();
+}
+
+bool LogView::GetSelection(int& aRow, int& aCol, int& bRow, int& bCol) const {
+    if (anchorRow_ < 0 || caretRow_ < 0) return false;
+    aRow = displayToVisible(anchorRow_); aCol = anchorCol_;
+    bRow = displayToVisible(caretRow_);  bCol = caretCol_;
+    return true;
+}
+
+void LogView::SetSelection(int aRow, int aCol, int bRow, int bCol) {
+    anchorRow_ = visibleToDisplay(aRow); anchorCol_ = aCol;
+    caretRow_ = visibleToDisplay(bRow);  caretCol_ = bCol;
+    Invalidate();
+}
+
 void LogView::OnModelChanged() {
     RecomputeColumns();
     topRow_ = 0;
     hScrollCols_ = 0;
     currentMatch_ = -1;
     anchorRow_ = caretRow_ = -1;
+    sigHash_.clear();        // line indices are reused after a reload
+    expandedRuns_.clear();
+    RebuildDisplay();
     UpdateScrollBars();
     Invalidate();
 }
 
 bool LogView::isAtBottom() const {
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     int maxTop = std::max(0, total - visibleRows());
     return topRow_ >= maxTop;
 }
 
 void LogView::OnLinesAppended(bool scrollToBottom) {
     RecomputeColumns();  // tailing a growing log / adding a source can widen columns
-    int total = (int)model_.visible().size();
+    RebuildDisplay();    // fold the freshly appended tail (no-op when condense off)
+    int total = displayCount();
     int maxTop = std::max(0, total - visibleRows());
     if (scrollToBottom) topRow_ = maxTop;
     UpdateScrollBars();
@@ -330,23 +493,34 @@ void LogView::OnLinesAppended(bool scrollToBottom) {
 void LogView::GoToVisibleRow(int row) {
     int total = (int)model_.visible().size();
     if (row < 0 || row >= total) return;
-    currentMatch_ = row;
+    // If the target line sits inside a collapsed run, expand that run so the real
+    // line shows and can be highlighted in place.
+    if (condense_) {
+        int dr = visibleToDisplay(row);
+        if (dr >= 0 && dr < (int)disp_.size() && disp_[dr].folded) {
+            expandedRuns_.insert(runKeyOf(model_.visible()[disp_[dr].visStart]));
+            RebuildDisplay();
+        }
+    }
+    int drow = visibleToDisplay(row);
+    currentMatch_ = drow;
     int rows = visibleRows();
-    if (row < topRow_ || row >= topRow_ + rows) {
-        topRow_ = std::clamp(row - rows / 3, 0, std::max(0, total - rows));
+    int dtotal = displayCount();
+    if (drow < topRow_ || drow >= topRow_ + rows) {
+        topRow_ = std::clamp(drow - rows / 3, 0, std::max(0, dtotal - rows));
         UpdateScrollBars();
     }
     Invalidate();
 }
 
 void LogView::ScrollToTopRow(int row) {
-    int total = (int)model_.visible().size();
-    if (total == 0) return;
+    if (displayCount() == 0) return;
+    int drow = visibleToDisplay(row);
     // Deliberate jump (e.g. bookmark restore): put the requested line *exactly* at
     // the top. Unlike normal scrolling we clamp to total-1 (not total-rows) so a
     // line in the last screenful still reaches the top (blank rows below) instead
     // of landing a page-worth short — the bookmark must restore the exact line.
-    topRow_ = std::clamp(row, 0, std::max(0, total - 1));
+    topRow_ = std::clamp(drow, 0, std::max(0, displayCount() - 1));
     UpdateScrollBars();
     Invalidate();
 }
@@ -354,7 +528,7 @@ void LogView::ScrollToTopRow(int row) {
 // Recompute which scrollbars are needed, the content area, the clamped scroll
 // positions, and the track/thumb rectangles. No native scrollbars are involved.
 void LogView::UpdateScrollBars() {
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     int cols = (int)model_.maxLineLength();
     auto rowsFit = [&](int h) { return std::max(1, (int)std::floor(h / lineH_)); };
     auto colsFit = [&](int w) {
@@ -412,7 +586,7 @@ bool LogView::OnScrollbarDown(int x, int y) {
             sbDragOff_ = y - vThumb_.top;
             SetCapture(hwnd_);
         } else {  // page toward the click
-            int rows = visibleRows(), total = (int)model_.visible().size();
+            int rows = visibleRows(), total = displayCount();
             int maxTop = std::max(0, total - rows);
             topRow_ = std::clamp(y < vThumb_.top ? topRow_ - rows : topRow_ + rows, 0, maxTop);
             UpdateScrollBars();
@@ -442,7 +616,7 @@ bool LogView::OnScrollbarDown(int x, int y) {
 
 bool LogView::OnScrollbarDrag(int x, int y) {
     if (sbDrag_ == 1) {
-        int total = (int)model_.visible().size(), rows = visibleRows();
+        int total = displayCount(), rows = visibleRows();
         int maxTop = std::max(0, total - rows);
         int thumbH = vThumb_.bottom - vThumb_.top;
         int span = contentH_ - thumbH;
@@ -471,7 +645,7 @@ bool LogView::OnScrollbarDrag(int x, int y) {
 
 void LogView::OnMouseWheel(int delta) {
     int rows = visibleRows();
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     int maxTop = std::max(0, total - rows);
     int step = 3 * (delta / WHEEL_DELTA);
     int pos = std::clamp(topRow_ - step, 0, maxTop);
@@ -510,14 +684,18 @@ void LogView::OnPaint() {
 
     const auto& vis = model_.visible();
     int rows = visibleRows();
+    int total = displayCount();
     std::vector<Run> runs;
     std::string plainMsg;                          // displayed (tag-stripped) text, for hit marks
     std::vector<std::pair<int, int>> matchRanges;  // [startCol,endCol) hits in plainMsg
 
-    for (int r = 0; r <= rows && topRow_ + r < (int)vis.size(); ++r) {
-        const LogLine& l = model_.line(vis[topRow_ + r]);
+    for (int r = 0; r <= rows && topRow_ + r < total; ++r) {
+        int dr = topRow_ + r;
+        uint32_t vStart, vCount; bool folded; uint32_t runHeadLen, period;
+        displayRowInfo(dr, vStart, vCount, folded, runHeadLen, period);
+        const LogLine& l = model_.line(vis[vStart]);
         float y = r * lineH_;
-        int absRow = topRow_ + r;
+        int absRow = dr;
         float xBand = xMsg_ - cellW_ * 0.5f;
 
         // Subtle zebra striping on alternate rows (message band only).
@@ -531,6 +709,41 @@ void LogView::OnPaint() {
         if (gutterBarW_ > 0)
             rt_->FillRectangle(D2D1::RectF(0, y, gutterBarW_, y + lineH_),
                                Brush(SourceColor(l.srcFileId)));
+
+        // Condensed run: one summary row standing in for vCount folded lines.
+        // Show the masked template, the count, and the run's time span, then skip
+        // the per-line drawing below.
+        if (folded) {
+            rt_->FillRectangle(D2D1::RectF(xBand, y, (float)contentW_, y + lineH_),
+                               Brush(theme_.accentWeak));
+            wchar_t no[16];
+            swprintf(no, 16, L"%u", l.srcLineNo);
+            DrawColumnText(fmt_[0], theme_.lineNo, xLineNo_, y, wLineNo_, no, true);
+
+            const LogLine& last = model_.line(vis[vStart + vCount - 1]);
+            std::wstring sig = Widen(MsgSignatureText(model_.msg(l)));
+            std::wstring span = L"   (" + Widen(model_.ts(l)) + L" \x2013 " +
+                                Widen(model_.ts(last)) + L")";
+            wchar_t cnt[48];
+            std::wstring summary;
+            if (period > 1) {
+                // Repeated multi-line block: "[P lines] ×R  <first line> …"
+                swprintf(cnt, 48, L"[%u lines] \x00D7%u   ", period, vCount / period);
+                summary = L"\x25B8 " + std::wstring(cnt) + sig + L" \x2026" + span;
+            } else {
+                // Single-line run: "<template>  ×N"
+                swprintf(cnt, 48, L"  \x00D7%u", vCount);  // " ×N"
+                summary = L"\x25B8 " + sig + cnt + span;
+            }
+            rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, (float)contentW_, y + lineH_),
+                                     D2D1_ANTIALIAS_MODE_ALIASED);
+            float fx = xMsg_ - hScrollCols_ * cellW_;
+            rt_->DrawText(summary.data(), (UINT32)summary.size(), fmt_[2],  // italic
+                          D2D1::RectF(fx, y, (float)contentW_, y + lineH_), Brush(theme_.meta),
+                          D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            rt_->PopAxisAlignedClip();
+            continue;
+        }
 
         // Current search-match row: a gentle accent tint + a left accent bar
         // (replaces the old full-row outline; matches the mockup "current line").
@@ -569,6 +782,16 @@ void LogView::OnPaint() {
         DrawColumnText(fmt_[0], theme_.meta, xThread_, y, wThread_,
                        ElideMiddle(Widen(model_.threadName(l.threadId)), threadCells_), false);
         DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(model_.ts(l)), false);
+
+        // First row of an expanded run: a ▾ caret in the pad gap before the
+        // message so the run can be collapsed again (click zone handled in
+        // OnLButtonDown).
+        if (runHeadLen > 0) {
+            const wchar_t caret = L'\x25BE';
+            rt_->DrawText(&caret, 1, fmt_[0],
+                          D2D1::RectF(xMsg_ - cellW_ * 1.4f, y, xMsg_, y + lineH_),
+                          Brush(theme_.accent), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
 
         // Message area: tokenized, colored runs, horizontally scrolled + clipped.
         rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, (float)contentW_, y + lineH_),
@@ -622,7 +845,7 @@ void LogView::OnPaint() {
         if (hasSelection()) {
             int r0, c0, r1, c1;
             normalizedSelection(r0, c0, r1, c1);
-            int vr = topRow_ + r;
+            int vr = dr;
             if (vr >= r0 && vr <= r1) {
                 int from = (vr == r0) ? c0 : 0;
                 int to = (vr == r1) ? c1 : plainCells;
@@ -719,16 +942,17 @@ int LogView::rowPlainLen(int visRow) const {
 }
 
 void LogView::hitTest(int x, int y, int& row, int& col) const {
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     if (total == 0) { row = 0; col = 0; return; }
     // Clamp y into the client area so a drag that leaves the window selects to
-    // the last *visible* row, not the last row of the whole file.
+    // the last *visible* row, not the last row of the whole file. `row` is a
+    // display-row index.
     int cy = std::clamp(y, 0, std::max(0, contentH_ - 1));
     row = std::clamp(topRow_ + (int)std::floor(cy / lineH_), 0, total - 1);
     int c = 0;
     if (x >= xMsg_)
         c = (int)std::floor((x - xMsg_) / cellW_ + 0.5f) + hScrollCols_;
-    col = std::clamp(c, 0, rowPlainLen(row));
+    col = std::clamp(c, 0, rowPlainLen(displayToVisible(row)));
 }
 
 bool LogView::hasSelection() const {
@@ -744,11 +968,33 @@ void LogView::normalizedSelection(int& r0, int& c0, int& r1, int& c1) const {
 }
 
 void LogView::OnLButtonDown(int x, int y) {
+    int row = 0, col = 0;
+    hitTest(x, y, row, col);
+
+    // Condense: a click on a folded summary row expands it; a click in the caret
+    // zone of an expanded run head collapses it again. Neither starts a selection.
+    if (condense_ && row >= 0 && row < (int)disp_.size()) {
+        const DisplayRow& d = disp_[row];
+        if (d.folded) {
+            expandedRuns_.insert(runKeyOf(model_.visible()[d.visStart]));
+            RebuildDisplay();
+            UpdateScrollBars();
+            Invalidate();
+            return;
+        }
+        if (d.runHeadLen > 0 && x < xMsg_) {  // the ▾ caret pad gap
+            expandedRuns_.erase(runKeyOf(model_.visible()[d.visStart]));
+            RebuildDisplay();
+            UpdateScrollBars();
+            Invalidate();
+            return;
+        }
+    }
+
     SetCapture(hwnd_);
     selecting_ = true;
-    hitTest(x, y, anchorRow_, anchorCol_);
-    caretRow_ = anchorRow_;
-    caretCol_ = anchorCol_;
+    anchorRow_ = caretRow_ = row;
+    anchorCol_ = caretCol_ = col;
     Invalidate();
 }
 
@@ -765,7 +1011,7 @@ void LogView::OnMouseMove(int x, int y) {
     }
     // Auto-scroll when dragging past the top/bottom edge so the selection can
     // extend beyond the current viewport.
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     int maxTop = std::max(0, total - visibleRows());
     if (y < 0 && topRow_ > 0) {
         topRow_ = std::max(0, topRow_ - 1);
@@ -822,13 +1068,16 @@ void LogView::UpdateHoverTip(int x, int y) {
     if (!tip_ || !annotated_ || !noteTextForRow) { HideTip(); return; }
 
     // Only over the content area (not the scrollbar gutters) and over a real row.
-    int total = (int)model_.visible().size();
+    // `row` is a display-row index; convert to a visible row for the annotation
+    // lookup and the host callback.
+    int total = displayCount();
     int row = (x >= 0 && x < contentW_ && y >= 0 && y < contentH_)
                   ? topRow_ + (int)std::floor(y / lineH_)
                   : -1;
     if (row < 0 || row >= total) { HideTip(); return; }
+    int visRow = displayToVisible(row);
 
-    const LogLine& l = model_.line(model_.visible()[row]);
+    const LogLine& l = model_.line(model_.visible()[visRow]);
     bool noted = annotated_->count(((uint64_t)l.srcFileId << 32) | l.srcLineNo) != 0;
     if (!noted) { HideTip(); return; }
 
@@ -839,8 +1088,8 @@ void LogView::UpdateHoverTip(int x, int y) {
         tipTracking_ = true;
     }
 
-    if (row != hoverNoteRow_) {
-        std::wstring text = noteTextForRow(row);
+    if (visRow != hoverNoteRow_) {
+        std::wstring text = noteTextForRow(visRow);
         if (text.empty()) { HideTip(); return; }
         TTTOOLINFOW ti = {};
         ti.cbSize = sizeof(ti);
@@ -849,7 +1098,7 @@ void LogView::UpdateHoverTip(int x, int y) {
         ti.lpszText = text.data();
         SendMessageW(tip_, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
         SendMessageW(tip_, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
-        hoverNoteRow_ = row;
+        hoverNoteRow_ = visRow;
     }
     // Follow the cursor (offset so it doesn't sit under the pointer).
     POINT p{x + 16, y + 22};
@@ -858,10 +1107,10 @@ void LogView::UpdateHoverTip(int x, int y) {
 }
 
 void LogView::SelectAll() {
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     if (total == 0) return;
     anchorRow_ = 0; anchorCol_ = 0;
-    caretRow_ = total - 1; caretCol_ = rowPlainLen(total - 1);
+    caretRow_ = total - 1; caretCol_ = rowPlainLen(displayToVisible(total - 1));
     Invalidate();
 }
 
@@ -871,7 +1120,7 @@ void LogView::OnKeyDown(WPARAM key) {
     if (ctrl && key == 'A') { SelectAll(); return; }
 
     // Keyboard scrolling.
-    int total = (int)model_.visible().size();
+    int total = displayCount();
     int rows = visibleRows();
     int maxTop = std::max(0, total - rows);
     int pos = topRow_;
@@ -892,48 +1141,65 @@ void LogView::OnKeyDown(WPARAM key) {
     }
 }
 
-void LogView::buildExportRange(int r0, int c0, int r1, int c1, ExportLines& lines) const {
+// Append one visible row's styled message (UTF-16 columns [from,to)) as a line.
+void LogView::appendExportLine(int visRow, int from, int to, ExportLines& lines) const {
     std::vector<Run> runs;
-    for (int r = r0; r <= r1; ++r) {
-        rowRuns(r, runs);
-        int total = 0;
-        for (const Run& run : runs) total += (int)Widen(run.text).size();
-        int from = (r == r0) ? c0 : 0;
-        int to = (r == r1) ? c1 : total;
+    rowRuns(visRow, runs);
 
-        std::vector<Run> sliced;
-        if (copyMeta_) {
-            const LogLine& ml = model_.line(model_.visible()[r]);
-            std::string th(model_.threadName(ml.threadId));
-            std::string ts(model_.ts(ml));
-            char buf[96];
-            std::snprintf(buf, sizeof(buf), "%6u  %-14.14s  %-23s  ",
-                          ml.srcLineNo, th.c_str(), ts.c_str());
-            Run pre;
-            pre.text = buf;  // default (black) fg, no styling
-            sliced.push_back(std::move(pre));
+    std::vector<Run> sliced;
+    if (copyMeta_) {
+        const LogLine& ml = model_.line(model_.visible()[visRow]);
+        std::string th(model_.threadName(ml.threadId));
+        std::string ts(model_.ts(ml));
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "%6u  %-14.14s  %-23s  ",
+                      ml.srcLineNo, th.c_str(), ts.c_str());
+        Run pre;
+        pre.text = buf;  // default (black) fg, no styling
+        sliced.push_back(std::move(pre));
+    }
+    int pos = 0;
+    for (const Run& run : runs) {
+        std::wstring w = Widen(run.text);
+        int rlen = (int)w.size();
+        int s = std::max(from - pos, 0);
+        int e = std::min(to - pos, rlen);
+        if (e > s) {
+            std::wstring sub = w.substr(s, e - s);
+            int bytes = WideCharToMultiByte(CP_UTF8, 0, sub.data(), (int)sub.size(),
+                                            nullptr, 0, nullptr, nullptr);
+            std::string u8(bytes, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, sub.data(), (int)sub.size(), u8.data(),
+                                bytes, nullptr, nullptr);
+            Run nr = run;
+            nr.text = std::move(u8);
+            sliced.push_back(std::move(nr));
         }
-        int pos = 0;
-        for (const Run& run : runs) {
-            std::wstring w = Widen(run.text);
-            int rlen = (int)w.size();
-            int s = std::max(from - pos, 0);
-            int e = std::min(to - pos, rlen);
-            if (e > s) {
-                std::wstring sub = w.substr(s, e - s);
-                int bytes = WideCharToMultiByte(CP_UTF8, 0, sub.data(), (int)sub.size(),
-                                                nullptr, 0, nullptr, nullptr);
-                std::string u8(bytes, '\0');
-                WideCharToMultiByte(CP_UTF8, 0, sub.data(), (int)sub.size(), u8.data(),
-                                    bytes, nullptr, nullptr);
-                Run nr = run;
-                nr.text = std::move(u8);
-                sliced.push_back(std::move(nr));
+        pos += rlen;
+        if (pos >= to) break;
+    }
+    lines.push_back(std::move(sliced));
+}
+
+// r0..r1 are *display* rows. A folded run contributes all of its underlying lines
+// in full (copy fidelity), so selecting/copying never silently drops the hidden
+// noise; a normal row is sliced at the selection endpoints.
+void LogView::buildExportRange(int r0, int c0, int r1, int c1, ExportLines& lines) const {
+    for (int dr = r0; dr <= r1; ++dr) {
+        uint32_t vStart, vCount; bool folded; uint32_t runHeadLen, period;
+        displayRowInfo(dr, vStart, vCount, folded, runHeadLen, period);
+        if (folded) {
+            for (uint32_t k = 0; k < vCount; ++k) {
+                int v = (int)vStart + (int)k;
+                appendExportLine(v, 0, rowPlainLen(v), lines);
             }
-            pos += rlen;
-            if (pos >= to) break;
+        } else {
+            int v = (int)vStart;
+            int total = rowPlainLen(v);
+            int from = (dr == r0) ? c0 : 0;
+            int to = (dr == r1) ? c1 : total;
+            appendExportLine(v, from, to, lines);
         }
-        lines.push_back(std::move(sliced));
     }
 }
 
@@ -943,9 +1209,9 @@ bool LogView::BuildExport(ExportLines& out, bool wholeIfNoSelection) const {
         normalizedSelection(r0, c0, r1, c1);
         buildExportRange(r0, c0, r1, c1, out);
     } else if (wholeIfNoSelection) {
-        int n = (int)model_.visible().size();
+        int n = displayCount();
         if (n == 0) return false;
-        buildExportRange(0, 0, n - 1, rowPlainLen(n - 1), out);
+        buildExportRange(0, 0, n - 1, rowPlainLen(displayToVisible(n - 1)), out);
     }
     return !out.empty();
 }
