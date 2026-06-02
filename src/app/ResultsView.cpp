@@ -5,14 +5,17 @@
 #include <uxtheme.h>
 #include <windowsx.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
 #include "app/DrawUtil.h"
+#include "parse/Tokenizer.h"
 
 namespace lv {
 
 using draw::CR;
+using draw::Widen;
 
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGResults";
@@ -37,6 +40,48 @@ COLORREF AvailColor(BmAvail a, const Theme& th) {
 
 const wchar_t* kActionLabels[] = {L"+ Add", L"Restore", L"Edit",
                                   L"Remove", L"Refresh", L"Prune", L"Clear"};
+
+// Brighten a dark authored color so it stays legible on the dark list background
+// — same rule as the canvas (LogView::adaptFg) and the Detail tab.
+Color AdaptFg(Color c, const Theme& th) {
+    if (!th.dark || !c.set) return c;
+    int mx = std::max({(int)c.r, (int)c.g, (int)c.b});
+    if (mx >= 150) return c;
+    if (mx == 0) return th.chromeText;
+    float s = 170.0f / mx;
+    auto up = [&](uint8_t v) { return (uint8_t)std::min(255.0f, v * s); };
+    return Color{up(c.r), up(c.g), up(c.b)};
+}
+
+// Resolve a tokenizer run's colors for the results list, mirroring the canvas:
+// ctrl chips are gray, a run with its own background keeps/derives a contrasting
+// fg, otherwise dark colors are brightened in dark mode and an unset fg falls
+// back to the list's text color.
+void ResolveRun(const Run& in, const Theme& th, Color& fg, Color& bg) {
+    bg = in.bg;
+    if (in.ctrlChip) {
+        bg = Color{128, 128, 128};
+        fg = Color{255, 255, 255};
+    } else if (in.bg.set) {
+        if (in.fg.set) {
+            fg = in.fg;
+        } else {
+            int lum = (in.bg.r * 299 + in.bg.g * 587 + in.bg.b * 114) / 1000;
+            fg = (lum >= 140) ? Color{0, 0, 0} : Color{255, 255, 255};
+        }
+    } else {
+        fg = in.fg.set ? AdaptFg(in.fg, th) : th.chromeText;
+    }
+}
+
+// Cap a UTF-8 string to ~maxBytes without splitting a multibyte sequence — a row
+// only needs enough text to fill its width, so we never tokenize huge lines.
+std::string_view CapUtf8(const std::string& s, size_t maxBytes) {
+    if (s.size() <= maxBytes) return s;
+    size_t n = maxBytes;
+    while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) --n;  // back into a lead byte
+    return std::string_view(s).substr(0, n);
+}
 
 // EM_STREAMIN source: feed the RichEdit our RTF buffer in callback-sized chunks.
 struct RtfReader { const char* data; LONG len; LONG pos; };
@@ -73,9 +118,15 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     tabFont_ = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                            DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    monoFont_ = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                            FIXED_PITCH | FF_MODERN, L"Consolas");
+    auto mkMono = [&](int weight, BOOL italic) {
+        return CreateFontW(-S(13), 0, 0, 0, weight, italic, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                           FIXED_PITCH | FF_MODERN, L"Consolas");
+    };
+    monoFont_ = mkMono(FW_NORMAL, FALSE);
+    monoBold_ = mkMono(FW_BOLD, FALSE);
+    monoItalic_ = mkMono(FW_NORMAL, TRUE);
+    monoBoldItalic_ = mkMono(FW_BOLD, TRUE);
     listBg_ = CreateSolidBrush(CR(theme_.chromeBg));
 
     // LBS_HASSTRINGS is essential with LBS_OWNERDRAWFIXED: without it the listbox
@@ -436,6 +487,14 @@ void ResultsView::DrawItem(const DRAWITEMSTRUCT* di) {
     SetBkMode(hdc, TRANSPARENT);
 
     if (!isBm) {
+        // Line-match rows render their original markup with colors/styles, like the
+        // canvas. Files/notes rows (and any line row before styles are wired) keep
+        // the plain single-color draw.
+        if (di->hwndItem == linesLB_ && lineStyles_ &&
+            (size_t)di->itemID < lineMsgs_.size()) {
+            DrawLineMatch(hdc, rc, (int)di->itemID);
+            return;
+        }
         SetTextColor(hdc, CR(theme_.chromeText));
         HGDIOBJ of = SelectObject(hdc, monoFont_);
         RECT tr{rc.left + S(8), rc.top, rc.right - S(6), rc.bottom};
@@ -491,6 +550,59 @@ void ResultsView::DrawItem(const DRAWITEMSTRUCT* di) {
         DrawTextW(hdc, desc.c_str(), -1, &dr,
                   DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
+    SelectObject(hdc, of);
+}
+
+// Draw a line-match row: the dim line# prefix, then the original message
+// tokenized into colored/styled runs (clipped to the row, no horizontal scroll).
+void ResultsView::DrawLineMatch(HDC hdc, const RECT& rc, int idx) {
+    int tl = (int)SendMessageW(linesLB_, LB_GETTEXTLEN, idx, 0);
+    std::wstring disp(tl, L'\0');
+    SendMessageW(linesLB_, LB_GETTEXT, idx, (LPARAM)disp.data());
+    int plen = std::min<int>(linePrefixLen_[idx], tl);
+
+    int x = rc.left + S(8);
+    int right = rc.right - S(6);
+    SetBkMode(hdc, TRANSPARENT);
+
+    HGDIOBJ of = SelectObject(hdc, monoFont_);
+    SetTextColor(hdc, CR(theme_.muted));  // line# prefix, dim
+    SIZE ps{};
+    GetTextExtentPoint32W(hdc, disp.c_str(), plen, &ps);
+    RECT pr{x, rc.top, x + ps.cx, rc.bottom};
+    DrawTextW(hdc, disp.c_str(), plen, &pr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    x += ps.cx;
+
+    std::vector<Run> runs;
+    Tokenizer(*lineStyles_).tokenize(CapUtf8(lineMsgs_[idx], 600), runs);
+
+    HFONT fonts[4] = {monoFont_, monoBold_, monoItalic_, monoBoldItalic_};
+    int saved = SaveDC(hdc);
+    IntersectClipRect(hdc, x, rc.top, right, rc.bottom);
+    for (const Run& r : runs) {
+        if (x >= right) break;
+        std::wstring w = Widen(r.text);
+        for (wchar_t& c : w)
+            if (c < 0x20) c = L' ';  // keep the row on one line
+        if (w.empty()) continue;
+        Color fg, bg;
+        ResolveRun(r, theme_, fg, bg);
+        int fi = ((r.flags & FF_Bold) ? 1 : 0) | ((r.flags & FF_Italic) ? 2 : 0);
+        SelectObject(hdc, fonts[fi]);
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, w.c_str(), (int)w.size(), &sz);
+        RECT trr{x, rc.top, x + sz.cx, rc.bottom};
+        if (bg.set) {
+            HBRUSH b = CreateSolidBrush(CR(bg));
+            FillRect(hdc, &trr, b);
+            DeleteObject(b);
+        }
+        SetTextColor(hdc, CR(fg));
+        DrawTextW(hdc, w.c_str(), (int)w.size(), &trr,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        x += sz.cx;
+    }
+    RestoreDC(hdc, saved);
     SelectObject(hdc, of);
 }
 
@@ -582,12 +694,21 @@ void ResultsView::addFile(const std::wstring& text, int data) {
 
 void ResultsView::clearLines() {
     SendMessageW(linesLB_, LB_RESETCONTENT, 0, 0);
+    lineMsgs_.clear();
+    linePrefixLen_.clear();
     InvalidateRect(container_, nullptr, FALSE);
 }
 
-void ResultsView::addLine(const std::wstring& text, int data) {
+void ResultsView::addLine(const std::wstring& text, std::string_view rawMsg, int prefixChars,
+                          int data) {
     int idx = (int)SendMessageW(linesLB_, LB_ADDSTRING, 0, (LPARAM)text.c_str());
     SendMessageW(linesLB_, LB_SETITEMDATA, idx, (LPARAM)data);
+    if ((int)lineMsgs_.size() <= idx) {
+        lineMsgs_.resize(idx + 1);
+        linePrefixLen_.resize(idx + 1, 0);
+    }
+    lineMsgs_[idx].assign(rawMsg);
+    linePrefixLen_[idx] = prefixChars;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

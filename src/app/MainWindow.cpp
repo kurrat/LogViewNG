@@ -488,6 +488,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
 
     results_ = std::make_unique<ResultsView>(theme_);
     results_->Create(hinst, hwnd_);
+    results_->setLineStyles(model_.styles);  // tokenize line-match rows with the model's styles
     results_->onOpenFile = [this](int data, bool newInstance) {
         if (data < 0 || data >= (int)resultFiles_.size()) return;
         std::wstring path = resultFiles_[data];  // copy; keep the file list intact
@@ -1436,7 +1437,7 @@ void MainWindow::RenderDetail() {
         if (!ts.empty()) meta += sep + ts;
         if (l.srcFileId < model_.sources().size())
             meta += sep + model_.sources()[l.srcFileId].name;
-        lines = BuildDetailLines(meta, model_.msg(l), theme_);
+        lines = BuildDetailLines(meta, model_.msg(l), theme_, model_.styles);
     } else {
         // Placeholder hint while nothing has been inspected yet.
         Run hint;
@@ -1509,8 +1510,9 @@ void MainWindow::OnFindAll() {
     std::vector<uint32_t> rows = searcher_.findAll(model_);
     for (uint32_t r : rows) {
         const LogLine& l = model_.line(model_.visible()[r]);
-        std::wstring item = std::to_wstring(l.srcLineNo) + L":  " + PlainPreview(model_.msg(l));
-        results_->addLine(item, (int)r);
+        std::wstring prefix = std::to_wstring(l.srcLineNo) + L":  ";
+        std::wstring item = prefix + PlainPreview(model_.msg(l));
+        results_->addLine(item, model_.msg(l), (int)prefix.size(), (int)r);
     }
     results_->setActiveTab(1);
     if (status_)

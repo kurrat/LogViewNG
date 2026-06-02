@@ -18,7 +18,12 @@
 
 namespace lv {
 
-// `meta` and `msg` are UTF-8. An empty `meta` omits the header line.
-ExportLines BuildDetailLines(std::string_view meta, std::string_view msg, const Theme& theme);
+class StyleTable;  // parse/Tokenizer.h
+
+// `meta` and `msg` are UTF-8. An empty `meta` omits the header line. Non-XML text
+// (and any label preceding an XML body) is rendered through the Tokenizer with
+// `styles`, so inline Pegasus/Fluent markup shows with its colors and styles.
+ExportLines BuildDetailLines(std::string_view meta, std::string_view msg, const Theme& theme,
+                             const StyleTable& styles);
 
 }  // namespace lv

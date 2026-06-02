@@ -61,6 +61,28 @@ dark mode. Owner-draw them to follow `Theme`:
 - Menus: owner-drawn menus (`MFT_OWNERDRAW` + `WM_MEASUREITEM`/`WM_DRAWITEM`), or a
   custom popup. Cosmetic only; the rest of the chrome is already fully themed.
 
+## FluentControl inner-XML — message templating
+
+FluentControl `.ulf` records often carry child XML the `Message` attribute only
+labels ("Sending command"). We now **append the whole inner XML** to the message
+(stripping the noise `<ThreadId>`, unwrapping CDATA, decoding entities) so the
+payload shows on the canvas and pretty-prints in the Detail viewer
+(`FluentUlfParser::cleanInnerXml`, `DetailRender`/`BuildDetailLines`). It's
+faithful but verbose — the canvas shows the raw child elements inline (the
+Tokenizer strips the tag names, leaving bare values like `4 22 0 32 … SPW
+APWMSET,1,0`).
+
+**Idea for later:** add *format templating* so known record shapes render a
+concise, labeled one-liner instead of the raw dump — e.g. a "Sending command"
+template extracts `<Message type="string">` → `Sending command: SPW APWMSET,1,0`;
+a `<position>` template → `Position after power on: 192.58 mm`. Templates would
+match on the `Message` label (and/or `Channel`/`Type`) and pick named child
+elements/attributes. Keep the full inner XML for the Detail view; the template
+only shapes the canvas line. This is a bigger feature (a template registry +
+match/extract mini-language, possibly user-editable) — revisit if the raw inline
+form proves too noisy. Files: `parse/FluentUlfParser.cpp` (where inner XML is
+appended), maybe a new `parse/FluentTemplates.*`.
+
 ## Search hit marking
 
 - **Glob searches get no in-text box**, only the current-row indicator (a glob
