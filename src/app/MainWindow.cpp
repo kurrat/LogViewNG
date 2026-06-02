@@ -1515,6 +1515,12 @@ void MainWindow::OnFindAll() {
         results_->addLine(item, model_.msg(l), (int)prefix.size(), (int)r);
     }
     results_->setActiveTab(1);
+    // Jump straight to the first match (the hits are already highlighted), so a
+    // find-all — including picking a search favourite — lands you on a result.
+    if (!rows.empty() && view_) {
+        view_->GoToVisibleRow((int)rows.front());
+        lastMatchRow_ = (int)rows.front();
+    }
     if (status_)
         status_->setText(std::to_wstring(rows.size()) + L" line(s) matched in this file");
 }
