@@ -142,6 +142,35 @@ std::string cleanInnerXml(std::string_view inner) {
     return std::string(trimWs(s));
 }
 
+// The text of the first <Message type="string">…</Message> child element,
+// decoded. Empty if absent. This is the human-readable command/response payload
+// that the Message="…" attribute only labels ("Sending command"); surfacing it
+// puts the relevant info on the canvas without opening the Detail viewer.
+std::string extractStringMessage(std::string_view inner) {
+    size_t pos = 0;
+    while ((pos = inner.find("<Message", pos)) != npos) {
+        size_t gt = inner.find('>', pos);
+        if (gt == npos) break;
+        // Require a tag boundary after "<Message" so the sibling <MessageType>
+        // element doesn't match; skip self-closing tags (they have no content).
+        char after = (pos + 8 < inner.size()) ? inner[pos + 8] : '\0';
+        bool boundary = (after == ' ' || after == '\t' || after == '>');
+        bool selfClose = (gt > pos && inner[gt - 1] == '/');
+        std::string_view tag = inner.substr(pos, gt - pos + 1);
+        if (boundary && !selfClose && attr(tag, "type") == "string") {
+            size_t ce = inner.find("</Message>", gt + 1);
+            std::string_view content =
+                inner.substr(gt + 1, (ce == npos ? inner.size() : ce) - (gt + 1));
+            std::string v = decodeEntities(trimWs(content));
+            for (char& c : v)
+                if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            return v;
+        }
+        pos = gt + 1;
+    }
+    return {};
+}
+
 std::string stripChannel(std::string_view ch) {
     if (ch.rfind("Tecan/", 0) == 0) return std::string(ch.substr(6));
     return std::string(ch);
@@ -218,11 +247,19 @@ size_t FluentUlfParser::feed(std::string_view data, LogModel& model, bool final)
 
         ++recNo_;
         std::string msg = stylePrefix(ty, sv);
-        msg += decodeEntities(msgRaw);
+        std::string label = decodeEntities(msgRaw);
+        msg += label;
         // FluentControl records often carry child XML (the actual command, its
         // payload, an <Exception> stack trace, …) that the Message attribute
-        // only labels ("Sending command"). Surface it so it shows on the canvas
-        // and pretty-prints when the line is opened in the Detail viewer.
+        // only labels ("Sending command"). Pull the readable <Message
+        // type="string"> payload up next to the label so the relevant info shows
+        // on the canvas, then append the whole inner XML (it also pretty-prints
+        // when the line is opened in the Detail viewer).
+        std::string summary = extractStringMessage(inner);
+        if (!summary.empty()) {
+            if (!label.empty()) msg += ": ";
+            msg += summary;
+        }
         std::string detail = cleanInnerXml(inner);
         if (!detail.empty()) {
             msg += "  ";

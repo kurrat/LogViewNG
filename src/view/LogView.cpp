@@ -78,6 +78,12 @@ int digitsOf(uint32_t v) {
 
 constexpr float kSbW = 13.0f;       // scrollbar thickness (px ~ DIP at 96 dpi)
 constexpr float kMinThumb = 28.0f;  // minimum thumb length
+constexpr float kMmW = 7.0f;        // severity minimap width (px ~ DIP at 96 dpi)
+
+// Severity ruler colors (theme-independent so they read in light and dark, like
+// the bookmark availability dots).
+constexpr Color kSevError{0xDC, 0x32, 0x2F};   // error / exception
+constexpr Color kSevWarn{0xE0, 0x9B, 0x16};    // warning
 
 // Multiply a color's channels by f (clamped) — for the two-tone track shades.
 Color Shade(const Color& c, float f) {
@@ -468,6 +474,7 @@ void LogView::OnModelChanged() {
     currentMatch_ = -1;
     anchorRow_ = caretRow_ = -1;
     sigHash_.clear();        // line indices are reused after a reload
+    sev_.clear();            // ditto: reclassify severities for the minimap
     expandedRuns_.clear();
     RebuildDisplay();
     UpdateScrollBars();
@@ -535,12 +542,15 @@ void LogView::UpdateScrollBars() {
         return std::max(1, (int)std::floor((w - xMsg_) / cellW_));
     };
 
-    // Resolve the bars (each one steals space from the other's fit test).
+    // Resolve the bars (each one steals space from the other's fit test). The
+    // severity minimap rides alongside the vertical bar, so it reserves width too.
+    auto rightW = [&](bool v) { return v ? (int)kSbW + (int)kMmW : 0; };
     vbarOn_ = total > rowsFit(clientH_);
-    hbarOn_ = cols > colsFit(clientW_ - (vbarOn_ ? (int)kSbW : 0));
+    hbarOn_ = cols > colsFit(clientW_ - rightW(vbarOn_));
     vbarOn_ = total > rowsFit(clientH_ - (hbarOn_ ? (int)kSbW : 0));
+    mmOn_ = vbarOn_;
 
-    contentW_ = std::max(1, clientW_ - (vbarOn_ ? (int)kSbW : 0));
+    contentW_ = std::max(1, clientW_ - rightW(vbarOn_));
     contentH_ = std::max(1, clientH_ - (hbarOn_ ? (int)kSbW : 0));
 
     int rows = std::max(1, (int)std::floor(contentH_ / lineH_));
@@ -559,6 +569,8 @@ void LogView::UpdateScrollBars() {
     } else {
         vTrack_ = vThumb_ = RECT{0, 0, 0, 0};
     }
+    mmTrack_ = mmOn_ ? RECT{clientW_ - (int)kSbW - (int)kMmW, 0, clientW_ - (int)kSbW, contentH_}
+                     : RECT{0, 0, 0, 0};
     if (hbarOn_) {
         float trackW = (float)contentW_;
         float th = std::min(trackW, std::max(kMinThumb, trackW * pageCols / std::max(1, cols)));
@@ -580,6 +592,12 @@ void LogView::OnSize(int w, int h) {
 
 bool LogView::OnScrollbarDown(int x, int y) {
     POINT p{x, y};
+    if (mmOn_ && PtInRect(&mmTrack_, p)) {  // severity ruler: jump + scrub
+        sbDrag_ = 3;
+        SetCapture(hwnd_);
+        MinimapJumpTo(y);
+        return true;
+    }
     if (vbarOn_ && PtInRect(&vTrack_, p)) {
         if (PtInRect(&vThumb_, p)) {
             sbDrag_ = 1;
@@ -615,6 +633,7 @@ bool LogView::OnScrollbarDown(int x, int y) {
 }
 
 bool LogView::OnScrollbarDrag(int x, int y) {
+    if (sbDrag_ == 3) { MinimapJumpTo(y); return true; }
     if (sbDrag_ == 1) {
         int total = displayCount(), rows = visibleRows();
         int maxTop = std::max(0, total - rows);
@@ -885,6 +904,7 @@ void LogView::OnPaint() {
 
     }
 
+    DrawMinimap();
     DrawScrollbars();
 
     HRESULT hr = rt_->EndDraw();
@@ -922,6 +942,97 @@ void LogView::DrawScrollbars() {
         float rad = (hThumb_.bottom - hThumb_.top) * 0.5f;
         rt_->FillRoundedRectangle(D2D1::RoundedRect(rf(hThumb_), rad, rad), Brush(thumb));
     }
+}
+
+void LogView::EnsureSeverity() {
+    size_t n = model_.lineCount();
+    if (sev_.size() > n) sev_.clear();  // model shrank (reload) — recompute
+    size_t from = sev_.size();
+    if (from == n) return;
+
+    // Classify by the line's *primary* (first) named style — the formats' actual
+    // severity signal, and only the leading one. Pegasus reuses <nok>/<warning>
+    // as *inline* markers inside ordinary lines (e.g. "<debug>… real: 811<nok>nok
+    // <clear>"), so scanning the whole style set lit up ~240 debug lines; the
+    // first style is what gives the line its character. FluentControl prepends
+    // <error>/<warning> from Severity (and an inner <Exception> reads as the
+    // EXCEPTION style); Director maps its LEVEL likewise. (Text scanning was worse
+    // still — it flagged paths like "class\exception\exception.pts".)
+    const auto& styles = model_.styleList();
+    auto sevOfStyle = [&](std::string_view nm) -> uint8_t {
+        if (nm == "ERROR" || nm == "EXCEPTION") return 2;
+        if (nm.size() >= 3 && nm.compare(nm.size() - 3, 3, "NOK") == 0) return 2;  // NOK/RNOK/…
+        if (nm == "WARNING") return 1;
+        return 0;
+    };
+    sev_.resize(n);
+    for (size_t i = from; i < n; ++i) {
+        auto [ids, cnt] = model_.lineStyles(model_.line(i));
+        sev_[i] = cnt ? sevOfStyle(styles[ids[0]].name) : 0;
+    }
+}
+
+// A full-height severity ruler just left of the vertical scrollbar: every line in
+// the visible set maps to a pixel row (error/exception wins over warning over
+// none), so problem spots show at a glance and can be clicked to jump there. A
+// faint box marks the current viewport.
+void LogView::DrawMinimap() {
+    if (!rt_ || !mmOn_) return;
+    int H = mmTrack_.bottom - mmTrack_.top;
+    float x0 = (float)mmTrack_.left, x1 = (float)mmTrack_.right;
+    rt_->FillRectangle(D2D1::RectF(x0, 0, x1, (float)contentH_), Brush(theme_.gutterBg));
+    rt_->DrawLine(D2D1::Point2F(x0, 0), D2D1::Point2F(x0, (float)contentH_),
+                  Brush(theme_.gridLine), 1.0f);
+
+    const auto& vis = model_.visible();
+    int nVis = (int)vis.size();
+    if (nVis <= 0 || H <= 0) return;
+    EnsureSeverity();
+
+    // Collapse lines into one severity per pixel row (max severity wins).
+    std::vector<uint8_t> rowSev((size_t)H, 0);
+    for (int i = 0; i < nVis; ++i) {
+        uint8_t s = sev_[vis[i]];
+        if (!s) continue;
+        int y = (int)((int64_t)i * H / nVis);
+        if (y < 0) y = 0; else if (y >= H) y = H - 1;
+        if (s > rowSev[(size_t)y]) rowSev[(size_t)y] = s;
+    }
+    // Draw runs of equal color (errors over warnings) as 1+ px bands.
+    for (int y = 0; y < H;) {
+        uint8_t s = rowSev[(size_t)y];
+        if (!s) { ++y; continue; }
+        int y2 = y + 1;
+        while (y2 < H && rowSev[(size_t)y2] == s) ++y2;
+        rt_->FillRectangle(D2D1::RectF(x0 + 1.0f, (float)(mmTrack_.top + y), x1,
+                                       (float)(mmTrack_.top + y2)),
+                           Brush(s == 2 ? kSevError : kSevWarn));
+        y = y2;
+    }
+
+    // Viewport box: where the on-screen rows sit within the whole document.
+    int total = displayCount();
+    if (total > 0 && scratchBrush_) {
+        int rows = visibleRows();
+        float vy0 = mmTrack_.top + (float)topRow_ * H / total;
+        float vy1 = mmTrack_.top + (float)std::min(total, topRow_ + rows) * H / total;
+        const Color& a = theme_.accent;
+        scratchBrush_->SetColor(D2D1::ColorF(a.r / 255.0f, a.g / 255.0f, a.b / 255.0f, 0.18f));
+        rt_->FillRectangle(D2D1::RectF(x0 + 1.0f, vy0, x1, vy1), scratchBrush_);
+    }
+}
+
+void LogView::MinimapJumpTo(int y) {
+    int nVis = (int)model_.visible().size();
+    if (nVis <= 0 || contentH_ <= 0) return;
+    double frac = std::clamp((double)y / contentH_, 0.0, 1.0);
+    int vis = std::clamp((int)(frac * nVis), 0, nVis - 1);
+    int drow = visibleToDisplay(vis);
+    int rows = visibleRows();
+    int maxTop = std::max(0, displayCount() - rows);
+    topRow_ = std::clamp(drow - rows / 2, 0, maxTop);
+    UpdateScrollBars();
+    Invalidate();
 }
 
 // ---- selection + copy ------------------------------------------------------

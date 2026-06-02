@@ -133,6 +133,9 @@ private:
     void OnSize(int w, int h);
     void OnMouseWheel(int delta);
     void DrawScrollbars();          // owner-drawn two-tone track + accent thumb
+    void DrawMinimap();             // severity ruler (red=error/exception, amber=warning)
+    void EnsureSeverity();          // (lazily) classify each line's severity for the ruler
+    void MinimapJumpTo(int y);      // scroll so the ruler position at y is centered
     bool OnScrollbarDown(int x, int y);  // true if the press hit a scrollbar
     bool OnScrollbarDrag(int x, int y);  // true while dragging a thumb
 
@@ -233,8 +236,10 @@ private:
     // scrollbar gutters are currently shown.
     int contentW_ = 0, contentH_ = 0;
     bool vbarOn_ = false, hbarOn_ = false;
-    RECT vTrack_{}, vThumb_{}, hTrack_{}, hThumb_{};
-    int sbDrag_ = 0;      // 0 none, 1 vertical thumb, 2 horizontal thumb
+    bool mmOn_ = false;   // severity minimap shown (whenever the vertical bar is)
+    RECT vTrack_{}, vThumb_{}, hTrack_{}, hThumb_{}, mmTrack_{};
+    int sbDrag_ = 0;      // 0 none, 1 vertical thumb, 2 horizontal thumb, 3 minimap
+    std::vector<uint8_t> sev_;  // per line index: 0 none, 1 warning, 2 error/exception
     int sbDragOff_ = 0;   // mouse grab offset within the thumb
     int sbHover_ = 0;     // 0 none, 1 v thumb, 2 h thumb (hover highlight)
 
