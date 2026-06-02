@@ -11,12 +11,15 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "app/Bookmarks.h"  // BmAvail
 #include "view/Theme.h"
 
 namespace lv {
+
+class StyleTable;  // parse/Tokenizer.h
 
 class ResultsView {
  public:
@@ -35,7 +38,14 @@ class ResultsView {
     void clearFiles();
     void addFile(const std::wstring& text, int data);
     void clearLines();
-    void addLine(const std::wstring& text, int data);
+    // `text` is the full display string (line# prefix + plain message) used for
+    // fallback drawing/measuring; `rawMsg` is the original UTF-8 message (with
+    // inline markup) tokenized at draw time so the row shows its colors/styles,
+    // and `prefixChars` is the length of the dim line# prefix within `text`.
+    void addLine(const std::wstring& text, std::string_view rawMsg, int prefixChars, int data);
+
+    // Borrowed style table used to tokenize line-match rows (lives on the model).
+    void setLineStyles(const StyleTable& styles) { lineStyles_ = &styles; }
 
     void clearNotes();
     void addNote(const std::wstring& text, int data);
@@ -79,6 +89,7 @@ class ResultsView {
     void UpdateVisibility();
     void Paint(HDC hdc);
     void DrawItem(const DRAWITEMSTRUCT* di);
+    void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
     void HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const;
@@ -101,10 +112,16 @@ class ResultsView {
     HWND detailRE_ = nullptr;  // RichEdit for the Detail tab
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;
+    HFONT monoBold_ = nullptr;
+    HFONT monoItalic_ = nullptr;
+    HFONT monoBoldItalic_ = nullptr;
     HBRUSH listBg_ = nullptr;
     int dpi_ = 96;
 
     std::vector<BmAvail> bmAvail_;  // parallel to bmLB_ rows (insertion order)
+    const StyleTable* lineStyles_ = nullptr;       // borrowed; tokenizes line rows
+    std::vector<std::string> lineMsgs_;            // parallel to linesLB_ rows: raw UTF-8
+    std::vector<int> linePrefixLen_;               // parallel: dim line# prefix length
 
     int activeTab_ = 1;  // default to line matches
     bool collapsed_ = false;

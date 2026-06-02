@@ -75,13 +75,71 @@ std::string decodeEntities(std::string_view s) {
     return out;
 }
 
-std::string_view stripCdata(std::string_view s) {
-    size_t cs = s.find("<![CDATA[");
-    if (cs != npos) {
-        size_t ce = s.find("]]>", cs + 9);
-        s = s.substr(cs + 9, (ce == npos ? s.size() : ce) - (cs + 9));
+std::string_view trimWs(std::string_view s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (unsigned char)s[a] <= ' ') ++a;
+    while (b > a && (unsigned char)s[b - 1] <= ' ') --b;
+    return s.substr(a, b - a);
+}
+
+// Drop every <name …>…</name> (and self-closing <name/>) element from `s`.
+// Used to strip the per-record <ThreadId> metadata that rides on nearly every
+// FluentControl record and would otherwise be pure noise on every line.
+std::string removeElement(std::string_view s, std::string_view name) {
+    std::string out;
+    out.reserve(s.size());
+    std::string open = "<";
+    open += name;  // "<ThreadId"
+    std::string close = "</";
+    close += name;
+    close += ">";  // "</ThreadId>"
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t p = s.find(open, i);
+        if (p == npos) { out.append(s.substr(i)); break; }
+        char after = (p + open.size() < s.size()) ? s[p + open.size()] : '\0';
+        if (after != ' ' && after != '\t' && after != '>' && after != '/') {
+            out.append(s.substr(i, p + open.size() - i));  // e.g. <ThreadIdExtra>
+            i = p + open.size();
+            continue;
+        }
+        out.append(s.substr(i, p - i));
+        size_t gt = s.find('>', p);
+        if (gt == npos) break;
+        if (s[gt - 1] == '/') { i = gt + 1; continue; }  // self-closing
+        size_t ce = s.find(close, gt + 1);
+        i = (ce == npos) ? s.size() : ce + close.size();
     }
-    return s;
+    return out;
+}
+
+// Unwrap every <![CDATA[ … ]]> section, keeping its literal content.
+std::string stripCdata(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t cs = s.find("<![CDATA[", i);
+        if (cs == npos) { out.append(s.substr(i)); break; }
+        out.append(s.substr(i, cs - i));
+        size_t ce = s.find("]]>", cs + 9);
+        if (ce == npos) { out.append(s.substr(cs + 9)); break; }
+        out.append(s.substr(cs + 9, ce - (cs + 9)));
+        i = ce + 3;
+    }
+    return out;
+}
+
+// Turn a <Log> record's inner XML into the text appended after the Message
+// attribute: drop the <ThreadId> metadata, unwrap CDATA (so stack traces read
+// as text), and decode entities. Newlines are preserved — the canvas flattens
+// them to spaces (one row per record) while the Detail viewer re-parses this
+// string and pretty-prints the markup. Empty when nothing useful remains.
+std::string cleanInnerXml(std::string_view inner) {
+    std::string_view t = trimWs(inner);
+    if (t.empty()) return {};
+    std::string s = decodeEntities(stripCdata(removeElement(t, "ThreadId")));
+    return std::string(trimWs(s));
 }
 
 std::string stripChannel(std::string_view ch) {
@@ -142,17 +200,11 @@ size_t FluentUlfParser::feed(std::string_view data, LogModel& model, bool final)
 
         std::string_view startTag = data.substr(pos, tagEnd - pos + 1);
         size_t recEnd = tagEnd + 1;
-        std::string_view exc;
+        std::string_view inner;
         if (!self) {
             size_t e = data.find("</Log>", tagEnd + 1);
             if (e == npos && !final) break;  // multi-line record not complete yet
-            std::string_view content =
-                data.substr(tagEnd + 1, (e == npos ? data.size() : e) - (tagEnd + 1));
-            size_t xs = content.find("<Exception>");
-            if (xs != npos) {
-                size_t xe = content.find("</Exception>", xs);
-                exc = stripCdata(content.substr(xs + 11, (xe == npos ? content.size() : xe) - (xs + 11)));
-            }
+            inner = data.substr(tagEnd + 1, (e == npos ? data.size() : e) - (tagEnd + 1));
             recEnd = (e == npos) ? data.size() : e + 6;
         }
         pos = recEnd;
@@ -167,12 +219,14 @@ size_t FluentUlfParser::feed(std::string_view data, LogModel& model, bool final)
         ++recNo_;
         std::string msg = stylePrefix(ty, sv);
         msg += decodeEntities(msgRaw);
-        if (!exc.empty()) {
-            std::string e2 = decodeEntities(exc);
-            for (char& c : e2)
-                if (c == '\n' || c == '\r' || c == '\t') c = ' ';
-            msg += "  |  ";
-            msg += e2;
+        // FluentControl records often carry child XML (the actual command, its
+        // payload, an <Exception> stack trace, …) that the Message attribute
+        // only labels ("Sending command"). Surface it so it shows on the canvas
+        // and pretty-prints when the line is opened in the Detail viewer.
+        std::string detail = cleanInnerXml(inner);
+        if (!detail.empty()) {
+            msg += "  ";
+            msg += detail;
         }
 
         uint32_t tid = model.internThread(ch.empty() ? std::string_view("?") : ch);
