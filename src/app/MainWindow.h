@@ -177,6 +177,8 @@ private:
     HWND hwnd_ = nullptr;
     HINSTANCE hinst_ = nullptr;
     HACCEL accel_ = nullptr;
+    int dpi_ = 96;                                // window's monitor DPI (PerMonitorV2)
+    int S(int v) const { return MulDiv(v, dpi_, 96); }  // scale a 96-dpi px constant
 
     Theme theme_;
     LogModel model_;

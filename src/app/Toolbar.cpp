@@ -146,6 +146,15 @@ void Toolbar::UpdateTipRects() {
     setr(10, rcCondense_);
 }
 
+void Toolbar::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    BuildFonts();  // recreates the scaled fonts (deletes the old ones)
+    if (edit_) SendMessageW(edit_, WM_SETFONT, (WPARAM)uiFont_, TRUE);
+    Layout();        // re-place chips/buttons + sync the tooltip hit-rects
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
 void Toolbar::BuildFonts() {
     auto S = [&](int v) { return MulDiv(v, dpi_, 96); };
     auto mk = [&](int px, int weight, const wchar_t* face) {

@@ -30,6 +30,7 @@ public:
     void Show(int screenX, int screenY, std::vector<Item> items);
     void Hide();
     void ApplyTheme(bool dark);
+    void OnDpiChanged(int dpi);  // rebuild scaled fonts after a scale change
 
     std::function<void(const std::vector<std::wstring>& paths)> onAdd;
 

@@ -158,6 +158,42 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     return container_;
 }
 
+void ResultsView::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    headerH_ = S(30);
+    actionH_ = S(30);
+    if (tabFont_) DeleteObject(tabFont_);
+    if (monoFont_) DeleteObject(monoFont_);
+    if (monoBold_) DeleteObject(monoBold_);
+    if (monoItalic_) DeleteObject(monoItalic_);
+    if (monoBoldItalic_) DeleteObject(monoBoldItalic_);
+    tabFont_ = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                           DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    auto mkMono = [&](int weight, BOOL italic) {
+        return CreateFontW(-S(13), 0, 0, 0, weight, italic, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                           FIXED_PITCH | FF_MODERN, L"Consolas");
+    };
+    monoFont_ = mkMono(FW_NORMAL, FALSE);
+    monoBold_ = mkMono(FW_BOLD, FALSE);
+    monoItalic_ = mkMono(FW_NORMAL, TRUE);
+    monoBoldItalic_ = mkMono(FW_BOLD, TRUE);
+    // Reapply fonts and refresh the owner-drawn (fixed) item heights — these are
+    // set once at WM_MEASUREITEM, so they must be pushed explicitly on a rescale.
+    SendMessageW(filesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
+    SendMessageW(linesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
+    SendMessageW(bmLB_, WM_SETFONT, (WPARAM)tabFont_, TRUE);
+    SendMessageW(notesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
+    SendMessageW(filesLB_, LB_SETITEMHEIGHT, 0, S(18));
+    SendMessageW(linesLB_, LB_SETITEMHEIGHT, 0, S(18));
+    SendMessageW(bmLB_, LB_SETITEMHEIGHT, 0, S(40));
+    SendMessageW(notesLB_, LB_SETITEMHEIGHT, 0, S(18));
+    Layout();
+    InvalidateRect(container_, nullptr, TRUE);
+}
+
 LRESULT CALLBACK ResultsView::WndProcThunk(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     ResultsView* self = nullptr;
     if (msg == WM_NCCREATE) {

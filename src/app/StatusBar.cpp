@@ -33,6 +33,16 @@ HWND StatusBar::Create(HINSTANCE hinst, HWND parent) {
     return hwnd_;
 }
 
+void StatusBar::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    if (font_) DeleteObject(font_);
+    font_ = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                        DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 LRESULT CALLBACK StatusBar::WndProcThunk(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     StatusBar* self = nullptr;
     if (msg == WM_NCCREATE) {

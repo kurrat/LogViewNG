@@ -25,6 +25,7 @@ public:
     void setFollowing(bool on);            // green dot
     void setBusy(bool on);                 // accent bar (find-in-files running)
     void ApplyTheme(bool dark) { InvalidateRect(hwnd_, nullptr, FALSE); }
+    void OnDpiChanged(int dpi);            // rebuild the scaled font after a scale change
 
 private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);

@@ -29,6 +29,7 @@ public:
     HWND hwnd() const { return container_; }
 
     void SetBounds(int x, int y, int w, int h);
+    void OnDpiChanged(int dpi);   // rebuild scaled fonts + re-lay-out after a scale change
     void ApplyTheme(bool dark);   // recolor (rebuilds the edit's bg brush)
     void Focus();                 // focus the search edit
     void openGoTime();            // open the go-to-time popup (e.g. Ctrl+G)

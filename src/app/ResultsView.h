@@ -30,6 +30,7 @@ class ResultsView {
     HWND hwnd() const { return container_; }
 
     void SetBounds(int x, int y, int w, int h);
+    void OnDpiChanged(int dpi);  // rebuild scaled fonts + row/header metrics after a scale change
     void ApplyTheme(bool dark);
 
     int headerHeight() const { return headerH_; }
