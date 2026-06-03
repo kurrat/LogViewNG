@@ -106,8 +106,34 @@ private:
     void OnLoadAroundNow();   // gather newest-per-family + open merged + tail
     void OnCompleteWithRelated();  // merge configured logs overlapping the loaded range
     void OnAddSources();           // SOURCES "+ Add": pick overlapping logs to merge
-    std::vector<std::wstring> RelatedCandidates();  // overlapping, not-yet-loaded logs
     void StartFollowAtBottom();  // ensure follow is on and jump to the latest line
+
+    // Related-log time-range scan (Complete-with-related / Add-sources / Load-
+    // around-time). The work — enumerating the configured folders and parsing each
+    // candidate's head+tail for its time span — can stall on a slow/network share,
+    // so it runs on relThread_ and the result is posted back (WM_APP_RELATED) and
+    // dispatched by action; the UI thread never blocks (no "not responding" ghost).
+    enum class RelatedAction { Complete, AddSources, LoadAround };
+    struct RelatedParams {
+        RelatedAction action = RelatedAction::Complete;
+        std::vector<std::wstring> folders;
+        uint64_t lo = 0, hi = 0;
+        std::set<std::wstring> loaded;  // already-loaded paths to skip (empty = none)
+        bool buildItems = false;        // AddSources: build picker labels on the worker
+        std::wstring gotoText;          // LoadAround: time to scroll to after opening
+    };
+    struct RelatedScan {                // posted back to the UI thread when done
+        RelatedAction action = RelatedAction::Complete;
+        std::vector<std::wstring> picks;
+        std::vector<SourcePicker::Item> items;
+        std::wstring gotoText;
+    };
+    // Compute the loaded view's [lo,hi] tsKey window (±slop) + the set of already-
+    // loaded paths; false if the model has no plausibly-dated lines.
+    bool RelatedWindow(uint64_t& lo, uint64_t& hi, std::set<std::wstring>& loaded);
+    void StartRelatedScan(RelatedParams p);     // kick off the worker (sets busy)
+    void RelatedScanWorker(RelatedParams p);    // worker body: enumerate + overlap
+    void OnRelatedScanDone(const RelatedScan& r);  // UI continuation per action
 
     // Go to time (popup): scroll the loaded view to a time, or load a ± window.
     void ShowGoTo(int screenX, int screenY);
@@ -207,6 +233,11 @@ private:
     std::thread scanThread_;
     std::atomic<bool> scanAbort_{false};
     bool scanning_ = false;
+
+    // Related-log time-range scan worker (see RelatedScanWorker).
+    std::thread relThread_;
+    std::atomic<bool> relAbort_{false};
+    bool relScanning_ = false;
 
     // Bookmarks store + the background source-availability worker.
     BookmarkStore bmStore_;

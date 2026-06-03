@@ -6,17 +6,26 @@ forgotten. Distinct from `roadmap.md`, which tracks the larger analysis features
 
 ## Search / scanning
 
-### Fully decouple the parallel scans from the UI thread
-Both the find-in-files scan and the time-range scan (`OverlappingLogs` for
-*Complete with related* / *Load by timestamp*) now run on a CPU-bounded worker
-pool — but the **call still blocks** until the pool joins, so the UI is busy
-during the scan. On 24 cores over ~1300 logs that's sub-second, so it's fine.
-If a folder ever gets big/slow enough to feel it, make these non-blocking:
-- Run `OverlappingLogs` on a background thread (find-in-files already does this
-  via `scanThread_` + `PostMessage`); post results back to the UI.
-- Add a spinner / "scanning N of M" progress and let candidates trickle in.
-- Files: `app/MainWindow.cpp` (`RelatedCandidates`, `LoadAroundTime`,
-  `OverlappingLogs`), `search/FileScan.cpp`.
+### Fully decouple the parallel scans from the UI thread — DONE
+The time-range scan (`OverlappingLogs` for *Complete with related* / *Add
+sources* / *Load around time*) used to run on the CPU-bounded pool but **block the
+UI thread** until it joined. Even a ~1 s stall makes Windows ghost the window with
+a "not responding" overlay, so this had to move off the UI thread.
+
+It now does: `OnCompleteWithRelated` / `OnAddSources` / `LoadAroundTime` build a
+`RelatedParams` snapshot on the UI thread, then `StartRelatedScan` runs
+`RelatedScanWorker` on `relThread_`. The worker enumerates the folders, runs
+`OverlappingLogs` (still fans out across the pool — the background thread is just
+one of the workers), builds the picker labels for Add-sources, and `PostMessage`s
+a `RelatedScan*` back. `WM_APP_RELATED` → `OnRelatedScanDone` dispatches by action
+(merge / show picker / open+goto) on the UI thread. The status bar shows the busy
+bar while scanning; `relScanning_` blocks re-entry; the dtor sets `relAbort_` and
+joins. Files: `app/MainWindow.cpp`, `app/MainWindow.h`.
+
+Still possible polish (not needed yet): a "scanning N of M" count and letting
+candidates trickle in instead of arriving as one batch.
+
+(Find-in-files was already non-blocking via `scanThread_` + `PostMessage`.)
 
 ### Find-in-files result ordering
 Results now arrive in worker **completion order**, not directory/sorted order
