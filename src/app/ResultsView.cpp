@@ -143,6 +143,9 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     notesLB_ = CreateWindowExW(0, L"LISTBOX", L"", st, 0, 0, 10, 10, container_,
                                (HMENU)(INT_PTR)IDC_NOTES, hinst, nullptr);
     SetWindowSubclass(notesLB_, &ResultsView::lbSubclassThunk, IDC_NOTES, (DWORD_PTR)this);
+    // Find-result lists get copy-to-clipboard (Ctrl+C / right-click menu).
+    SetWindowSubclass(filesLB_, &ResultsView::copyLbSubclassThunk, IDC_FILES, (DWORD_PTR)this);
+    SetWindowSubclass(linesLB_, &ResultsView::copyLbSubclassThunk, IDC_LINES, (DWORD_PTR)this);
     SendMessageW(filesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(linesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(bmLB_, WM_SETFONT, (WPARAM)tabFont_, TRUE);
@@ -343,6 +346,78 @@ LRESULT CALLBACK ResultsView::lbSubclassThunk(HWND h, UINT msg, WPARAM w, LPARAM
         return 0;
     }
     return DefSubclassProc(h, msg, w, l);
+}
+
+// Files / Line-matches lists: Ctrl+C copies every row; right-click selects the
+// row under the pointer and opens a Copy line / Copy all menu.
+LRESULT CALLBACK ResultsView::copyLbSubclassThunk(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id,
+                                                  DWORD_PTR ref) {
+    auto* self = reinterpret_cast<ResultsView*>(ref);
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, &ResultsView::copyLbSubclassThunk, id);
+    } else if (msg == WM_KEYDOWN && w == 'C' && (GetKeyState(VK_CONTROL) & 0x8000) && self) {
+        self->CopyList(h, /*selectedOnly=*/false);
+        return 0;
+    } else if (msg == WM_RBUTTONUP && self) {
+        int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
+        int count = (int)SendMessageW(h, LB_GETCOUNT, 0, 0);
+        DWORD r = (DWORD)SendMessageW(h, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y));
+        int item = (HIWORD(r) == 0) ? (int)LOWORD(r) : -1;  // HIWORD!=0 => outside any item
+        if (item >= 0 && item < count) SendMessageW(h, LB_SETCURSEL, item, 0);
+        POINT p{x, y};
+        ClientToScreen(h, &p);
+        self->ShowCopyMenu(h, p.x, p.y);
+        return 0;
+    }
+    return DefSubclassProc(h, msg, w, l);
+}
+
+void ResultsView::ShowCopyMenu(HWND lb, int screenX, int screenY) {
+    int count = (int)SendMessageW(lb, LB_GETCOUNT, 0, 0);
+    if (count <= 0) return;
+    bool hasSel = SendMessageW(lb, LB_GETCURSEL, 0, 0) != LB_ERR;
+    enum { CMD_LINE = 1, CMD_ALL = 2 };
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING | (hasSel ? 0 : MF_GRAYED), CMD_LINE, L"Copy line\tCtrl+C");
+    AppendMenuW(m, MF_STRING, CMD_ALL, L"Copy all lines");
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, screenX,
+                                  screenY, 0, container_, nullptr);
+    DestroyMenu(m);
+    if (cmd == CMD_LINE) CopyList(lb, /*selectedOnly=*/true);
+    else if (cmd == CMD_ALL) CopyList(lb, /*selectedOnly=*/false);
+}
+
+void ResultsView::CopyList(HWND lb, bool selectedOnly) const {
+    std::wstring out;
+    auto append = [&](int i) {
+        int len = (int)SendMessageW(lb, LB_GETTEXTLEN, i, 0);
+        if (len <= 0) return;
+        std::wstring t(len, L'\0');
+        SendMessageW(lb, LB_GETTEXT, i, (LPARAM)t.data());
+        if (!out.empty()) out += L"\r\n";
+        out += t;
+    };
+    if (selectedOnly) {
+        int sel = (int)SendMessageW(lb, LB_GETCURSEL, 0, 0);
+        if (sel == LB_ERR) return;
+        append(sel);
+    } else {
+        int count = (int)SendMessageW(lb, LB_GETCOUNT, 0, 0);
+        for (int i = 0; i < count; ++i) append(i);
+    }
+    if (out.empty() || !OpenClipboard(container_)) return;
+    EmptyClipboard();
+    size_t bytes = (out.size() + 1) * sizeof(wchar_t);
+    if (HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+        if (void* p = GlobalLock(hg)) {
+            std::memcpy(p, out.c_str(), bytes);
+            GlobalUnlock(hg);
+            SetClipboardData(CF_UNICODETEXT, hg);
+        } else {
+            GlobalFree(hg);
+        }
+    }
+    CloseClipboard();
 }
 
 int ResultsView::actionStripHeight() const {

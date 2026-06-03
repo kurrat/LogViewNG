@@ -83,6 +83,11 @@ class ResultsView {
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK lbSubclassThunk(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+    // Subclass for the Files / Line-matches lists: Ctrl+C copies the list and a
+    // right-click opens a Copy line / Copy all menu (the rows are find results).
+    static LRESULT CALLBACK copyLbSubclassThunk(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+    void ShowCopyMenu(HWND lb, int screenX, int screenY);
+    void CopyList(HWND lb, bool selectedOnly) const;  // rows -> CF_UNICODETEXT
     bool OnCreate();
 
     int S(int v) const { return MulDiv(v, dpi_, 96); }
