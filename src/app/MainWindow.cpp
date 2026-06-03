@@ -76,6 +76,7 @@ constexpr UINT WM_APP_FILEMATCH = WM_APP + 1;  // lParam = new FileHit*
 constexpr UINT WM_APP_SCANDONE = WM_APP + 2;
 constexpr UINT WM_APP_PROGRESS = WM_APP + 3;   // wParam = files scanned
 constexpr UINT WM_APP_BM_AVAIL = WM_APP + 4;   // bookmark availability scan finished
+constexpr UINT WM_APP_RELATED = WM_APP + 5;    // lParam = new MainWindow::RelatedScan*
 constexpr UINT_PTR TIMER_TAIL = 1;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -257,13 +258,15 @@ std::wstring NoteLabel(const Annotation& a) {
 }
 
 std::vector<std::wstring> OverlappingLogs(const std::vector<std::wstring>& files,
-                                          uint64_t lo, uint64_t hi) {
+                                          uint64_t lo, uint64_t hi,
+                                          const std::atomic<bool>* abort = nullptr) {
     std::vector<std::wstring> out;
     if (files.empty()) return out;
     std::atomic<size_t> next{0};
     std::mutex outMx;
     auto worker = [&]() {
         for (;;) {
+            if (abort && abort->load(std::memory_order_relaxed)) return;
             size_t i = next.fetch_add(1, std::memory_order_relaxed);
             if (i >= files.size()) return;
             if (RangeOverlaps(FileTimeRange(files[i]), lo, hi)) {
@@ -379,7 +382,9 @@ MainWindow::MainWindow() : theme_(Theme::Light()), tok_(model_.styles) {}
 
 MainWindow::~MainWindow() {
     scanAbort_ = true;
+    relAbort_ = true;
     if (scanThread_.joinable()) scanThread_.join();
+    if (relThread_.joinable()) relThread_.join();
     if (bmThread_.joinable()) bmThread_.join();
 }
 
@@ -685,6 +690,15 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (bmThread_.joinable()) bmThread_.join();
             RefreshBookmarkTab();  // redraw rows with the freshly computed dot colors
             return 0;
+        case WM_APP_RELATED: {
+            auto* r = reinterpret_cast<RelatedScan*>(lParam);
+            if (relThread_.joinable()) relThread_.join();
+            relScanning_ = false;
+            if (status_) status_->setBusy(false);
+            OnRelatedScanDone(*r);
+            delete r;
+            return 0;
+        }
         case WM_APP_SCANDONE: {
             if (scanThread_.joinable()) scanThread_.join();
             scanning_ = false;
@@ -1234,41 +1248,112 @@ void MainWindow::OnLoadAroundNow() {
 // minutes' slop so adjacent rotations join cleanly) and that aren't already
 // loaded. Sorted for stable ordering/colors. Empty if nothing is loaded or
 // nothing overlaps.
-std::vector<std::wstring> MainWindow::RelatedCandidates() {
-    std::vector<std::wstring> out;
-    uint64_t lo = ~0ull, hi = 0;
+bool MainWindow::RelatedWindow(uint64_t& lo, uint64_t& hi, std::set<std::wstring>& loaded) {
+    uint64_t mn = ~0ull, mx = 0;
     for (size_t i = 0; i < model_.lineCount(); ++i) {
         uint64_t k = model_.line(i).tsKey;
         // Ignore keys outside a sane calendar range: one stray mis-parsed key (a
         // bare time, a digit run in a message) would otherwise collapse `lo` to
         // near zero and make the window span months of unrelated logs.
         if (!PlausibleTsKey(k)) continue;
-        lo = std::min(lo, k);
-        hi = std::max(hi, k);
+        mn = std::min(mn, k);
+        mx = std::max(mx, k);
     }
-    if (hi == 0) return out;
+    if (mx == 0) return false;
     constexpr uint64_t kSlop = 5ull * 60 * 1000;  // 5 min (tsKey deltas are linear)
-    uint64_t wlo = (lo > kSlop) ? lo - kSlop : 0, whi = hi + kSlop;
+    lo = (mn > kSlop) ? mn - kSlop : 0;
+    hi = mx + kSlop;
 
     auto lower = [](std::wstring s) {
         for (wchar_t& c : s) c = (wchar_t)towlower(c);
         return s;
     };
-    std::set<std::wstring> loaded;
+    loaded.clear();
     for (const auto& sf : sources_) loaded.insert(lower(sf.path));
+    return true;
+}
 
-    // Skip already-loaded logs, then time-range scan the rest in parallel.
+// Shared worker body for the three related-log scans. Runs on relThread_:
+// enumerates the configured folders (slow on a network share), drops the already-
+// loaded logs, time-range scans the rest in parallel, and — for Add-sources —
+// builds the picker labels here too (CandidateLabel parses each file). The result
+// is posted back to the UI thread, which never blocks.
+void MainWindow::RelatedScanWorker(RelatedParams p) {
+    auto lower = [](std::wstring s) {
+        for (wchar_t& c : s) c = (wchar_t)towlower(c);
+        return s;
+    };
     std::vector<std::wstring> candidates;
-    for (const std::wstring& f : EnumerateLogFiles(logFolders_))
-        if (!loaded.count(lower(f))) candidates.push_back(f);
+    for (const std::wstring& f : EnumerateLogFiles(p.folders))
+        if (p.loaded.empty() || !p.loaded.count(lower(f))) candidates.push_back(f);
 
-    out = OverlappingLogs(candidates, wlo, whi);
-    std::sort(out.begin(), out.end());
-    return out;
+    auto* r = new RelatedScan;
+    r->action = p.action;
+    r->gotoText = std::move(p.gotoText);
+    r->picks = OverlappingLogs(candidates, p.lo, p.hi, &relAbort_);
+    std::sort(r->picks.begin(), r->picks.end());
+    if (p.buildItems)
+        for (const std::wstring& f : r->picks)
+            r->items.push_back(SourcePicker::Item{CandidateLabel(f, FileTimeRange(f)), f, true});
+
+    PostMessageW(hwnd_, WM_APP_RELATED, 0, (LPARAM)r);
+}
+
+void MainWindow::StartRelatedScan(RelatedParams p) {
+    if (relThread_.joinable()) relThread_.join();
+    relAbort_ = false;
+    relScanning_ = true;
+    if (status_) {
+        status_->setBusy(true);
+        status_->setText(L"Scanning logs for the matching time range…");
+    }
+    relThread_ = std::thread([this, p = std::move(p)]() mutable { RelatedScanWorker(std::move(p)); });
+}
+
+// UI-thread continuation once the worker posts back, dispatched by which action
+// requested the scan.
+void MainWindow::OnRelatedScanDone(const RelatedScan& r) {
+    switch (r.action) {
+        case RelatedAction::Complete: {
+            if (r.picks.empty()) {
+                if (status_) status_->setText(L"No additional logs overlap the current view");
+                return;
+            }
+            for (const std::wstring& f : r.picks) MergeFile(f);
+            std::wstring names;
+            for (const std::wstring& f : r.picks) {
+                if (!names.empty()) names += L", ";
+                names += std::filesystem::path(f).filename().wstring();
+            }
+            if (status_)
+                status_->setText(L"Added " + std::to_wstring(r.picks.size()) + L" log(s): " + names);
+            return;
+        }
+        case RelatedAction::AddSources: {
+            if (r.items.empty()) {
+                if (status_) status_->setText(L"No additional logs overlap the current view");
+                return;
+            }
+            if (!picker_ || !panel_) return;
+            RECT pr;
+            GetWindowRect(panel_->hwnd(), &pr);
+            picker_->Show(pr.right + 8, pr.top + 36, r.items);
+            return;
+        }
+        case RelatedAction::LoadAround: {
+            if (r.picks.empty()) {
+                if (status_) status_->setText(L"No logs cover that time in the configured folders");
+                return;
+            }
+            OpenMerged(r.picks);     // replaces the view (historical — no tailing)
+            GoToTime(r.gotoText);    // scroll to the requested time in the fresh view
+            return;
+        }
+    }
 }
 
 // Quick path: merge in every overlapping log at once. Historical enrichment —
-// does not start tailing.
+// does not start tailing. The folder scan runs on a worker (see OnRelatedScanDone).
 void MainWindow::OnCompleteWithRelated() {
     if (sources_.empty()) {
         if (status_) status_->setText(L"Open or load a log first, then complete it");
@@ -1276,24 +1361,19 @@ void MainWindow::OnCompleteWithRelated() {
         return;
     }
     if (!EnsureLogFolders()) return;
-    std::vector<std::wstring> toAdd = RelatedCandidates();
-    if (toAdd.empty()) {
+    if (relScanning_) { MessageBeep(MB_ICONWARNING); return; }
+    RelatedParams p;
+    p.action = RelatedAction::Complete;
+    p.folders = logFolders_;
+    if (!RelatedWindow(p.lo, p.hi, p.loaded)) {
         if (status_) status_->setText(L"No additional logs overlap the current view");
         return;
     }
-    for (const std::wstring& f : toAdd) MergeFile(f);
-
-    std::wstring names;
-    for (const std::wstring& f : toAdd) {
-        if (!names.empty()) names += L", ";
-        names += std::filesystem::path(f).filename().wstring();
-    }
-    if (status_)
-        status_->setText(L"Added " + std::to_wstring(toAdd.size()) + L" log(s): " + names);
+    StartRelatedScan(std::move(p));
 }
 
 // Selective path (SOURCES "+ Add"): show the overlapping logs in a checklist so
-// the user picks which to merge.
+// the user picks which to merge. The scan runs on a worker (see OnRelatedScanDone).
 void MainWindow::OnAddSources() {
     if (!picker_) return;
     if (sources_.empty()) {
@@ -1302,18 +1382,16 @@ void MainWindow::OnAddSources() {
         return;
     }
     if (!EnsureLogFolders()) return;
-    std::vector<std::wstring> cands = RelatedCandidates();
-    if (cands.empty()) {
+    if (relScanning_) { MessageBeep(MB_ICONWARNING); return; }
+    RelatedParams p;
+    p.action = RelatedAction::AddSources;
+    p.folders = logFolders_;
+    p.buildItems = true;
+    if (!RelatedWindow(p.lo, p.hi, p.loaded)) {
         if (status_) status_->setText(L"No additional logs overlap the current view");
         return;
     }
-    std::vector<SourcePicker::Item> items;
-    for (const std::wstring& f : cands)
-        items.push_back(SourcePicker::Item{CandidateLabel(f, FileTimeRange(f)), f, true});
-
-    RECT pr;
-    GetWindowRect(panel_->hwnd(), &pr);
-    picker_->Show(pr.right + 8, pr.top + 36, std::move(items));
+    StartRelatedScan(std::move(p));
 }
 
 void MainWindow::MaybeAutoLoadOnStartup() {
@@ -1385,17 +1463,18 @@ void MainWindow::LoadAroundTime(const std::wstring& text, int windowMin) {
     }
     uint64_t T = ParseUserTime(text, ref);
     if (T == 0) { MessageBeep(MB_ICONWARNING); return; }
+    if (relScanning_) { MessageBeep(MB_ICONWARNING); return; }
     uint64_t w = (uint64_t)windowMin * 60 * 1000;
-    uint64_t lo = (T > w) ? T - w : 0, hi = T + w;
 
-    std::vector<std::wstring> picks = OverlappingLogs(EnumerateLogFiles(logFolders_), lo, hi);
-    std::sort(picks.begin(), picks.end());
-    if (picks.empty()) {
-        if (status_) status_->setText(L"No logs cover that time in the configured folders");
-        return;
-    }
-    OpenMerged(picks);   // replaces the view (historical — no tailing)
-    GoToTime(text);      // scroll to the requested time in the freshly loaded view
+    // Scan every configured log (no loaded-skip — this replaces the view) on a
+    // worker; OnRelatedScanDone opens the picks and scrolls to the time.
+    RelatedParams p;
+    p.action = RelatedAction::LoadAround;
+    p.folders = logFolders_;
+    p.lo = (T > w) ? T - w : 0;
+    p.hi = T + w;
+    p.gotoText = text;
+    StartRelatedScan(std::move(p));
 }
 
 void MainWindow::ApplyTheme(bool dark) {
