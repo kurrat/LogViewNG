@@ -79,6 +79,13 @@ HWND GoToBar::Create(HINSTANCE hinst, HWND owner) {
     return container_;
 }
 
+void GoToBar::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    BuildFonts();  // the next ShowAt re-runs Layout() with the new dpi_
+    if (edit_) SendMessageW(edit_, WM_SETFONT, (WPARAM)uiFont_, TRUE);
+}
+
 void GoToBar::BuildFonts() {
     auto mk = [&](int px, int weight, const wchar_t* face) {
         return CreateFontW(-S(px), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,

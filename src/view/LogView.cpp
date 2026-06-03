@@ -121,6 +121,9 @@ HWND LogView::Create(HINSTANCE hinst, HWND parent) {
     hwnd_ = CreateWindowExW(
         0, kClassName, L"", WS_CHILD | WS_VISIBLE,
         0, 0, 100, 100, parent, nullptr, hinst, this);
+    dpi_ = (int)GetDpiForWindow(hwnd_);
+    if (dpi_ <= 0) dpi_ = 96;
+    BuildTextFormats();  // fonts depend on dpi_, so build them now the window exists
     DragAcceptFiles(hwnd_, TRUE);
     CreateTip();
     return hwnd_;
@@ -216,9 +219,17 @@ void LogView::CreateDeviceIndependentResources() {
     if (!dwrite_)
         DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                             reinterpret_cast<IUnknown**>(&dwrite_));
-    if (fmt_[0]) return;
+    // The fonts are DPI-scaled, so they are built in BuildTextFormats() once the
+    // window exists and dpi_ is known (see Create()).
+}
 
-    const float kSize = 15.0f;
+void LogView::BuildTextFormats() {
+    if (!dwrite_) return;
+    for (auto*& f : fmt_) { if (f) { f->Release(); f = nullptr; } }
+
+    // The render target draws in physical pixels (DPI pinned to 96 in
+    // CreateDeviceResources), so the font itself carries the scale.
+    const float kSize = sc(15.0f);
     for (int i = 0; i < 4; ++i) {
         bool bold = (i & 1) != 0;
         bool italic = (i & 2) != 0;
@@ -231,16 +242,26 @@ void LogView::CreateDeviceIndependentResources() {
         fmt_[i]->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     }
 
-    // Measure monospace cell metrics from a known string.
+    // Measure monospace cell metrics from a known string (now in physical px).
     IDWriteTextLayout* tl = nullptr;
     const wchar_t* probe = L"0000000000";
-    if (SUCCEEDED(dwrite_->CreateTextLayout(probe, 10, fmt_[0], 1e4f, 1e4f, &tl))) {
+    if (fmt_[0] && SUCCEEDED(dwrite_->CreateTextLayout(probe, 10, fmt_[0], 1e4f, 1e4f, &tl))) {
         DWRITE_TEXT_METRICS m{};
         tl->GetMetrics(&m);
         cellW_ = m.width / 10.0f;
         lineH_ = std::ceil(m.height) + 2.0f;
         tl->Release();
     }
+}
+
+void LogView::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    if (dpi == dpi_) return;
+    dpi_ = dpi;
+    BuildTextFormats();   // resize the font + remeasure cellW_/lineH_
+    RecomputeColumns();   // gutter columns key off cellW_
+    UpdateScrollBars();
+    Invalidate();
 }
 
 void LogView::CreateDeviceResources() {
@@ -255,8 +276,13 @@ void LogView::CreateDeviceResources() {
         D2D1::RenderTargetProperties(),
         D2D1::HwndRenderTargetProperties(hwnd_, size),
         &rt_);
-    if (rt_)
+    if (rt_) {
+        // Pin to 96 dpi: the canvas works entirely in physical pixels (client
+        // sizes, mouse coords, owner-drawn scrollbar geometry all are), so 1 DIP
+        // must equal 1 px. DPI scaling lives in the font size instead.
+        rt_->SetDpi(96.0f, 96.0f);
         rt_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0), &scratchBrush_);
+    }
 }
 
 void LogView::DiscardDeviceResources() {
@@ -542,16 +568,21 @@ void LogView::UpdateScrollBars() {
         return std::max(1, (int)std::floor((w - xMsg_) / cellW_));
     };
 
+    // Bar geometry is in physical px, so scale the 96-dpi constants by the DPI.
+    const int sbW = (int)std::lround(sc(kSbW));
+    const int mmW = (int)std::lround(sc(kMmW));
+    const float minThumb = sc(kMinThumb);
+
     // Resolve the bars (each one steals space from the other's fit test). The
     // severity minimap rides alongside the vertical bar, so it reserves width too.
-    auto rightW = [&](bool v) { return v ? (int)kSbW + (int)kMmW : 0; };
+    auto rightW = [&](bool v) { return v ? sbW + mmW : 0; };
     vbarOn_ = total > rowsFit(clientH_);
     hbarOn_ = cols > colsFit(clientW_ - rightW(vbarOn_));
-    vbarOn_ = total > rowsFit(clientH_ - (hbarOn_ ? (int)kSbW : 0));
+    vbarOn_ = total > rowsFit(clientH_ - (hbarOn_ ? sbW : 0));
     mmOn_ = vbarOn_;
 
     contentW_ = std::max(1, clientW_ - rightW(vbarOn_));
-    contentH_ = std::max(1, clientH_ - (hbarOn_ ? (int)kSbW : 0));
+    contentH_ = std::max(1, clientH_ - (hbarOn_ ? sbW : 0));
 
     int rows = std::max(1, (int)std::floor(contentH_ / lineH_));
     int maxTop = std::max(0, total - rows);
@@ -562,20 +593,20 @@ void LogView::UpdateScrollBars() {
 
     if (vbarOn_) {
         float trackH = (float)contentH_;
-        float th = std::min(trackH, std::max(kMinThumb, trackH * rows / std::max(1, total)));
+        float th = std::min(trackH, std::max(minThumb, trackH * rows / std::max(1, total)));
         float tt = (maxTop > 0) ? (trackH - th) * topRow_ / maxTop : 0.0f;
-        vTrack_ = RECT{clientW_ - (int)kSbW, 0, clientW_, contentH_};
+        vTrack_ = RECT{clientW_ - sbW, 0, clientW_, contentH_};
         vThumb_ = RECT{vTrack_.left + 2, (int)tt, vTrack_.right - 1, (int)(tt + th)};
     } else {
         vTrack_ = vThumb_ = RECT{0, 0, 0, 0};
     }
-    mmTrack_ = mmOn_ ? RECT{clientW_ - (int)kSbW - (int)kMmW, 0, clientW_ - (int)kSbW, contentH_}
+    mmTrack_ = mmOn_ ? RECT{clientW_ - sbW - mmW, 0, clientW_ - sbW, contentH_}
                      : RECT{0, 0, 0, 0};
     if (hbarOn_) {
         float trackW = (float)contentW_;
-        float th = std::min(trackW, std::max(kMinThumb, trackW * pageCols / std::max(1, cols)));
+        float th = std::min(trackW, std::max(minThumb, trackW * pageCols / std::max(1, cols)));
         float tt = (maxCol > 0) ? (trackW - th) * hScrollCols_ / maxCol : 0.0f;
-        hTrack_ = RECT{0, clientH_ - (int)kSbW, contentW_, clientH_};
+        hTrack_ = RECT{0, clientH_ - sbW, contentW_, clientH_};
         hThumb_ = RECT{(int)tt, hTrack_.top + 2, (int)(tt + th), hTrack_.bottom - 1};
     } else {
         hTrack_ = hThumb_ = RECT{0, 0, 0, 0};

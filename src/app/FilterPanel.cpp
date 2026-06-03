@@ -267,6 +267,14 @@ void FilterPanel::UpdateRowTip(int x, int y) {
     }
 }
 
+void FilterPanel::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    BuildFonts();   // also recomputes rowH_/headerH_/dividerH_/cbSize_/swSize_
+    ClampScrolls();
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
 void FilterPanel::BuildFonts() {
     auto mk = [&](int px, int weight, const wchar_t* face) {
         return CreateFontW(-S(px), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,

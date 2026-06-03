@@ -434,6 +434,15 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         nullptr, nullptr, hinst, this);
     if (!hwnd_) return false;
 
+    // PerMonitorV2: the create size above is in physical px on the launch
+    // monitor. Scale the default extent to the monitor DPI so the window opens at
+    // a consistent visual size (and the per-DPI children lay out into it).
+    dpi_ = (int)GetDpiForWindow(hwnd_);
+    if (dpi_ <= 0) dpi_ = 96;
+    if (dpi_ != 96)
+        SetWindowPos(hwnd_, nullptr, 0, 0, S(1180), S(760),
+                     SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+
     view_ = std::make_unique<LogView>(model_, tok_, theme_);
     view_->Create(hinst, hwnd_);
 
@@ -658,6 +667,26 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_SIZE:
             LayoutChildren();
             return 0;
+        case WM_DPICHANGED: {
+            // The window crossed onto a monitor with a different scale (e.g.
+            // dock/undock). Adopt Windows' suggested rect, push the new DPI to the
+            // owner-drawn children so they rebuild their scaled fonts/metrics, then
+            // re-lay-out. (The transient popups re-query DPI when next opened.)
+            dpi_ = HIWORD(wParam);
+            if (dpi_ <= 0) dpi_ = 96;
+            if (view_) view_->OnDpiChanged(dpi_);
+            if (toolbar_) toolbar_->OnDpiChanged(dpi_);
+            if (panel_) panel_->OnDpiChanged(dpi_);
+            if (results_) results_->OnDpiChanged(dpi_);
+            if (status_) status_->OnDpiChanged(dpi_);
+            if (goto_) goto_->OnDpiChanged(dpi_);
+            if (picker_) picker_->OnDpiChanged(dpi_);
+            const RECT* r = reinterpret_cast<const RECT*>(lParam);
+            SetWindowPos(hwnd_, nullptr, r->left, r->top, r->right - r->left,
+                         r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+            LayoutChildren();
+            return 0;
+        }
         case WM_COMMAND:
             OnCommand(LOWORD(wParam), HIWORD(wParam), (HWND)lParam);
             return 0;
@@ -724,16 +753,19 @@ void MainWindow::LayoutChildren() {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
 
     // Toolbar spans the top; status bar spans the bottom; panel + canvas +
-    // results fill the middle band.
-    toolbar_->SetBounds(0, 0, W, kToolbarH);
-    if (status_) status_->SetBounds(0, H - kStatusH, W, kStatusH);
-    int midTop = kToolbarH, midH = H - kToolbarH - kStatusH;
-    panel_->SetBounds(0, midTop, kPanelW, midH);
+    // results fill the middle band. Layout constants are 96-dpi px, scaled to the
+    // window's monitor DPI (PerMonitorV2).
+    const int toolbarH = S(kToolbarH), statusH = S(kStatusH);
+    const int panelW = S(kPanelW), splitterH = S(kSplitterH);
+    toolbar_->SetBounds(0, 0, W, toolbarH);
+    if (status_) status_->SetBounds(0, H - statusH, W, statusH);
+    int midTop = toolbarH, midH = H - toolbarH - statusH;
+    panel_->SetBounds(0, midTop, panelW, midH);
 
-    int rx = kPanelW, rw = W - kPanelW;
+    int rx = panelW, rw = W - panelW;
     bool collapsed = results_ && results_->collapsed();
     int hdrH = results_ ? results_->headerHeight() : 0;
-    int splitH = collapsed ? 0 : kSplitterH;  // no resize handle while collapsed
+    int splitH = collapsed ? 0 : splitterH;  // no resize handle while collapsed
 
     int resultsH;
     if (collapsed) {
@@ -741,13 +773,13 @@ void MainWindow::LayoutChildren() {
     } else {
         // Clamp the user-chosen height: keep the canvas usable and the results
         // panel at least its header + a couple of rows.
-        int maxResults = std::max(hdrH, midH - 60 - splitH);
-        int minResults = std::min(hdrH + 48, maxResults);
+        int maxResults = std::max(hdrH, midH - S(60) - splitH);
+        int minResults = std::min(hdrH + S(48), maxResults);
         resultsH_ = std::clamp(resultsH_, minResults, maxResults);
         resultsH = resultsH_;
     }
     int canvasH = midH - resultsH - splitH;
-    if (canvasH < 60) canvasH = 60;
+    if (canvasH < S(60)) canvasH = S(60);
     MoveWindow(view_->hwnd(), rx, midTop, rw, canvasH, TRUE);
     if (splitter_) {
         if (collapsed) {

@@ -29,6 +29,7 @@ public:
     void Hide();
     bool visible() const;
     void ApplyTheme(bool dark);
+    void OnDpiChanged(int dpi);  // rebuild scaled fonts after a scale change
 
     std::function<void(const std::wstring& text)> onGo;                 // scroll within view
     std::function<void(const std::wstring& text, int windowMin)> onLoad;  // load around time

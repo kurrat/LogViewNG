@@ -60,6 +60,11 @@ public:
     // Repaint after a theme switch.
     void OnThemeChanged() { Invalidate(); }
 
+    // The window moved to a monitor with a different scale (host forwards the
+    // top-level WM_DPICHANGED). Rebuild the DPI-scaled font + column metrics so
+    // the canvas renders crisply at the new scale.
+    void OnDpiChanged(int dpi);
+
     // Invoked when files are dropped on the canvas (host opens the first).
     std::function<void(const std::wstring&)> onFilesDropped;
 
@@ -124,6 +129,7 @@ private:
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
 
     void CreateDeviceIndependentResources();
+    void BuildTextFormats();  // (re)create fmt_ at the current DPI; remeasure cellW_/lineH_
     void CreateDeviceResources();
     void DiscardDeviceResources();
     ID2D1SolidColorBrush* Brush(const Color& c);
@@ -202,11 +208,18 @@ private:
     ID2D1HwndRenderTarget* rt_ = nullptr;
     ID2D1SolidColorBrush* scratchBrush_ = nullptr;  // recolored per draw call
 
-    // Metrics (DIP).
+    // The render target is pinned to 96 dpi so 1 unit == 1 physical pixel; the
+    // font is instead scaled by dpi_, and every metric below is in physical px.
+    // (Mixing px client sizes with DIP geometry is what pushed the owner-drawn
+    // scrollbars off-screen on a scaled display.)
+    int dpi_ = 96;
+    float sc(float v) const { return v * dpi_ / 96.0f; }  // scale a 96-dpi px constant
+
+    // Metrics (px at the current DPI).
     float cellW_ = 8.0f;
     float lineH_ = 16.0f;
 
-    // Layout (DIP), computed in OnModelChanged.
+    // Layout (px), computed in OnModelChanged.
     float gutterBarW_ = 0;  // per-source color bar width when merged (else 0)
     float xLineNo_ = 0, wLineNo_ = 0;
     float xThread_ = 0, wThread_ = 0;

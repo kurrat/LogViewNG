@@ -32,6 +32,7 @@ public:
     HWND hwnd() const { return container_; }
 
     void SetBounds(int x, int y, int w, int h);
+    void OnDpiChanged(int dpi);  // rebuild scaled fonts + row metrics after a scale change
     void Rebuild();              // repopulate from the model (resolves swatches)
     void Refresh();              // follow-tail: pick up new threads/tags + counts
     void ApplyTheme(bool dark);  // recolor (just repaints; colors come from Theme)

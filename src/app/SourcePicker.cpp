@@ -46,6 +46,12 @@ HWND SourcePicker::Create(HINSTANCE hinst, HWND owner) {
     return container_;
 }
 
+void SourcePicker::OnDpiChanged(int dpi) {
+    if (dpi <= 0) dpi = 96;
+    dpi_ = dpi;
+    BuildFonts();  // also recomputes rowH_/listW_; the next Show re-runs Layout()
+}
+
 void SourcePicker::BuildFonts() {
     auto mk = [&](int px, int weight, const wchar_t* face) {
         return CreateFontW(-S(px), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
