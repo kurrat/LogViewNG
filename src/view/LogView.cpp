@@ -228,8 +228,10 @@ void LogView::BuildTextFormats() {
     for (auto*& f : fmt_) { if (f) { f->Release(); f = nullptr; } }
 
     // The render target draws in physical pixels (DPI pinned to 96 in
-    // CreateDeviceResources), so the font itself carries the scale.
-    const float kSize = sc(15.0f);
+    // CreateDeviceResources), so the font itself carries the scale. The user
+    // zoom factor folds in here too — every metric below is measured from the
+    // resulting font, so the whole canvas scales with it.
+    const float kSize = sc(15.0f * zoom_);
     for (int i = 0; i < 4; ++i) {
         bool bold = (i & 1) != 0;
         bool italic = (i & 2) != 0;
@@ -457,6 +459,29 @@ int LogView::visibleToDisplay(int visRow) const {
         else hi = mid - 1;
     }
     return ans;
+}
+
+void LogView::SetZoom(float factor) {
+    factor = std::clamp(factor, kZoomMin, kZoomMax);
+    if (std::abs(factor - zoom_) < 0.001f) return;
+    bool wasBottom = isAtBottom();  // keep a tailing/at-end view pinned to the end
+    zoom_ = factor;
+    BuildTextFormats();   // resize the font + remeasure cellW_/lineH_
+    RecomputeColumns();   // gutter columns key off cellW_
+    UpdateScrollBars();   // clamps topRow_ to the new rows-per-screen
+    if (wasBottom) {
+        topRow_ = std::max(0, displayCount() - visibleRows());
+        UpdateScrollBars();
+    }
+    Invalidate();
+    if (onZoomChanged) onZoomChanged((int)std::lround(zoom_ * 100.0f));
+}
+
+void LogView::ZoomBy(int steps) {
+    if (steps == 0) return;
+    float z = zoom_ + steps * 0.05f;
+    z = std::round(z * 20.0f) / 20.0f;  // snap to a clean 5% grid
+    SetZoom(z);
 }
 
 void LogView::SetCondense(bool on) {
@@ -706,6 +731,11 @@ bool LogView::OnScrollbarDrag(int x, int y) {
 }
 
 void LogView::OnMouseWheel(int delta) {
+    // Ctrl+wheel zooms instead of scrolling (fine adjustment over the toolbar pill).
+    if (GetKeyState(VK_CONTROL) & 0x8000) {
+        ZoomBy(delta > 0 ? 1 : -1);
+        return;
+    }
     int rows = visibleRows();
     int total = displayCount();
     int maxTop = std::max(0, total - rows);

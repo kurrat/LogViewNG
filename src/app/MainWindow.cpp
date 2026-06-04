@@ -7,6 +7,7 @@
 #include <shobjidl.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <cwctype>
 #include <filesystem>
@@ -67,9 +68,14 @@ enum MenuId : int {
     ID_FAV_ADD = 1037,
     ID_FAV_REMOVE = 1038,
     ID_BOOKMARK_ADD = 1039,
+    ID_ZOOM_RESET = 1040,
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
+    ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
 };
+
+// Zoom levels offered in the toolbar pill's dropdown (percent).
+constexpr int kZoomPresets[] = {50, 75, 90, 100, 110, 125, 150, 175, 200};
 
 struct FileHit { std::wstring path; int count; };
 constexpr UINT WM_APP_FILEMATCH = WM_APP + 1;  // lParam = new FileHit*
@@ -473,7 +479,17 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     toolbar_->onToggleTheme = [this] { ApplyTheme(!theme_.dark); };
     toolbar_->onGoTime = [this](int x, int y) { ShowGoTo(x, y); };
     toolbar_->onSearchMenu = [this](int x, int y) { ShowSearchMenu(x, y); };
+    toolbar_->onZoomMenu = [this](int x, int y) { ShowZoomMenu(x, y); };
     toolbar_->onOverflow = [this](int x, int y) { ShowOverflowMenu(x, y); };
+
+    // Canvas zoom (Ctrl+wheel or the pill menu) reflects back into the pill label
+    // and is persisted so it survives restarts.
+    view_->onZoomChanged = [this](int percent) {
+        if (toolbar_) toolbar_->setZoom(percent);
+        DWORD pct = (DWORD)percent;
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"Zoom", REG_DWORD, &pct, sizeof(pct));
+        if (status_) status_->setText(L"Zoom " + std::to_wstring(percent) + L"%");
+    };
 
     goto_ = std::make_unique<GoToBar>(theme_);
     goto_->Create(hinst, hwnd_);
@@ -605,6 +621,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         {FVIRTKEY | FCONTROL, 'T', ID_VIEW_FOLLOW},
         {FVIRTKEY | FCONTROL, 'G', ID_GOTO},
         {FVIRTKEY | FCONTROL, 'B', ID_BOOKMARK_ADD},
+        {FVIRTKEY | FCONTROL, '0', ID_ZOOM_RESET},
     };
     accel_ = CreateAcceleratorTableW(accels, (int)(sizeof(accels) / sizeof(accels[0])));
 
@@ -627,6 +644,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
                                 nullptr, buf, &cb) == ERROR_SUCCESS) && buf[0] == L'1';
         view_->SetCondense(on);
         toolbar_->setCondense(on);
+    }
+
+    // Restore the canvas zoom level (percent). Default 100%.
+    {
+        DWORD pct = 100, cb = sizeof(pct);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"Zoom", RRF_RT_REG_DWORD, nullptr, &pct,
+                         &cb) == ERROR_SUCCESS && pct >= 50 && pct <= 300) {
+            view_->SetZoom(pct / 100.0f);   // fires onZoomChanged -> updates the pill
+        }
+        if (toolbar_) toolbar_->setZoom((int)std::lround(view_->zoom() * 100.0f));
     }
 
     LoadConfig();
@@ -859,6 +886,11 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         SaveLogFolders();
         return;
     }
+    // A zoom preset was chosen from the toolbar pill's dropdown.
+    if (id >= ID_ZOOM_BASE && id < ID_ZOOM_BASE + (int)(sizeof(kZoomPresets) / sizeof(int))) {
+        if (view_) view_->SetZoom(kZoomPresets[id - ID_ZOOM_BASE] / 100.0f);
+        return;
+    }
     // A search favourite was chosen: load it into the field and list all matches.
     if (id >= ID_FAV_BASE && id < ID_FAV_BASE + (int)favourites_.size()) {
         if (toolbar_) {
@@ -874,6 +906,7 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         case ID_VIEW_LIGHT: ApplyTheme(false); return;
         case ID_VIEW_DARK: ApplyTheme(true); return;
         case ID_VIEW_FOLLOW: ToggleFollow(); return;
+        case ID_ZOOM_RESET: if (view_) view_->SetZoom(1.0f); return;
         case ID_VIEW_COPYMETA: {
             copyMeta_ = !copyMeta_;
             if (view_) view_->SetCopyMeta(copyMeta_);
@@ -1018,6 +1051,19 @@ void MainWindow::ShowSearchMenu(int x, int y) {
         AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"(type a term, then Add)");
 
     // Selecting an item posts WM_COMMAND to the main window, reusing OnCommand.
+    TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
+    DestroyMenu(m);
+}
+
+void MainWindow::ShowZoomMenu(int x, int y) {
+    int cur = view_ ? (int)std::lround(view_->zoom() * 100.0f) : 100;
+    HMENU m = CreatePopupMenu();
+    for (size_t i = 0; i < sizeof(kZoomPresets) / sizeof(int); ++i) {
+        UINT flags = MF_STRING | (kZoomPresets[i] == cur ? MF_CHECKED : 0);
+        AppendMenuW(m, flags, ID_ZOOM_BASE + (UINT)i, (std::to_wstring(kZoomPresets[i]) + L"%").c_str());
+    }
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, ID_ZOOM_RESET, L"Reset to 100%\tCtrl+0");
     TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
     DestroyMenu(m);
 }

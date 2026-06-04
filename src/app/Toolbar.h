@@ -48,6 +48,7 @@ public:
     void setFollow(bool on);
     void setCondense(bool on);
     void setDark(bool dark);
+    void setZoom(int percent);   // update the zoom pill label
 
     // Callbacks raised on user actions; the host performs the work.
     std::function<void(bool forward)> onFind;  // Enter / Find Next
@@ -58,12 +59,13 @@ public:
     std::function<void()> onToggleTheme;
     std::function<void(int screenX, int screenY)> onGoTime;     // open go-to-time popup
     std::function<void(int screenX, int screenY)> onSearchMenu;  // open search-favourites menu
+    std::function<void(int screenX, int screenY)> onZoomMenu;   // open zoom-presets menu
     std::function<void(int screenX, int screenY)> onOverflow;   // open ⋯ menu
 
 private:
     enum Hit {
-        H_NONE, H_FAV, H_REGEX, H_CASE, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW, H_CONDENSE,
-        H_THEME, H_OVERFLOW
+        H_NONE, H_FAV, H_REGEX, H_CASE, H_ZOOM, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW,
+        H_CONDENSE, H_THEME, H_OVERFLOW
     };
 
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
@@ -99,6 +101,7 @@ private:
     bool followOn_ = false;
     bool condenseOn_ = false;
     bool dark_ = false;
+    int zoomPct_ = 100;
 
     Hit hover_ = H_NONE;
     bool tracking_ = false;
@@ -106,6 +109,7 @@ private:
     // Hit rectangles, recomputed in Layout().
     RECT rcSearch_{};         // the rounded search field
     RECT rcFav_{};            // magnifier + chevron dropdown zone (search favourites)
+    RECT rcZoom_{};           // zoom pill ("100% ▾"), left of the search field
     RECT rcRegex_{}, rcCase_{};
     RECT rcFindAll_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{}, rcCondense_{}, rcTheme_{},
         rcOverflow_{};
