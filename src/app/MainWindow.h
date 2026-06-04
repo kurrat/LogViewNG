@@ -217,6 +217,8 @@ private:
     };
     std::vector<SourceFile> sources_;
     bool following_ = false;
+    bool followSuspended_ = false;  // follow auto-dropped by scrolling away; scrolling
+                                    // back to the bottom re-engages it
 
     // Rotation monitor (active while following): files (lowercased full paths)
     // already present when tailing began, so only later-appearing logs are added.
