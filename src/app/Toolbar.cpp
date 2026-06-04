@@ -121,6 +121,7 @@ void Toolbar::CreateTips() {
     add(8, L"Go to time  (Ctrl+G)");
     add(9, L"Search favourites — pick a saved term, or add/remove the current one");
     add(10, L"Condense repeated lines — fold runs of similar messages");
+    add(11, L"Zoom the log text  (Ctrl+mouse wheel)");
     UpdateTipRects();
 }
 
@@ -144,6 +145,7 @@ void Toolbar::UpdateTipRects() {
     setr(8, rcGoTime_);
     setr(9, rcFav_);
     setr(10, rcCondense_);
+    setr(11, rcZoom_);
 }
 
 void Toolbar::OnDpiChanged(int dpi) {
@@ -322,6 +324,11 @@ void Toolbar::Layout() {
     int top = (H - searchH) / 2;
     rcSearch_ = RECT{searchLeft, top, searchRight, top + searchH};
 
+    // Zoom pill sits just left of the search field (a distinct rounded pill).
+    int zoomW = S(58);
+    int zoomRight = rcSearch_.left - S(8);
+    rcZoom_ = RECT{zoomRight - zoomW, top, zoomRight, top + searchH};
+
     // Chips inside the field, right-aligned.
     int chipH = searchH - S(8);
     int chipTop = top + S(4);
@@ -378,7 +385,7 @@ void Toolbar::Paint(HDC hdc) {
 
     // ---- File name + line count ----
     int fx = rl.right + S(8);
-    int favail = rcSearch_.left - S(10) - fx;
+    int favail = rcZoom_.left - S(10) - fx;
     if (favail > S(40)) {
         std::wstring name = file_.empty() ? L"LogView" : file_;
         RECT ft{fx, 0, fx + favail, rc.bottom};
@@ -427,6 +434,29 @@ void Toolbar::Paint(HDC hdc) {
         DeleteObject(br);
     }
 
+    // ---- Zoom pill ("100% ▾") ----
+    {
+        bool hot = (hover_ == H_ZOOM);
+        FillRound(hdc, rcZoom_, S(8), CR(hot ? theme_.hover : theme_.chromeSoft));
+        FrameRound(hdc, rcZoom_, S(8), CR(theme_.borderStrong), 1);
+        std::wstring zt = std::to_wstring(zoomPct_) + L"%";
+        RECT t = rcZoom_;
+        t.right -= S(12);  // leave room for the chevron
+        HGDIOBJ of = SelectObject(hdc, uiFont_);
+        SetTextColor(hdc, CR(theme_.chromeText));
+        DrawTextW(hdc, zt.c_str(), -1, &t, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(hdc, of);
+        int cx = rcZoom_.right - S(13), cy = (rcZoom_.top + rcZoom_.bottom) / 2;
+        POINT tri[3] = {{cx, cy - S(1)}, {cx + S(7), cy - S(1)}, {cx + S(3), cy + S(3)}};
+        HBRUSH br = CreateSolidBrush(CR(theme_.muted));
+        HGDIOBJ ob = SelectObject(hdc, br);
+        HGDIOBJ op2 = SelectObject(hdc, GetStockObject(NULL_PEN));
+        Polygon(hdc, tri, 3);
+        SelectObject(hdc, ob);
+        SelectObject(hdc, op2);
+        DeleteObject(br);
+    }
+
     // ---- Chips ----
     auto chip = [&](const RECT& r, const wchar_t* txt, bool on, bool hov) {
         if (on) {
@@ -472,6 +502,7 @@ Toolbar::Hit Toolbar::HitTest(int x, int y) const {
     if (PtInRect(&rcFav_, p)) return H_FAV;
     if (PtInRect(&rcRegex_, p)) return H_REGEX;
     if (PtInRect(&rcCase_, p)) return H_CASE;
+    if (PtInRect(&rcZoom_, p)) return H_ZOOM;
     if (PtInRect(&rcFindAll_, p)) return H_FINDALL;
     if (PtInRect(&rcFindFiles_, p)) return H_FINDFILES;
     if (PtInRect(&rcGoTime_, p)) return H_GOTIME;
@@ -488,6 +519,12 @@ void Toolbar::OnClick(Hit h, int x, int y) {
             POINT p{rcFav_.left, rcSearch_.bottom + 2};
             ClientToScreen(container_, &p);
             if (onSearchMenu) onSearchMenu(p.x, p.y);
+            break;
+        }
+        case H_ZOOM: {
+            POINT p{rcZoom_.left, rcZoom_.bottom + 2};
+            ClientToScreen(container_, &p);
+            if (onZoomMenu) onZoomMenu(p.x, p.y);
             break;
         }
         case H_REGEX: regexOn_ = !regexOn_; InvalidateRect(container_, nullptr, FALSE); break;
@@ -552,6 +589,11 @@ void Toolbar::setCondense(bool on) {
 
 void Toolbar::setDark(bool dark) {
     dark_ = dark;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setZoom(int percent) {
+    zoomPct_ = percent;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

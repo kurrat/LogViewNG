@@ -65,6 +65,7 @@ private:
     void LayoutChildren();
     void ShowOverflowMenu(int screenX, int screenY);  // ⋯ toolbar menu
     void ShowSearchMenu(int screenX, int screenY);    // search-favourites dropdown
+    void ShowZoomMenu(int screenX, int screenY);      // zoom-presets dropdown
     void SaveFavourites();
 
     void ApplyTheme(bool dark);

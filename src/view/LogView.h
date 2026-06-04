@@ -105,6 +105,18 @@ public:
     int currentMatch() const { return currentMatch_; }
     int topRow() const;  // first visible-set row on screen (in visible-row space)
 
+    // ---- Zoom -----------------------------------------------------------
+    // Scale the canvas font (and everything derived from it — columns, line
+    // height, scrollbars, minimap) by a factor. 1.0 == 100% (the default).
+    // Clamped to [kZoomMin, kZoomMax]. The host persists the level and shows it
+    // in the toolbar via onZoomChanged.
+    static constexpr float kZoomMin = 0.5f;   // 50%
+    static constexpr float kZoomMax = 3.0f;   // 300%
+    void SetZoom(float factor);
+    void ZoomBy(int steps);           // step the zoom by ±5% notches (Ctrl+wheel)
+    float zoom() const { return zoom_; }
+    std::function<void(int percent)> onZoomChanged;  // raised whenever zoom_ changes
+
     // ---- Condense repeated (feature #9) --------------------------------
     // Fold runs of >= kMinRun consecutive same-template lines into one summary
     // row so high-frequency "noise" lines stop burying the real messages.
@@ -224,6 +236,7 @@ private:
     // (Mixing px client sizes with DIP geometry is what pushed the owner-drawn
     // scrollbars off-screen on a scaled display.)
     int dpi_ = 96;
+    float zoom_ = 1.0f;   // user zoom factor; folds into the font size (see BuildTextFormats)
     float sc(float v) const { return v * dpi_ / 96.0f; }  // scale a 96-dpi px constant
 
     // Metrics (px at the current DPI).
