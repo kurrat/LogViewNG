@@ -489,6 +489,15 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
 
     view_->onFilesDropped = [this](const std::wstring& p) { LoadFile(p); };
     view_->onShowDetail = [this](int row) { ShowDetail(row); };
+    // Scrolling away from the tail drops follow-tail (and unchecks the button);
+    // scrolling back to the very end re-engages it. followSuspended_ remembers it
+    // was auto-dropped so a static/historical view never spuriously starts tailing.
+    view_->onUserScrolledAway = [this] {
+        if (following_) { ToggleFollow(); followSuspended_ = true; }
+    };
+    view_->onUserScrolledToBottom = [this] {
+        if (followSuspended_ && !following_) ToggleFollow();  // ToggleFollow clears the flag
+    };
     view_->onLineContextMenu = [this](int row, int x, int y) { ShowLineMenu(row, x, y); };
     view_->noteTextForRow = [this](int row) -> std::wstring {
         const Annotation* a = AnnotationForRow(row);
@@ -1723,6 +1732,7 @@ void MainWindow::ScanWorker(std::wstring root, std::string query, SearchMode mod
 }
 
 void MainWindow::ToggleFollow() {
+    followSuspended_ = false;  // any explicit/auto toggle resolves the suspended state
     following_ = !following_;
     bool anyZip = false;
     for (const auto& sf : sources_) anyZip = anyZip || sf.fromZip;

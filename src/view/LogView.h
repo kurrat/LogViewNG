@@ -79,6 +79,16 @@ public:
     // a hover tooltip over annotated rows. Title on line 1, description on line 2.
     std::function<std::wstring(int visRow)> noteTextForRow;
 
+    // Fired when a *user* scroll action (wheel, keys, scrollbar, minimap) moves
+    // the view off the bottom. The host drops follow-tail so the next click of
+    // the follow button re-engages it and jumps to the end again.
+    std::function<void()> onUserScrolledAway;
+
+    // Counterpart: a user scroll just landed exactly on the bottom. The host
+    // re-engages follow-tail if it had auto-suspended it (so scrolling back to
+    // the end resumes tailing).
+    std::function<void()> onUserScrolledToBottom;
+
     // The active searcher, so the canvas can outline the matched text in every
     // visible row (pass nullptr to stop marking). The pointer is borrowed; the
     // host keeps it alive. Repaints.
@@ -144,6 +154,7 @@ private:
     void MinimapJumpTo(int y);      // scroll so the ruler position at y is centered
     bool OnScrollbarDown(int x, int y);  // true if the press hit a scrollbar
     bool OnScrollbarDrag(int x, int y);  // true while dragging a thumb
+    void NotifyUserScroll();             // fire the off-bottom / at-bottom callback
 
     // Selection (message-area, character-granular, multi-row).
     void OnLButtonDown(int x, int y);

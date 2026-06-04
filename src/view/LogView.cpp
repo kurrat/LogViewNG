@@ -327,7 +327,7 @@ void LogView::RecomputeColumns() {
     const float pad = cellW_;
     // When merged, reserve a strip at the far left for the per-source color bar
     // so it never sits under the (right-aligned) line numbers.
-    gutterBarW_ = model_.merged() ? 2.0f : 0.0f;
+    gutterBarW_ = model_.merged() ? 3.0f : 0.0f;
     // Gap between the source color bar and the (right-aligned) line numbers. The
     // number box adds another ~1 cell of left padding, so the visible gap to the
     // first digit is this plus that.
@@ -513,6 +513,16 @@ bool LogView::isAtBottom() const {
     return topRow_ >= maxTop;
 }
 
+// A user scroll action just moved the view: tell the host whether it left the
+// bottom (drop follow-tail) or landed back on it (resume follow-tail).
+void LogView::NotifyUserScroll() {
+    if (isAtBottom()) {
+        if (onUserScrolledToBottom) onUserScrolledToBottom();
+    } else {
+        if (onUserScrolledAway) onUserScrolledAway();
+    }
+}
+
 void LogView::OnLinesAppended(bool scrollToBottom) {
     RecomputeColumns();  // tailing a growing log / adding a source can widen columns
     RebuildDisplay();    // fold the freshly appended tail (no-op when condense off)
@@ -640,6 +650,7 @@ bool LogView::OnScrollbarDown(int x, int y) {
             topRow_ = std::clamp(y < vThumb_.top ? topRow_ - rows : topRow_ + rows, 0, maxTop);
             UpdateScrollBars();
             Invalidate();
+            NotifyUserScroll();
         }
         return true;
     }
@@ -675,6 +686,7 @@ bool LogView::OnScrollbarDrag(int x, int y) {
         topRow_ = std::clamp(topRow_, 0, maxTop);
         UpdateScrollBars();
         Invalidate();
+        NotifyUserScroll();
         return true;
     }
     if (sbDrag_ == 2) {
@@ -703,6 +715,7 @@ void LogView::OnMouseWheel(int delta) {
         topRow_ = pos;
         UpdateScrollBars();
         Invalidate();
+        NotifyUserScroll();
     }
 }
 
@@ -1064,6 +1077,7 @@ void LogView::MinimapJumpTo(int y) {
     topRow_ = std::clamp(drow - rows / 2, 0, maxTop);
     UpdateScrollBars();
     Invalidate();
+    NotifyUserScroll();
 }
 
 // ---- selection + copy ------------------------------------------------------
@@ -1280,6 +1294,7 @@ void LogView::OnKeyDown(WPARAM key) {
         topRow_ = pos;
         UpdateScrollBars();
         Invalidate();
+        NotifyUserScroll();
     }
 }
 
