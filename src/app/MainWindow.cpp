@@ -1447,11 +1447,38 @@ void MainWindow::OnCompleteWithRelated() {
         MessageBeep(MB_ICONWARNING);
         return;
     }
-    if (!EnsureLogFolders()) return;
     if (relScanning_) { MessageBeep(MB_ICONWARNING); return; }
+
+    namespace fs = std::filesystem;
+    auto norm = [](std::wstring s) {  // lowercase, no trailing separator
+        for (wchar_t& c : s) c = (wchar_t)towlower(c);
+        while (!s.empty() && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
+        return s;
+    };
+
+    // Distinct on-disk parent folders of the currently-loaded sources.
+    std::vector<std::wstring> srcFolders;
+    std::set<std::wstring> srcSeen;
+    for (const auto& sf : sources_) {
+        std::wstring dir = fs::path(sf.path).parent_path().wstring();
+        if (!dir.empty() && srcSeen.insert(norm(dir)).second) srcFolders.push_back(dir);
+    }
+
+    // If the loaded log lives inside a configured folder, scan the configured set
+    // (established behaviour). Otherwise it was opened from somewhere else, so look
+    // only in its own folder and ignore the configured folders.
+    bool inConfigured = false;
+    for (const std::wstring& cf : logFolders_)
+        if (srcSeen.count(norm(cf))) { inConfigured = true; break; }
+
     RelatedParams p;
     p.action = RelatedAction::Complete;
-    p.folders = logFolders_;
+    if (inConfigured || srcFolders.empty()) {  // empty = e.g. a zip with no real folder
+        if (!EnsureLogFolders()) return;
+        p.folders = logFolders_;
+    } else {
+        p.folders = srcFolders;
+    }
     if (!RelatedWindow(p.lo, p.hi, p.loaded)) {
         if (status_) status_->setText(L"No additional logs overlap the current view");
         return;
