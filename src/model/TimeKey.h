@@ -46,6 +46,10 @@ inline bool PlausibleTsKey(uint64_t k) {
 // they differ only in their separators:
 //   Pegasus          2026.05.28-20:40:10.132
 //   Fluent / Director 2026-05-28 20:40:10.132
+// Older Pegasus/Audit logs put the day first (05.09.2018-18:07:07), so when the
+// first group looks like a day (<=31) and the third like a year (>31), treat it as
+// dd.mm.yyyy and swap to year-first before packing — otherwise the year lands at 5,
+// the key is implausible, and merge / go-to-time / related-logs all skip the line.
 // All sample timestamps carry a full date + millisecond. Returns 0 when the
 // string holds no digits (e.g. a continuation line) — the caller substitutes the
 // previous line's key so such lines stay next to their parent.
@@ -67,7 +71,9 @@ inline uint64_t ParseTsKey(std::string_view ts) {
         }
     }
     if (n == 0) return 0;
-    return PackTsKey(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]);
+    uint32_t Y = parts[0], D = parts[2];
+    if (Y <= 31 && D > 31) { Y = parts[2]; D = parts[0]; }  // dd.mm.yyyy -> yyyy.mm.dd
+    return PackTsKey(Y, parts[1], D, parts[3], parts[4], parts[5], parts[6]);
 }
 
 }  // namespace lv
