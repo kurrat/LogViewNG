@@ -58,6 +58,10 @@ private:
     // the results height; the height persists in HKCU).
     static LRESULT CALLBACK SplitterProc(HWND, UINT, WPARAM, LPARAM);
     void SaveResultsHeight();
+    // Vertical splitter between the filter panel and the canvas (drag to resize
+    // the panel width; the width persists in HKCU).
+    static LRESULT CALLBACK VSplitterProc(HWND, UINT, WPARAM, LPARAM);
+    void SavePanelWidth();
 
     void OnCommand(int id, int code, HWND ctl);
     void OnOpen();
@@ -192,6 +196,7 @@ private:
     std::unique_ptr<ResultsView> results_;
     std::unique_ptr<StatusBar> status_;
     bool copyMeta_ = false;       // prepend line#/thread/timestamp when copying
+    bool compactCols_ = false;    // shrink thread column + show time-of-day only
     bool resultsCollapsed_ = false;
     int detailRow_ = -1;          // visible row currently shown in the Detail tab (-1 = none)
 
@@ -201,6 +206,13 @@ private:
     bool splitDragging_ = false;
     int splitDragY_ = 0;          // screen Y at drag start
     int splitDragH_ = 0;          // resultsH_ at drag start
+
+    // Filter-panel width (drag-resizable via the vertical splitter; persisted).
+    HWND vsplitter_ = nullptr;
+    int panelW_ = 0;              // current width in px (0 = use the DPI default)
+    bool vsplitDragging_ = false;
+    int vsplitDragX_ = 0;         // screen X at drag start
+    int vsplitDragW_ = 0;         // panelW_ at drag start
 
     Searcher searcher_;
     std::string lastQuery_;

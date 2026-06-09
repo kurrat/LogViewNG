@@ -138,6 +138,12 @@ public:
     // Prepend line# / thread / timestamp to copied lines.
     void SetCopyMeta(bool on) { copyMeta_ = on; }
 
+    // Compact gutters: shrink the thread column to a few cells and show the
+    // timestamp as time-of-day only (no date). Saves horizontal room for the
+    // message on small instrument monitors. Persisted by the host.
+    void SetCompactColumns(bool on);
+    bool compactColumns() const { return compact_; }
+
     // Selection commands (also invoked from the menu/accelerators).
     void SelectAll();
     void CopySelection();
@@ -291,6 +297,7 @@ private:
     int anchorRow_ = -1, anchorCol_ = 0;
     int caretRow_ = -1, caretCol_ = 0;
     bool copyMeta_ = false;    // prepend line# / thread / timestamp when copying
+    bool compact_ = false;     // shrink thread column + show time-of-day only
 };
 
 }  // namespace lv
