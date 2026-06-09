@@ -35,10 +35,12 @@ namespace lv {
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGMain";
 constexpr wchar_t kSplitterClass[] = L"LogViewNGSplitter";
+constexpr wchar_t kVSplitterClass[] = L"LogViewNGVSplitter";
 constexpr int kPanelW = 260;
 constexpr int kToolbarH = 44;
 constexpr int kResultsH = 160;          // default results height (first run)
 constexpr int kSplitterH = 6;           // drag handle between canvas and results
+constexpr int kSplitterW = 6;           // drag handle between panel and canvas
 constexpr int kStatusH = 24;
 constexpr int kNoteGraceDays = 14;       // delete a note this long after its log is gone
 constexpr wchar_t kRegKey[] = L"Software\\Tecan\\LogView";
@@ -50,6 +52,7 @@ enum MenuId : int {
     ID_VIEW_DARK = 1011,
     ID_VIEW_COPYMETA = 1012,
     ID_VIEW_FOLLOW = 1013,
+    ID_VIEW_COMPACT = 1014,
     ID_EDIT_FIND = 1020,
     ID_EDIT_FINDNEXT = 1021,
     ID_EDIT_COPY = 1022,
@@ -424,6 +427,14 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     sc.lpszClassName = kSplitterClass;
     RegisterClassExW(&sc);
 
+    WNDCLASSEXW vsc = {};
+    vsc.cbSize = sizeof(vsc);
+    vsc.lpfnWndProc = &MainWindow::VSplitterProc;
+    vsc.hInstance = hinst;
+    vsc.hCursor = LoadCursorW(nullptr, IDC_SIZEWE);  // left/right resize cursor
+    vsc.lpszClassName = kVSplitterClass;
+    RegisterClassExW(&vsc);
+
     LogView::RegisterClass(hinst);
     FilterPanel::RegisterClass(hinst);
     Toolbar::RegisterClass(hinst);
@@ -606,6 +617,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
 
     splitter_ = CreateWindowExW(0, kSplitterClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
                                 hwnd_, nullptr, hinst, this);
+    vsplitter_ = CreateWindowExW(0, kVSplitterClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
+                                 hwnd_, nullptr, hinst, this);
 
     status_ = std::make_unique<StatusBar>(theme_);
     status_->Create(hinst, hwnd_);
@@ -634,6 +647,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         copyMeta_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"CopyMeta", RRF_RT_REG_SZ,
                                   nullptr, buf, &cb) == ERROR_SUCCESS) && buf[0] == L'1';
         view_->SetCopyMeta(copyMeta_);
+    }
+
+    // Restore the "compact columns" preference. Default off.
+    {
+        wchar_t buf[8] = L"";
+        DWORD cb = sizeof(buf);
+        compactCols_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"CompactColumns",
+                                     RRF_RT_REG_SZ, nullptr, buf, &cb) == ERROR_SUCCESS) &&
+                       buf[0] == L'1';
+        view_->SetCompactColumns(compactCols_);
     }
 
     // Restore the "condense repeated lines" preference (feature #9). Default off.
@@ -792,13 +815,21 @@ void MainWindow::LayoutChildren() {
     // results fill the middle band. Layout constants are 96-dpi px, scaled to the
     // window's monitor DPI (PerMonitorV2).
     const int toolbarH = S(kToolbarH), statusH = S(kStatusH);
-    const int panelW = S(kPanelW), splitterH = S(kSplitterH);
+    const int splitterH = S(kSplitterH), splitterW = S(kSplitterW);
     toolbar_->SetBounds(0, 0, W, toolbarH);
     if (status_) status_->SetBounds(0, H - statusH, W, statusH);
     int midTop = toolbarH, midH = H - toolbarH - statusH;
-    panel_->SetBounds(0, midTop, panelW, midH);
 
-    int rx = panelW, rw = W - panelW;
+    // Filter-panel width is drag-resizable; keep the panel and the canvas to the
+    // right of it both usable. panelW_ == 0 means "first run, use the DPI default".
+    int panelW = panelW_ > 0 ? panelW_ : S(kPanelW);
+    int maxPanel = std::max(S(120), W - splitterW - S(200));
+    panelW = std::clamp(panelW, S(120), maxPanel);
+    panelW_ = panelW;  // remember the clamped value (mirrors resultsH_)
+    panel_->SetBounds(0, midTop, panelW, midH);
+    if (vsplitter_) MoveWindow(vsplitter_, panelW, midTop, splitterW, midH, TRUE);
+
+    int rx = panelW + splitterW, rw = W - panelW - splitterW;
     bool collapsed = results_ && results_->collapsed();
     int hdrH = results_ ? results_->headerHeight() : 0;
     int splitH = collapsed ? 0 : splitterH;  // no resize handle while collapsed
@@ -879,6 +910,57 @@ void MainWindow::SaveResultsHeight() {
     RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsHeight", REG_DWORD, &v, sizeof(v));
 }
 
+LRESULT CALLBACK MainWindow::VSplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(l);
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, m, w, l);
+    }
+    auto* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    if (!self) return DefWindowProcW(h, m, w, l);
+    switch (m) {
+        case WM_LBUTTONDOWN: {
+            POINT pt;
+            GetCursorPos(&pt);
+            self->vsplitDragging_ = true;
+            self->vsplitDragX_ = pt.x;
+            self->vsplitDragW_ = self->panelW_;  // already the clamped px width by now
+            SetCapture(h);
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (self->vsplitDragging_) {
+                POINT pt;
+                GetCursorPos(&pt);
+                // Dragging right widens the panel; LayoutChildren re-clamps.
+                self->panelW_ = self->vsplitDragW_ + (pt.x - self->vsplitDragX_);
+                self->LayoutChildren();
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (self->vsplitDragging_) {
+                self->vsplitDragging_ = false;
+                ReleaseCapture();
+                self->SavePanelWidth();
+            }
+            return 0;
+        case WM_ERASEBKGND: {
+            RECT rc;
+            GetClientRect(h, &rc);
+            HBRUSH b = CreateSolidBrush(draw::CR(self->theme_.border));
+            FillRect((HDC)w, &rc, b);
+            DeleteObject(b);
+            return 1;
+        }
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+void MainWindow::SavePanelWidth() {
+    DWORD v = (DWORD)std::max(0, panelW_);
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"PanelWidth", REG_DWORD, &v, sizeof(v));
+}
+
 void MainWindow::OnCommand(int id, int code, HWND ctl) {
     // Dynamic folder-removal items (ID_FOLDER_BASE + index).
     if (id >= ID_FOLDER_BASE && id < ID_FOLDER_BASE + (int)logFolders_.size()) {
@@ -912,6 +994,13 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
             if (view_) view_->SetCopyMeta(copyMeta_);
             RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"CopyMeta", REG_SZ,
                             copyMeta_ ? L"1" : L"0", 2 * sizeof(wchar_t));
+            return;
+        }
+        case ID_VIEW_COMPACT: {
+            compactCols_ = !compactCols_;
+            if (view_) view_->SetCompactColumns(compactCols_);
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"CompactColumns", REG_SZ,
+                            compactCols_ ? L"1" : L"0", 2 * sizeof(wchar_t));
             return;
         }
         case ID_EDIT_FIND: if (toolbar_) toolbar_->Focus(); return;
@@ -1020,6 +1109,8 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (copyMeta_ ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_COPYMETA,
                 L"Copy line # / thread / timestamp too");
+    AppendMenuW(m, MF_STRING | (compactCols_ ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_COMPACT,
+                L"Compact columns (thread + time only)");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_UNCHECKED : MF_CHECKED), ID_VIEW_LIGHT,
                 L"Light theme");
@@ -1283,6 +1374,12 @@ void MainWindow::LoadConfig() {
     if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsHeight", RRF_RT_REG_DWORD, nullptr, &rh,
                      &rhcb) == ERROR_SUCCESS && rh >= 60 && rh < 4000)
         resultsH_ = (int)rh;
+
+    // Persisted filter-panel width (drag-resizable vertical splitter).
+    DWORD pw = 0, pwcb = sizeof(pw);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"PanelWidth", RRF_RT_REG_DWORD, nullptr, &pw,
+                     &pwcb) == ERROR_SUCCESS && pw >= 100 && pw < 4000)
+        panelW_ = (int)pw;
 
     // Search favourites: a missing value means first run -> seed the classics.
     DWORD fcb = 0;

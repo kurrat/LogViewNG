@@ -320,10 +320,14 @@ void LogView::RecomputeColumns() {
     // final line can be low-numbered while another source reaches 5-6 digits —
     // sizing off the last line would clip those over the source bar.
     uint32_t maxLineNo = model_.maxSrcLineNo();
-    size_t maxThread = 6;
+    // Compact mode trims the thread column to a few cells (just enough for the
+    // numeric Pegasus thread ids) and elides longer text thread names.
+    size_t floorThread = compact_ ? 3 : 6;
+    size_t capThread = compact_ ? 5 : 20;
+    size_t maxThread = floorThread;
     for (const auto& t : model_.threads())
         maxThread = std::max(maxThread, t.name.size());
-    maxThread = std::min<size_t>(maxThread, 20);
+    maxThread = std::clamp<size_t>(maxThread, floorThread, capThread);
     threadCells_ = (int)maxThread;
 
     const float pad = cellW_;
@@ -338,7 +342,8 @@ void LogView::RecomputeColumns() {
     xThread_ = xLineNo_ + wLineNo_;
     wThread_ = maxThread * cellW_ + 2 * pad;
     xTime_ = xThread_ + wThread_;
-    wTime_ = 23 * cellW_ + 2 * pad;  // yyyy.mm.dd-hh:mm:ss.zzz
+    // Full timestamp is yyyy.mm.dd-hh:mm:ss.zzz (23); compact shows hh:mm:ss.zzz.
+    wTime_ = (compact_ ? 12 : 23) * cellW_ + 2 * pad;
     xMsg_ = xTime_ + wTime_ + pad;
 }
 
@@ -493,6 +498,14 @@ void LogView::SetCondense(bool on) {
     RebuildDisplay();
     topRow_ = visibleToDisplay(visTop);  // restore the same top line in the new space
     UpdateScrollBars();
+    Invalidate();
+}
+
+void LogView::SetCompactColumns(bool on) {
+    if (compact_ == on) return;
+    compact_ = on;
+    RecomputeColumns();   // thread + time widths change; xMsg_ shifts
+    UpdateScrollBars();   // message area width changed -> h-scroll range
     Invalidate();
 }
 
@@ -874,7 +887,15 @@ void LogView::OnPaint() {
         DrawColumnText(fmt_[0], theme_.lineNo, xLineNo_, y, wLineNo_, no, true);
         DrawColumnText(fmt_[0], theme_.meta, xThread_, y, wThread_,
                        ElideMiddle(Widen(model_.threadName(l.threadId)), threadCells_), false);
-        DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(model_.ts(l)), false);
+        std::string_view tsv = model_.ts(l);
+        if (compact_) {
+            // Drop the date, keep hh:mm:ss[.zzz]: start two chars before the
+            // first ':' (the hour). Handles both yyyy.mm.dd-hh:mm:ss and
+            // YYYY-MM-DD HH:MM:SS.mmm timestamp shapes.
+            size_t c = tsv.find(':');
+            if (c != std::string_view::npos && c >= 2) tsv.remove_prefix(c - 2);
+        }
+        DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(tsv), false);
 
         // First row of an expanded run: a ▾ caret in the pad gap before the
         // message so the run can be collapsed again (click zone handled in
