@@ -219,6 +219,7 @@ private:
     int visibleRows() const;        // rows that fit in the client area
     void DrawColumnText(IDWriteTextFormat* fmt, const Color& color,
                         float x, float y, float w, std::wstring_view s, bool rightAlign);
+    void DrawTimeColumn(float x, float y, float w, std::string_view ts);
 
     LogModel& model_;
     Tokenizer& tok_;

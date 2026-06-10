@@ -772,6 +772,35 @@ void LogView::DrawColumnText(IDWriteTextFormat* fmt, const Color& color,
                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
 }
 
+// Timestamp column, left-aligned like DrawColumnText but with the milliseconds
+// set apart: the hh:mm:ss head in the normal meta color, the '.' separator very
+// faint (so it reads as a divider, not a digit), and the zzz fraction dimmer
+// than the head — the eye groups it as "ss | zzz" at a glance. Falls back to a
+// plain meta draw when the timestamp carries no fractional part (e.g. EVOware).
+void LogView::DrawTimeColumn(float x, float y, float w, std::string_view ts) {
+    if (ts.empty()) return;
+    // Milliseconds are the '.' + digits that follow the seconds (the last ':') —
+    // anchored past the colon so the dots in a yyyy.mm.dd date prefix are ignored.
+    size_t colon = ts.rfind(':');
+    size_t dot = (colon != std::string_view::npos) ? ts.find('.', colon)
+                                                    : std::string_view::npos;
+    std::wstring wide = Widen(ts);  // ASCII timestamp → 1:1 byte/char indices
+    float tx = x + cellW_;          // left padding (matches DrawColumnText)
+    auto seg = [&](size_t from, size_t len, const Color& c) {
+        if (!len) return;
+        rt_->DrawText(wide.data() + from, (UINT32)len, fmt_[0],
+                      D2D1::RectF(tx + (float)from * cellW_, y, x + w, y + lineH_),
+                      Brush(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    };
+    if (dot == std::string_view::npos) {
+        seg(0, wide.size(), theme_.meta);
+        return;
+    }
+    seg(0, dot, theme_.meta);                                // hh:mm:ss head
+    seg(dot, 1, theme_.metaMillisSep);                       // '.' separator
+    seg(dot + 1, wide.size() - dot - 1, theme_.metaMillis);  // zzz fraction
+}
+
 void LogView::OnPaint() {
     PAINTSTRUCT ps;
     BeginPaint(hwnd_, &ps);
@@ -895,7 +924,7 @@ void LogView::OnPaint() {
             size_t c = tsv.find(':');
             if (c != std::string_view::npos && c >= 2) tsv.remove_prefix(c - 2);
         }
-        DrawColumnText(fmt_[0], theme_.meta, xTime_, y, wTime_, Widen(tsv), false);
+        DrawTimeColumn(xTime_, y, wTime_, tsv);
 
         // First row of an expanded run: a ▾ caret in the pad gap before the
         // message so the run can be collapsed again (click zone handled in
