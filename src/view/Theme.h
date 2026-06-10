@@ -22,6 +22,8 @@ struct Theme {
     Color gridLine;    // column separators / row hairlines
     Color lineNo;      // line-number text
     Color meta;        // thread + timestamp text
+    Color metaMillis;    // timestamp milliseconds (zzz) — dimmer than meta
+    Color metaMillisSep; // timestamp ms separator (the '.') — most faint
     Color selectionBg; // text selection highlight
     Color crcBadBg;    // background tint for CRC-failed lines
     Color rowAlt;      // subtle zebra shade for alternate rows
@@ -51,6 +53,8 @@ struct Theme {
         t.gridLine = {229, 231, 235};
         t.lineNo = {138, 144, 153};
         t.meta = {107, 114, 128};
+        t.metaMillis = {154, 160, 168};
+        t.metaMillisSep = {193, 197, 203};
         t.selectionBg = {219, 234, 254};
         t.crcBadBg = {255, 228, 228};
         t.rowAlt = {250, 250, 250};
@@ -81,6 +85,8 @@ struct Theme {
         t.gridLine = {42, 46, 54};
         t.lineNo = {107, 114, 128};
         t.meta = {154, 161, 171};
+        t.metaMillis = {107, 114, 128};
+        t.metaMillisSep = {78, 84, 94};
         t.selectionBg = {36, 54, 79};
         t.crcBadBg = {74, 30, 30};
         t.rowAlt = {25, 28, 33};
