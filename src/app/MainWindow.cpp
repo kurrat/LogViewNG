@@ -423,7 +423,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     sc.cbSize = sizeof(sc);
     sc.lpfnWndProc = &MainWindow::SplitterProc;
     sc.hInstance = hinst;
-    sc.hCursor = LoadCursorW(nullptr, IDC_SIZENS);  // up/down resize cursor
+    sc.hCursor = nullptr;  // cursor depends on dock mode; set in WM_SETCURSOR
     sc.lpszClassName = kSplitterClass;
     RegisterClassExW(&sc);
 
@@ -572,7 +572,15 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     };
     results_->onToggleCollapse = [this] {
         resultsCollapsed_ = results_->collapsed();  // mirror; LayoutChildren reads collapsed()
+        SaveResultsCollapsed();
         LayoutChildren();
+    };
+    results_->onToggleDock = [this] {
+        resultsDockRight_ = !resultsDockRight_;
+        results_->setDockRight(resultsDockRight_);
+        SaveResultsDock();
+        LayoutChildren();
+        InvalidateRect(hwnd_, nullptr, TRUE);
     };
     results_->onAddBookmark = [this] { AddBookmark(); };
     results_->onRestoreBookmark = [this](int data, bool newInstance) {
@@ -680,6 +688,10 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     }
 
     LoadConfig();
+    if (results_) {
+        results_->setDockRight(resultsDockRight_);   // reflect persisted dock mode in the header
+        results_->setCollapsed(resultsCollapsed_);   // restore persisted collapse state
+    }
 
     // Bookmarks: load the store, populate the tab (grey "Unknown" dots), then
     // verify each bookmark's source files on a worker (recolors the dots).
@@ -760,11 +772,16 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case WM_APP_FILEMATCH: {
             auto* h = reinterpret_cast<FileHit*>(lParam);
-            wchar_t buf[16];
-            swprintf(buf, 16, L"%5d   ", h->count);
-            std::wstring item = buf + h->path;
-            resultFiles_.push_back(h->path);
-            if (results_) results_->addFile(item, (int)(resultFiles_.size() - 1));
+            // Insert keeping resultFiles_ sorted by path (case-insensitive) so the
+            // list stays alphabetical no matter the order matches arrive in.
+            auto pos = std::upper_bound(resultFiles_.begin(), resultFiles_.end(), h->path,
+                                        [](const std::wstring& a, const std::wstring& b) {
+                                            return lstrcmpiW(a.c_str(), b.c_str()) < 0;
+                                        });
+            size_t i = (size_t)(pos - resultFiles_.begin());
+            resultFiles_.insert(pos, h->path);
+            resultCounts_.insert(resultCounts_.begin() + i, h->count);
+            RebuildFileResults();
             delete h;
             return 0;
         }
@@ -807,9 +824,14 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
 
 void MainWindow::LayoutChildren() {
     if (!view_ || !panel_ || !toolbar_) return;
+    // While minimized the client area is ~0; laying out now would clamp the panel
+    // sizes down to that degenerate size and persist the shrunk values. Skip it so
+    // the panels keep their sizes across a minimize/restore.
+    if (IsIconic(hwnd_)) return;
     RECT rc;
     GetClientRect(hwnd_, &rc);
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
+    if (W <= 0 || H <= 0) return;
 
     // Toolbar spans the top; status bar spans the bottom; panel + canvas +
     // results fill the middle band. Layout constants are 96-dpi px, scaled to the
@@ -832,29 +854,50 @@ void MainWindow::LayoutChildren() {
     int rx = panelW + splitterW, rw = W - panelW - splitterW;
     bool collapsed = results_ && results_->collapsed();
     int hdrH = results_ ? results_->headerHeight() : 0;
-    int splitH = collapsed ? 0 : splitterH;  // no resize handle while collapsed
 
-    int resultsH;
+    // Collapsed in either dock: render the results as a full-width horizontal
+    // header strip across the top of the right region, canvas fills below. This
+    // keeps the header (tabs + dock/collapse buttons) reachable without dead space.
     if (collapsed) {
-        resultsH = hdrH;
-    } else {
-        // Clamp the user-chosen height: keep the canvas usable and the results
-        // panel at least its header + a couple of rows.
-        int maxResults = std::max(hdrH, midH - S(60) - splitH);
-        int minResults = std::min(hdrH + S(48), maxResults);
-        resultsH_ = std::clamp(resultsH_, minResults, maxResults);
-        resultsH = resultsH_;
+        if (splitter_) ShowWindow(splitter_, SW_HIDE);
+        int canvasY = midTop + hdrH;
+        int canvasH = std::max(S(60), midH - hdrH);
+        if (results_) results_->SetBounds(rx, midTop, rw, hdrH);
+        MoveWindow(view_->hwnd(), rx, canvasY, rw, canvasH, TRUE);
+        return;
     }
+
+    if (resultsDockRight_) {
+        // Right dock: canvas | vertical splitter | results column.
+        int splitW = splitterW;
+        int maxResults = std::max(S(160), rw - splitW - S(200));
+        resultsW_ = std::clamp(resultsW_, S(160), maxResults);
+        int resultsW = resultsW_;
+        int canvasW = rw - resultsW - splitW;
+        if (canvasW < S(60)) canvasW = S(60);
+        MoveWindow(view_->hwnd(), rx, midTop, canvasW, midH, TRUE);
+        if (splitter_) {
+            MoveWindow(splitter_, rx + canvasW, midTop, splitW, midH, TRUE);
+            ShowWindow(splitter_, SW_SHOW);
+        }
+        if (results_) results_->SetBounds(rx + canvasW + splitW, midTop, rw - canvasW - splitW, midH);
+        return;
+    }
+
+    // Bottom dock: canvas / horizontal splitter / results.
+    int splitH = splitterH;
+    // Clamp the user-chosen height: keep the canvas usable and the results
+    // panel at least its header + a couple of rows.
+    int maxResults = std::max(hdrH, midH - S(60) - splitH);
+    int minResults = std::min(hdrH + S(48), maxResults);
+    resultsH_ = std::clamp(resultsH_, minResults, maxResults);
+    int resultsH = resultsH_;
     int canvasH = midH - resultsH - splitH;
     if (canvasH < S(60)) canvasH = S(60);
     MoveWindow(view_->hwnd(), rx, midTop, rw, canvasH, TRUE);
     if (splitter_) {
-        if (collapsed) {
-            ShowWindow(splitter_, SW_HIDE);
-        } else {
-            MoveWindow(splitter_, rx, midTop + canvasH, rw, splitH, TRUE);
-            ShowWindow(splitter_, SW_SHOW);
-        }
+        MoveWindow(splitter_, rx, midTop + canvasH, rw, splitH, TRUE);
+        ShowWindow(splitter_, SW_SHOW);
     }
     if (results_) results_->SetBounds(rx, midTop + canvasH + splitH, rw, midH - canvasH - splitH);
 }
@@ -868,12 +911,18 @@ LRESULT CALLBACK MainWindow::SplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     auto* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(h, GWLP_USERDATA));
     if (!self) return DefWindowProcW(h, m, w, l);
     switch (m) {
+        case WM_SETCURSOR:
+            // Cursor axis tracks the dock mode (↔ for right dock, ↕ for bottom).
+            SetCursor(LoadCursorW(nullptr, self->resultsDockRight_ ? IDC_SIZEWE : IDC_SIZENS));
+            return TRUE;
         case WM_LBUTTONDOWN: {
             POINT pt;
             GetCursorPos(&pt);
             self->splitDragging_ = true;
             self->splitDragY_ = pt.y;
             self->splitDragH_ = self->resultsH_;
+            self->splitDragX_ = pt.x;
+            self->splitDragW_ = self->resultsW_;
             SetCapture(h);
             return 0;
         }
@@ -881,8 +930,12 @@ LRESULT CALLBACK MainWindow::SplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (self->splitDragging_) {
                 POINT pt;
                 GetCursorPos(&pt);
-                // Dragging up grows the results panel; LayoutChildren re-clamps.
-                self->resultsH_ = self->splitDragH_ + (self->splitDragY_ - pt.y);
+                // LayoutChildren re-clamps. Bottom: dragging up grows the panel.
+                // Right: dragging left grows the panel (it sits on the right edge).
+                if (self->resultsDockRight_)
+                    self->resultsW_ = self->splitDragW_ + (self->splitDragX_ - pt.x);
+                else
+                    self->resultsH_ = self->splitDragH_ + (self->splitDragY_ - pt.y);
                 self->LayoutChildren();
             }
             return 0;
@@ -890,7 +943,10 @@ LRESULT CALLBACK MainWindow::SplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (self->splitDragging_) {
                 self->splitDragging_ = false;
                 ReleaseCapture();
-                self->SaveResultsHeight();
+                if (self->resultsDockRight_)
+                    self->SaveResultsWidth();
+                else
+                    self->SaveResultsHeight();
             }
             return 0;
         case WM_ERASEBKGND: {
@@ -908,6 +964,21 @@ LRESULT CALLBACK MainWindow::SplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 void MainWindow::SaveResultsHeight() {
     DWORD v = (DWORD)std::max(0, resultsH_);
     RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsHeight", REG_DWORD, &v, sizeof(v));
+}
+
+void MainWindow::SaveResultsWidth() {
+    DWORD v = (DWORD)std::max(0, resultsW_);
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsWidth", REG_DWORD, &v, sizeof(v));
+}
+
+void MainWindow::SaveResultsDock() {
+    DWORD v = resultsDockRight_ ? 1u : 0u;
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsDockRight", REG_DWORD, &v, sizeof(v));
+}
+
+void MainWindow::SaveResultsCollapsed() {
+    DWORD v = resultsCollapsed_ ? 1u : 0u;
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsCollapsed", REG_DWORD, &v, sizeof(v));
 }
 
 LRESULT CALLBACK MainWindow::VSplitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -1257,6 +1328,7 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     if (results_) results_->clearLines();  // line matches belong to the old file
     if (!keepFileList) {
         resultFiles_.clear();
+        resultCounts_.clear();
         if (results_) results_->clearFiles();
     }
     RefreshAfterModelChange();
@@ -1380,6 +1452,20 @@ void MainWindow::LoadConfig() {
     if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"PanelWidth", RRF_RT_REG_DWORD, nullptr, &pw,
                      &pwcb) == ERROR_SUCCESS && pw >= 100 && pw < 4000)
         panelW_ = (int)pw;
+
+    // Persisted results-panel dock mode + right-dock width.
+    DWORD rd = 0, rdcb = sizeof(rd);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsDockRight", RRF_RT_REG_DWORD, nullptr, &rd,
+                     &rdcb) == ERROR_SUCCESS)
+        resultsDockRight_ = (rd != 0);
+    DWORD rw2 = 0, rw2cb = sizeof(rw2);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsWidth", RRF_RT_REG_DWORD, nullptr, &rw2,
+                     &rw2cb) == ERROR_SUCCESS && rw2 >= 100 && rw2 < 4000)
+        resultsW_ = (int)rw2;
+    DWORD rcv = 0, rcvcb = sizeof(rcv);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsCollapsed", RRF_RT_REG_DWORD, nullptr,
+                     &rcv, &rcvcb) == ERROR_SUCCESS)
+        resultsCollapsed_ = (rcv != 0);
 
     // Search favourites: a missing value means first run -> seed the classics.
     DWORD fcb = 0;
@@ -1706,11 +1792,7 @@ void MainWindow::ShowDetail(int visRow) {
     detailRow_ = visRow;
     RenderDetail();
     results_->setActiveTab(3);  // Detail
-    if (results_->collapsed()) {
-        results_->expand();
-        resultsCollapsed_ = false;
-        LayoutChildren();  // grow the band back now that it is no longer collapsed
-    }
+    ExpandResultsIfCollapsed();
 }
 
 void MainWindow::RenderDetail() {
@@ -1805,6 +1887,7 @@ void MainWindow::OnFindAll() {
         results_->addLine(item, model_.msg(l), (int)prefix.size(), (int)r);
     }
     results_->setActiveTab(1);
+    ExpandResultsIfCollapsed();  // make sure the matches are visible if the panel was collapsed
     // Jump straight to the first match (the hits are already highlighted), so a
     // find-all — including picking a search favourite — lands you on a result.
     if (!rows.empty() && view_) {
@@ -1873,9 +1956,29 @@ void MainWindow::OnFindInFolder() {
     StartScan(folder);
 }
 
+void MainWindow::RebuildFileResults() {
+    if (!results_) return;
+    results_->clearFiles();
+    for (size_t i = 0; i < resultFiles_.size(); ++i) {
+        wchar_t buf[16];
+        swprintf(buf, 16, L"%5d   ", resultCounts_[i]);
+        results_->addFile(buf + resultFiles_[i], (int)i);
+    }
+}
+
+void MainWindow::ExpandResultsIfCollapsed() {
+    if (!results_ || !results_->collapsed()) return;
+    results_->expand();
+    resultsCollapsed_ = false;
+    SaveResultsCollapsed();
+    LayoutChildren();  // grow the band back now that it is no longer collapsed
+}
+
 void MainWindow::StartScan(const std::wstring& folder) {
     resultFiles_.clear();
+    resultCounts_.clear();
     if (results_) { results_->clearFiles(); results_->setActiveTab(0); }
+    ExpandResultsIfCollapsed();
     scanAbort_ = false;
     scanning_ = true;
     if (status_) { status_->setBusy(true); status_->setText(L"Searching " + folder + L" …"); }
