@@ -24,6 +24,9 @@ constexpr int IDC_LINES = 2;
 constexpr int IDC_BMARKS = 3;
 constexpr int IDC_DETAIL = 4;
 constexpr int IDC_NOTES = 5;
+// Segoe MDL2 dock glyphs (\uXXXX escapes per CLAUDE.md so Edit doesn't strip them).
+constexpr wchar_t GL_DOCK_RIGHT = L'';   // DockRight  (shown while bottom-docked)
+constexpr wchar_t GL_DOCK_BOTTOM = L'';  // DockBottom (shown while right-docked)
 constexpr wchar_t GL_CHEV_UP = L'';     // ChevronUp (expanded -> click collapses)
 constexpr wchar_t GL_CHEV_DOWN = L'';   // ChevronDown (collapsed)
 
@@ -285,13 +288,16 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 trackingHdr_ = true;
             }
             int ht = -1, ha = -1;
+            bool hd = false, hc = false;
             if (y < headerH_) {
                 HDC dc = GetDC(container_);
-                RECT tabs[5], cb;
-                HeaderRects(dc, tabs, cb);
+                RECT tabs[5], db, cb;
+                HeaderRects(dc, tabs, db, cb);
                 ReleaseDC(container_, dc);
                 for (int i = 0; i < 5; ++i)
                     if (PtInRect(&tabs[i], POINT{x, y})) ht = i;
+                hd = PtInRect(&db, POINT{x, y});
+                hc = PtInRect(&cb, POINT{x, y});
             } else if (activeTab_ == 2 && !collapsed_ && y < headerH_ + actionH_) {
                 HDC dc = GetDC(container_);
                 RECT acts[BA_COUNT];
@@ -300,16 +306,20 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 for (int i = 0; i < n; ++i)
                     if (PtInRect(&acts[i], POINT{x, y})) ha = i;
             }
-            if (ht != hoverTab_ || ha != hoverAction_) {
+            if (ht != hoverTab_ || ha != hoverAction_ || hd != hoverDock_ || hc != hoverCollapse_) {
                 hoverTab_ = ht;
                 hoverAction_ = ha;
+                hoverDock_ = hd;
+                hoverCollapse_ = hc;
                 InvalidateRect(container_, nullptr, FALSE);
             }
             return 0;
         }
         case WM_MOUSELEAVE:
             trackingHdr_ = false;
-            if (hoverTab_ != -1 || hoverAction_ != -1) {
+            if (hoverTab_ != -1 || hoverAction_ != -1 || hoverDock_ || hoverCollapse_) {
+                hoverDock_ = false;
+                hoverCollapse_ = false;
                 hoverTab_ = -1;
                 hoverAction_ = -1;
                 InvalidateRect(container_, nullptr, FALSE);
@@ -449,7 +459,7 @@ void ResultsView::Layout() {
     ShowWindow(notesLB_, showNotes ? SW_SHOW : SW_HIDE);
 }
 
-void ResultsView::HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const {
+void ResultsView::HeaderRects(HDC hdc, RECT tabs[5], RECT& dock, RECT& collapse) const {
     int fcount = (int)SendMessageW(filesLB_, LB_GETCOUNT, 0, 0);
     int lcount = (int)SendMessageW(linesLB_, LB_GETCOUNT, 0, 0);
     int bcount = (int)SendMessageW(bmLB_, LB_GETCOUNT, 0, 0);
@@ -475,6 +485,7 @@ void ResultsView::HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const {
     GetClientRect(container_, &rc);
     int cb = S(28);
     collapse = RECT{rc.right - cb - S(4), 0, rc.right - S(4), headerH_};
+    dock = RECT{collapse.left - cb, 0, collapse.left, headerH_};  // sits just left of the chevron
 }
 
 int ResultsView::ActionRects(HDC hdc, RECT out[BA_COUNT]) const {
@@ -511,8 +522,8 @@ void ResultsView::Paint(HDC hdc) {
     DeleteObject(border);
 
     SetBkMode(hdc, TRANSPARENT);
-    RECT tabs[5], cb;
-    HeaderRects(hdc, tabs, cb);
+    RECT tabs[5], db, cb;
+    HeaderRects(hdc, tabs, db, cb);
 
     static const wchar_t* kNames[5] = {L"Files  ", L"Line matches  ", L"Bookmarks  ", L"Detail",
                                        L"Notes  "};
@@ -541,12 +552,18 @@ void ResultsView::Paint(HDC hdc) {
         }
     }
 
-    // Collapse chevron.
+    // Header icon buttons (dock toggle + collapse chevron), Segoe MDL2 glyphs.
     HFONT icon = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                              DEFAULT_PITCH | FF_DONTCARE, L"Segoe MDL2 Assets");
     HGDIOBJ oi = SelectObject(hdc, icon);
-    SetTextColor(hdc, CR(theme_.muted));
+    // Dock toggle (bottom <-> right): show the glyph for where it would move to.
+    SetTextColor(hdc, CR(hoverDock_ ? theme_.chromeText : theme_.muted));
+    wchar_t dg = dockRight_ ? GL_DOCK_BOTTOM : GL_DOCK_RIGHT;
+    RECT dr = db;
+    DrawTextW(hdc, &dg, 1, &dr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    // Collapse chevron.
+    SetTextColor(hdc, CR(hoverCollapse_ ? theme_.chromeText : theme_.muted));
     wchar_t g = collapsed_ ? GL_CHEV_DOWN : GL_CHEV_UP;
     RECT cr = cb;
     DrawTextW(hdc, &g, 1, &cr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -720,9 +737,13 @@ void ResultsView::DrawLineMatch(HDC hdc, const RECT& rc, int idx) {
 void ResultsView::OnHeaderClick(int x, int y) {
     if (y >= headerH_) return;
     HDC dc = GetDC(container_);
-    RECT tabs[5], cb;
-    HeaderRects(dc, tabs, cb);
+    RECT tabs[5], db, cb;
+    HeaderRects(dc, tabs, db, cb);
     ReleaseDC(container_, dc);
+    if (PtInRect(&db, POINT{x, y})) {
+        if (onToggleDock) onToggleDock();  // host flips dock mode + calls setDockRight
+        return;
+    }
     if (PtInRect(&cb, POINT{x, y})) {
         collapsed_ = !collapsed_;     // own the state so collapsed() is authoritative
         Layout();                     // hide the lists / flip the chevron
@@ -871,6 +892,19 @@ void ResultsView::expand() {
     if (!collapsed_) return;
     collapsed_ = false;
     Layout();
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::setCollapsed(bool c) {
+    if (collapsed_ == c) return;
+    collapsed_ = c;
+    Layout();
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::setDockRight(bool r) {
+    if (dockRight_ == r) return;
+    dockRight_ = r;  // only affects which glyph the dock button shows
     InvalidateRect(container_, nullptr, FALSE);
 }
 

@@ -58,6 +58,9 @@ private:
     // the results height; the height persists in HKCU).
     static LRESULT CALLBACK SplitterProc(HWND, UINT, WPARAM, LPARAM);
     void SaveResultsHeight();
+    void SaveResultsWidth();
+    void SaveResultsDock();
+    void SaveResultsCollapsed();
     // Vertical splitter between the filter panel and the canvas (drag to resize
     // the panel width; the width persists in HKCU).
     static LRESULT CALLBACK VSplitterProc(HWND, UINT, WPARAM, LPARAM);
@@ -200,12 +203,18 @@ private:
     bool resultsCollapsed_ = false;
     int detailRow_ = -1;          // visible row currently shown in the Detail tab (-1 = none)
 
-    // Results-panel height (drag-resizable via the splitter; persisted in HKCU).
+    // Results panel: dockable to the bottom (default) or the right edge. The same
+    // splitter window resizes it on whichever axis is active; height/width persist
+    // separately so toggling keeps both sizes. All persisted in HKCU.
     HWND splitter_ = nullptr;
-    int resultsH_ = 160;          // current expanded height in pixels
+    bool resultsDockRight_ = false;  // false = bottom dock, true = right dock
+    int resultsH_ = 160;          // bottom-dock expanded height in pixels
+    int resultsW_ = 360;          // right-dock expanded width in pixels
     bool splitDragging_ = false;
-    int splitDragY_ = 0;          // screen Y at drag start
-    int splitDragH_ = 0;          // resultsH_ at drag start
+    int splitDragY_ = 0;          // screen Y at drag start (bottom dock)
+    int splitDragH_ = 0;          // resultsH_ at drag start (bottom dock)
+    int splitDragX_ = 0;          // screen X at drag start (right dock)
+    int splitDragW_ = 0;          // resultsW_ at drag start (right dock)
 
     // Filter-panel width (drag-resizable via the vertical splitter; persisted).
     HWND vsplitter_ = nullptr;
@@ -245,8 +254,12 @@ private:
     // Search favourites (persisted in HKCU; seeded with warning/error/exception).
     std::vector<std::wstring> favourites_;
 
-    // Find-in-files results + worker.
+    // Find-in-files results + worker. resultFiles_/resultCounts_ are kept parallel
+    // and sorted by path so the list reads alphabetically regardless of scan order.
     std::vector<std::wstring> resultFiles_;
+    std::vector<int> resultCounts_;
+    void RebuildFileResults();  // repopulate the Files list from resultFiles_/resultCounts_
+    void ExpandResultsIfCollapsed();  // auto-open the results panel for a find action
     std::thread scanThread_;
     std::atomic<bool> scanAbort_{false};
     bool scanning_ = false;

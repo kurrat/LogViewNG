@@ -60,6 +60,8 @@ class ResultsView {
 
     void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes
     void expand();               // un-collapse (host re-lays out via collapsed())
+    void setCollapsed(bool c);   // restore persisted collapse state (host lays out via collapsed())
+    void setDockRight(bool r);   // reflect the host's dock mode in the header glyph
 
     // files tab, double-click; newInstance is true when Ctrl was held (open the
     // file in a separate LogView window for side-by-side comparison).
@@ -68,6 +70,7 @@ class ResultsView {
     std::function<void(int data)> onJumpNote;  // notes tab, click
     std::function<void(int data, int screenX, int screenY)> onNoteContextMenu;  // notes tab, right-click
     std::function<void()> onToggleCollapse;
+    std::function<void()> onToggleDock;  // header dock button: bottom <-> right
 
     // Bookmarks tab. Restore mirrors find-in-files: double-click (or the Restore
     // button) replaces the view; Ctrl+double-click opens a new LogView window.
@@ -98,7 +101,7 @@ class ResultsView {
     void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    void HeaderRects(HDC hdc, RECT tabs[5], RECT& collapse) const;
+    void HeaderRects(HDC hdc, RECT tabs[5], RECT& dock, RECT& collapse) const;
     void OnHeaderClick(int x, int y);
     int itemData(HWND lb, int sel) const;
 
@@ -131,10 +134,13 @@ class ResultsView {
 
     int activeTab_ = 1;  // default to line matches
     bool collapsed_ = false;
+    bool dockRight_ = false;  // mirrors the host's dock mode (for the header glyph)
     int headerH_ = 30;
     int actionH_ = 28;
     int hoverTab_ = -1;
     int hoverAction_ = -1;
+    bool hoverDock_ = false;
+    bool hoverCollapse_ = false;
     bool trackingHdr_ = false;
 };
 
