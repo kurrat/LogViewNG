@@ -17,7 +17,7 @@ constexpr size_t npos = std::string_view::npos;
 // editor convention (and VS Code's light/dark XML tokens) so the structure
 // reads at a glance.
 struct Pal {
-    Color punct, tag, attrName, attrValue, text, comment;
+    Color punct, tag, attrName, attrValue, text, comment, num;
 };
 
 Pal palette(const Theme& th) {
@@ -29,11 +29,13 @@ Pal palette(const Theme& th) {
         p.attrName = {0x9c, 0xdc, 0xfe};
         p.attrValue = {0xce, 0x91, 0x78};
         p.comment = {0x6a, 0x99, 0x55};
+        p.num = {0xb5, 0xce, 0xa8};
     } else {
         p.tag = {0x00, 0x00, 0xcc};
         p.attrName = {0x9a, 0x4d, 0x00};
         p.attrValue = {0x0a, 0x7d, 0x2c};
         p.comment = {0x6a, 0x73, 0x7d};
+        p.num = {0x00, 0x70, 0xc1};
     }
     return p;
 }
@@ -272,6 +274,235 @@ void appendXml(ExportLines& out, std::string_view s, const Pal& p) {
     }
 }
 
+// --- JSON -----------------------------------------------------------------
+// REST/HTTP logs carry JSON bodies; detect and pretty-print them like the XML
+// path above. We first parse the value into a small tree (so an invalid/partial
+// `{…}` in plain text leaves the message untouched), then print it indented.
+
+struct JNode {
+    enum Type { Obj, Arr, Str, Num, Kw } type = Str;
+    std::string raw;  // Str (incl. quotes) / Num / Kw literal
+    std::vector<std::pair<std::string, JNode>> members;  // Obj: key literal + value
+    std::vector<JNode> elems;                            // Arr
+};
+
+// Recursive-descent JSON parser over `s`, advancing `i`. Each parse* returns
+// false (leaving the caller to bail) on the first malformed token.
+struct JsonParse {
+    std::string_view s;
+    size_t i, n;
+
+    void ws() { while (i < n && isWs(s[i])) ++i; }
+
+    bool kw(std::string_view w, JNode& out) {
+        if (n - i >= w.size() && s.compare(i, w.size(), w) == 0) {
+            out.type = JNode::Kw;
+            out.raw.assign(w);
+            i += w.size();
+            return true;
+        }
+        return false;
+    }
+
+    bool parseStr(JNode& out) {  // s[i] == '"'
+        size_t start = i++;
+        while (i < n) {
+            char c = s[i];
+            if (c == '\\') {  // skip the escaped char (incl. \" and \\)
+                i += (i + 1 < n) ? 2 : 1;
+                continue;
+            }
+            ++i;
+            if (c == '"') {
+                out.type = JNode::Str;
+                out.raw.assign(s.substr(start, i - start));
+                return true;
+            }
+        }
+        return false;  // unterminated
+    }
+
+    bool parseNum(JNode& out) {
+        size_t start = i;
+        if (i < n && s[i] == '-') ++i;
+        size_t ds = i;
+        while (i < n && s[i] >= '0' && s[i] <= '9') ++i;
+        if (i == ds) return false;  // need at least one integer digit
+        if (i < n && s[i] == '.') {
+            ++i;
+            size_t fs = i;
+            while (i < n && s[i] >= '0' && s[i] <= '9') ++i;
+            if (i == fs) return false;
+        }
+        if (i < n && (s[i] == 'e' || s[i] == 'E')) {
+            ++i;
+            if (i < n && (s[i] == '+' || s[i] == '-')) ++i;
+            size_t es = i;
+            while (i < n && s[i] >= '0' && s[i] <= '9') ++i;
+            if (i == es) return false;
+        }
+        out.type = JNode::Num;
+        out.raw.assign(s.substr(start, i - start));
+        return true;
+    }
+
+    bool parseObj(JNode& out) {
+        out.type = JNode::Obj;
+        ++i;  // '{'
+        ws();
+        if (i < n && s[i] == '}') return ++i, true;
+        while (true) {
+            ws();
+            if (i >= n || s[i] != '"') return false;
+            JNode key;
+            if (!parseStr(key)) return false;
+            ws();
+            if (i >= n || s[i] != ':') return false;
+            ++i;
+            JNode val;
+            if (!parseValue(val)) return false;
+            out.members.emplace_back(std::move(key.raw), std::move(val));
+            ws();
+            if (i >= n) return false;
+            if (s[i] == ',') { ++i; continue; }
+            if (s[i] == '}') return ++i, true;
+            return false;
+        }
+    }
+
+    bool parseArr(JNode& out) {
+        out.type = JNode::Arr;
+        ++i;  // '['
+        ws();
+        if (i < n && s[i] == ']') return ++i, true;
+        while (true) {
+            JNode val;
+            if (!parseValue(val)) return false;
+            out.elems.push_back(std::move(val));
+            ws();
+            if (i >= n) return false;
+            if (s[i] == ',') { ++i; continue; }
+            if (s[i] == ']') return ++i, true;
+            return false;
+        }
+    }
+
+    bool parseValue(JNode& out) {
+        ws();
+        if (i >= n) return false;
+        char c = s[i];
+        switch (c) {
+            case '{': return parseObj(out);
+            case '[': return parseArr(out);
+            case '"': return parseStr(out);
+            case 't': return kw("true", out);
+            case 'f': return kw("false", out);
+            case 'n': return kw("null", out);
+            default: return (c == '-' || (c >= '0' && c <= '9')) ? parseNum(out) : false;
+        }
+    }
+};
+
+// Index where an embedded JSON body begins — the first '{' or '[' that parses as
+// a complete object/array — or npos. `root`/`bodyEnd` receive the parsed value
+// and the index just past it. Requiring object/array (not a bare number) keeps
+// casual braces like "thread {5}" or "[INFO]" from being treated as JSON.
+size_t firstJson(std::string_view s, JNode& root, size_t& bodyEnd) {
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] != '{' && s[i] != '[') continue;
+        JsonParse jp{s, i, s.size()};
+        JNode node;
+        if (jp.parseValue(node) && (node.type == JNode::Obj || node.type == JNode::Arr)) {
+            root = std::move(node);
+            bodyEnd = jp.i;
+            return i;
+        }
+    }
+    return npos;
+}
+
+// Pretty-print a parsed JSON value onto indented, color-coded lines.
+struct JsonEmit {
+    const Pal& p;
+    ExportLines& out;
+    std::vector<Run> cur;
+    int depth = 0;
+
+    void brk() {  // end the current line and start a fresh one at the indent
+        out.push_back(std::move(cur));
+        cur.clear();
+        cur.push_back(mk(indent(depth), p.text));
+    }
+    void put(std::string t, Color c) { cur.push_back(mk(std::move(t), c)); }
+
+    // A short array of scalars (no nested objects/arrays) is folded onto one
+    // line — `[1, 2, 3]` reads better than one element per row. Returns the
+    // rendered inline length, or npos if it shouldn't fold.
+    static constexpr size_t kFoldWidth = 60;
+    static size_t foldedLen(const JNode& v) {
+        if (v.type != JNode::Arr || v.elems.empty()) return npos;
+        size_t len = 2;  // the brackets
+        for (size_t k = 0; k < v.elems.size(); ++k) {
+            const JNode& e = v.elems[k];
+            if (e.type == JNode::Obj || e.type == JNode::Arr) return npos;
+            len += e.raw.size() + (k ? 2 : 0);  // ", " between elements
+            if (len > kFoldWidth) return npos;
+        }
+        return len;
+    }
+
+    void value(const JNode& v) {
+        switch (v.type) {
+            case JNode::Str: put(v.raw, p.attrValue); break;
+            case JNode::Num: put(v.raw, p.num); break;
+            case JNode::Kw: put(v.raw, p.tag); break;
+            case JNode::Obj:
+                if (v.members.empty()) { put("{}", p.punct); break; }
+                put("{", p.punct);
+                ++depth;
+                for (size_t k = 0; k < v.members.size(); ++k) {
+                    brk();
+                    put(v.members[k].first, p.attrName);
+                    put(": ", p.punct);
+                    value(v.members[k].second);
+                    if (k + 1 < v.members.size()) put(",", p.punct);
+                }
+                --depth;
+                brk();
+                put("}", p.punct);
+                break;
+            case JNode::Arr:
+                if (v.elems.empty()) { put("[]", p.punct); break; }
+                if (foldedLen(v) != npos) {  // short scalar array → one line
+                    put("[", p.punct);
+                    for (size_t k = 0; k < v.elems.size(); ++k) {
+                        if (k) put(", ", p.punct);
+                        value(v.elems[k]);
+                    }
+                    put("]", p.punct);
+                    break;
+                }
+                put("[", p.punct);
+                ++depth;
+                for (size_t k = 0; k < v.elems.size(); ++k) {
+                    brk();
+                    value(v.elems[k]);
+                    if (k + 1 < v.elems.size()) put(",", p.punct);
+                }
+                --depth;
+                brk();
+                put("]", p.punct);
+                break;
+        }
+    }
+};
+
+void appendJson(ExportLines& out, const JNode& root, const Pal& p) {
+    JsonEmit e{p, out, {}, 0};
+    e.value(root);
+    out.push_back(std::move(e.cur));
+}
+
 }  // namespace
 
 ExportLines BuildDetailLines(std::string_view meta, std::string_view msg, const Theme& th,
@@ -283,19 +514,37 @@ ExportLines BuildDetailLines(std::string_view meta, std::string_view msg, const 
         out.push_back({});  // blank separator line
     }
 
-    size_t tag = firstTag(msg);
-    if (tag == npos) {  // no XML body — render the inline markup with its styles
+    size_t xmlAt = firstTag(msg);
+    JNode jroot;
+    size_t jsonEnd = 0;
+    size_t jsonAt = firstJson(msg, jroot, jsonEnd);
+
+    if (jsonAt != npos && (xmlAt == npos || jsonAt < xmlAt)) {
+        // A JSON body (REST/HTTP payloads). A label may precede it (e.g.
+        // "Response: {…}") and text may trail it; render those with their styles.
+        std::string_view prefix = trim(msg.substr(0, jsonAt));
+        if (!prefix.empty()) {
+            emitMarkup(out, prefix, styles, th);
+            out.push_back({});  // blank separator before the body
+        }
+        appendJson(out, jroot, p);
+        std::string_view suffix = trim(msg.substr(jsonEnd));
+        if (!suffix.empty()) {
+            out.push_back({});  // blank separator after the body
+            emitMarkup(out, suffix, styles, th);
+        }
+    } else if (xmlAt == npos) {  // no markup body — render the inline markup with its styles
         emitMarkup(out, msg, styles, th);
     } else {
         // A label may precede the markup (e.g. "Sending command<FunctionID …>", or
         // a named-style tag like "<error>…"); render it with its styles on its own
         // line, then pretty-print the embedded XML body.
-        std::string_view prefix = trim(msg.substr(0, tag));
+        std::string_view prefix = trim(msg.substr(0, xmlAt));
         if (!prefix.empty()) {
             emitMarkup(out, prefix, styles, th);
             out.push_back({});  // blank separator before the markup
         }
-        appendXml(out, msg.substr(tag), p);
+        appendXml(out, msg.substr(xmlAt), p);
     }
     return out;
 }
