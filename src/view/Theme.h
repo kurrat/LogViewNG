@@ -42,6 +42,8 @@ struct Theme {
     Color accentWeak;   // accent tint fill (active icon bg, selected result row)
     Color hover;        // full-row / button hover background
     Color onAccent;     // text/icon on an accent-filled surface
+    Color followPause;     // follow-tail "armed but scrolled away" icon (amber)
+    Color followPauseWeak; // weak amber fill behind the paused follow icon
 
     static Theme Light() {
         Theme t;
@@ -72,6 +74,8 @@ struct Theme {
         t.accentWeak = {239, 246, 255};
         t.hover = {229, 229, 231};
         t.onAccent = {255, 255, 255};
+        t.followPause = {217, 119, 6};       // amber-600
+        t.followPauseWeak = {254, 243, 199}; // amber-100
         return t;
     }
 
@@ -104,6 +108,8 @@ struct Theme {
         t.accentWeak = {30, 41, 59};
         t.hover = {38, 41, 48};
         t.onAccent = {255, 255, 255};
+        t.followPause = {251, 191, 36};     // amber-400
+        t.followPauseWeak = {61, 48, 18};   // muted dark amber
         return t;
     }
 };

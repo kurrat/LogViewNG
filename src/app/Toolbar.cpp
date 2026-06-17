@@ -491,7 +491,23 @@ void Toolbar::Paint(HDC hdc) {
     icon(rcFindAll_, GL_LIST, hover_ == H_FINDALL, false);
     icon(rcFindFiles_, GL_FOLDER, hover_ == H_FINDFILES, false);
     icon(rcGoTime_, GL_CLOCK, hover_ == H_GOTIME, false);
-    icon(rcFollow_, GL_PLAY, hover_ == H_FOLLOW, followOn_);
+    // Follow has three states: off, live (accent), and paused — still armed for
+    // tailing but the user scrolled away from the tail, so a distinct amber fill
+    // tells the user "follow is on, just not auto-scrolling right now".
+    {
+        COLORREF fg = CR(theme_.muted);
+        if (followOn_) {
+            FillRound(hdc, rcFollow_, S(7), CR(theme_.accentWeak));
+            fg = CR(theme_.accent);
+        } else if (followPaused_) {
+            FillRound(hdc, rcFollow_, S(7), CR(theme_.followPauseWeak));
+            fg = CR(theme_.followPause);
+        } else if (hover_ == H_FOLLOW) {
+            FillRound(hdc, rcFollow_, S(7), CR(theme_.hover));
+            fg = CR(theme_.chromeText);
+        }
+        DrawGlyph(hdc, iconFont_, rcFollow_, GL_PLAY, fg);
+    }
     icon(rcCondense_, GL_CONDENSE, hover_ == H_CONDENSE, condenseOn_);
     icon(rcTheme_, dark_ ? GL_SUN : GL_MOON, hover_ == H_THEME, false);
     icon(rcOverflow_, GL_MORE, hover_ == H_OVERFLOW, false);
@@ -579,6 +595,12 @@ void Toolbar::setFile(const std::wstring& leafName, size_t lineCount) {
 
 void Toolbar::setFollow(bool on) {
     followOn_ = on;
+    if (on) followPaused_ = false;  // live overrides the paused hint
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFollowPaused(bool on) {
+    followPaused_ = on;
     InvalidateRect(container_, nullptr, FALSE);
 }
 
