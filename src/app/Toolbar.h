@@ -46,6 +46,7 @@ public:
     // Reflect host state in the chrome.
     void setFile(const std::wstring& leafName, size_t lineCount);
     void setFollow(bool on);
+    void setFollowPaused(bool on);  // armed but scrolled away (third button state)
     void setCondense(bool on);
     void setDark(bool dark);
     void setZoom(int percent);   // update the zoom pill label
@@ -99,6 +100,7 @@ private:
     bool regexOn_ = true;     // regex default
     bool caseOn_ = false;
     bool followOn_ = false;
+    bool followPaused_ = false;  // follow armed but scrolled away from tail
     bool condenseOn_ = false;
     bool dark_ = false;
     int zoomPct_ = 100;

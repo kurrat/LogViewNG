@@ -520,7 +520,11 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     // scrolling back to the very end re-engages it. followSuspended_ remembers it
     // was auto-dropped so a static/historical view never spuriously starts tailing.
     view_->onUserScrolledAway = [this] {
-        if (following_) { ToggleFollow(); followSuspended_ = true; }
+        if (following_) {
+            ToggleFollow();
+            followSuspended_ = true;
+            if (toolbar_) toolbar_->setFollowPaused(true);  // show the "armed" state
+        }
     };
     view_->onUserScrolledToBottom = [this] {
         if (followSuspended_ && !following_) ToggleFollow();  // ToggleFollow clears the flag
@@ -2006,6 +2010,7 @@ void MainWindow::ScanWorker(std::wstring root, std::string query, SearchMode mod
 
 void MainWindow::ToggleFollow() {
     followSuspended_ = false;  // any explicit/auto toggle resolves the suspended state
+    if (toolbar_) toolbar_->setFollowPaused(false);
     following_ = !following_;
     bool anyZip = false;
     for (const auto& sf : sources_) anyZip = anyZip || sf.fromZip;
