@@ -1,0 +1,153 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+LogView ("Tecan Log Viewer") is a fast, standalone **Windows desktop log viewer**. It opens
+Tecan log files that carry inline markup tags, renders them with colors/styles on a GPU
+canvas, and provides thread/tag filtering, a regex+glob search engine (incl. find-in-files),
+follow-tail, copy-with-formatting, and a light/dark theme.
+
+This is a **ground-up rewrite** ("LogView NG") of a legacy Borland/Embarcadero C++Builder
+(VCL) app that could no longer be maintained. The legacy sources have been removed; all
+current code lives under **`src/`**. (`CppBuilder/` holds leftover legacy project files only.)
+There is no unit-test suite — it's a GUI app — but `lv_probe` is a headless harness (below).
+
+## Building
+
+**Toolchain:** MSYS2 **MinGW-w64 / UCRT64** (GCC) at `C:\msys64\ucrt64\bin`, CMake + Ninja.
+C++23. The `.exe` is statically linked (no MSYS2 DLLs) and depends only on system DLLs.
+
+```sh
+# From the harness bash shell:
+export PATH="/c/msys64/ucrt64/bin:$PATH"
+cmake --preset mingw-x64
+cmake --build build/mingw-x64 --target LogView     # -> build/mingw-x64/bin/LogView.exe
+```
+
+- Users can also run `build_gcc.bat` from a real cmd/Explorer (invoking it via
+  `cmd.exe /c` from this bash shell only prints the banner — run the cmake commands directly).
+- MinGW entry point is `wWinMain`, which needs the `-municode` link flag (already in
+  `CMakeLists.txt`); without it linking fails with "undefined reference to WinMain".
+- Verify standalone: `objdump -p build/mingw-x64/bin/LogView.exe | grep "DLL Name"` should
+  list only system DLLs + `api-ms-win-crt-*` (no libstdc++/libgcc).
+
+## Architecture
+
+UI is **native Win32 + Direct2D/DirectWrite** (the log canvas) with all chrome **owner-drawn
+with GDI** so light/dark stay cohesive. No third-party GUI framework, no `DataStore` (the
+legacy collection lib) — just the STL. Layout under `src/`:
+
+- **`main.cpp`** — `wWinMain`, message pump, opens a file passed on the command line.
+- **`app/MainWindow.*`** — top-level window: hosts the toolbar, filter panel, canvas, results
+  view, status bar; owns file loading, search wiring, follow-tail, theme, and the `⋯` overflow
+  menu. **There is no menu bar** — everything is on the toolbar or its overflow popup. Holds the
+  `sources_` vector (one resumable parser + byte offset per merged file) and the **log-folder
+  config**: `LogFolders` (REG_MULTI_SZ, auto-detected on first run) + `AutoLoadNow`. *Load logs
+  around now* groups each configured folder's files by **family** (`FamilyKey` strips the
+  trailing date/sequence token, so `Pegasus_…`/`Audit_…`/`DataStore_…`/`Thread_…` are distinct),
+  loads the newest file of each family as a merged source, and tails. With `AutoLoadNow` on and
+  no file argument, startup does this automatically (`MaybeAutoLoadOnStartup`). **Rotation
+  monitor:** while following, `PollTail` (throttled ~2 s) calls `CheckForNewSourceFiles` to watch
+  the loaded sources' folders for *new* same-family logs and `AddTailSource`s them as they appear
+  (`SnapshotTailFiles` records the baseline at tail start so only later arrivals are added).
+- **`app/Toolbar.*`** — owner-drawn toolbar: logo + file name, search field (borderless child
+  EDIT + `.*`/`Aa` chips), and icon buttons (find-all, find-in-files, **go-to-time (clock)**,
+  follow, light/dark, overflow) using **Segoe MDL2 Assets** glyphs, with hover tooltips. New
+  glyph constants use a `\uXXXX` escape (the Write/Edit tools mangle literal PUA chars). A **▾
+  dropdown on the left of the search field** (`onSearchMenu`) opens the **search favourites** menu
+  (default *warning/error/exception*, stored in `HKCU…\SearchFavourites`): picking one runs
+  find-all; Add/Remove curate the list from the current term.
+- **`app/GoToBar.*`** — owner-drawn *go to time* popup (clock button / Ctrl+G): time field +
+  now/-5m/-1h/start/end chips + a ± window; `onGo` scrolls the view to a time, `onLoad` pulls a
+  ± window of logs from the configured folders. **`app/SourcePicker.*`** — owner-drawn checklist
+  popup behind the SOURCES `＋ Add` action (overlapping candidate logs to merge).
+- **`app/FilterPanel.*`** — owner-drawn side panel. Three indexed sections (`SEC_SOURCES`,
+  `SEC_THREADS`, `SEC_TAGS`): **SOURCES** sits compact at the top (shown whenever ≥1 log is open
+  so its **＋ Add** action is reachable; hidden only when nothing is loaded), **THREADS** scrolls
+  in the middle, **TAGS** is pinned to the bottom; each has its own
+  scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
+  header actions.
+- **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks tabs over
+  owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
+  **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
+  `LBS_HASSTRINGS` or `LB_GETTEXT` returns garbage and rows draw blank. Double-clicking a line in
+  the canvas (`LogView::onShowDetail`) renders it in the Detail tab via `app/DetailRender.*`:
+  `BuildDetailLines` returns styled `ExportLines` (a dim line#/thread/ts/source header + the
+  message — XML pretty-printed with tag/attr/value syntax colors, else word-wrapped plain text),
+  which `BuildRtf` turns into RTF that's streamed in (`EM_STREAMIN`). Colors come from `Theme`, so
+  the dark toggle re-bakes the detail (`MainWindow::RenderDetail`).
+- **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
+  GDI helpers.
+- **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid
+  out/drawn each frame; **owner-drawn scrollbars** (accent thumb + two-tone track — darker
+  above the thumb = scrolled-past, lighter below = remaining — so position reads at a glance;
+  no native `WS_*SCROLL`, geometry in `UpdateScrollBars`, content area = client minus the
+  shown bar gutters); fixed line#/thread/timestamp columns + scrolling
+  message area. Handles text selection, copy, zebra striping, current-line/match highlight.
+  `Widen()` replaces C0 control chars (`< 0x20`) with spaces so each record stays on one row.
+  A **severity minimap** (`DrawMinimap`) rides just left of the vertical scrollbar (shown
+  whenever the vbar is): each visible line maps to a pixel row colored red (error/exception)
+  or amber (warning). Severity comes from the line's **primary (first) named style**
+  (`EnsureSeverity`: `ERROR`/`EXCEPTION`/`*NOK` red, `WARNING` amber), cached per line in `sev_`.
+  Only the *leading* style counts — Pegasus reuses `<nok>`/`<warning>` as inline markers inside
+  ordinary debug lines, so scanning the whole style set (or the message text, which flagged paths
+  like `class\exception\exception.pts`) lit up hundreds of non-error lines.
+  Click/drag the ruler to jump (`MinimapJumpTo`); a faint accent box marks the current viewport.
+- **`view/Theme.h`** — the single source of truth for all colors (canvas **and** chrome),
+  light + dark. Every owner-drawn widget reads from it, so the dark toggle recolors everything.
+- **`model/LogModel.*`** — contiguous `std::vector<LogLine>` + a shared text pool (offsets/
+  spans, not per-line allocations). Thread table, style table, **source table** (multi-file
+  merge), per-line style set, and a `visible[]` index. **Filtering:** source = include (only
+  checked sources); thread = include (only checked threads); tag = include too (if every tag is
+  checked nothing is filtered, else a line shows only if it carries ≥1 checked tag; untagged
+  lines hide while a tag filter is active). Source AND thread AND tag combine. **Merge:** each
+  line carries a `srcFileId` and a packed `tsKey` (`model/TimeKey.h`); when >1 source is loaded
+  the model is `merged()` and `visible[]` is sorted by `(tsKey, append-index)` so the canvas
+  renders a chronological interleave. `applyFilter()` sorts; `filterNewLines()` (follow-tail)
+  `inplace_merge`s the new tail into the already-sorted set. Single-file mode never sorts
+  (`visible[]` == parse order). `view/SourceColors.h` maps a source id → swatch/gutter color.
+- **`parse/`** — `ILogParser` (resumable: `feed()` consumes whole lines/records and keeps
+  state for follow-tail) + auto-detection in `Detect.cpp`. Parsers:
+  - `PegasusParser` — Pegasus text logs (`thread : ts : msg` + STX/ETX CRC).
+  - `EVOwareParser` — classic Freedom EVOware / Gemini logs (`<class-letter> hh:mm:ss  msg`,
+    message at fixed col 14). The date lives only in the `yyyymmdd_hhmmss` header line, so it carries
+    it forward, pairs it with each line's `hh:mm:ss` (rolling the day at midnight), and synthesizes
+    a Pegasus-style `yyyy.mm.dd-hh:mm:ss` for display + merge key. The class letter becomes the
+    line's "thread"; indented lines attach to the previous entry. No CRC trailer.
+  - `FluentUlfParser` — FluentControl `.ulf` XML (`<Log .../>` per line, tolerant line scan).
+  - `DirectorParser` — Director / **FlowPilot** .NET logs (`YYYY-MM-DD HH:MM:SS.mmm [LEVEL]
+    msg`); single "FlowPilot" thread, LEVEL mapped to a named style for color + tag filtering.
+  - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
+    styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
+    by the canvas and the exporters so screen and copied output never drift.
+- **`search/`** — `Search` (regex default / `PatMatch` glob toggle), find / find-next /
+  find-all, and `FileScan` (threaded recursive find-in-files).
+- **`export/ClipboardExport.*`** — builds plain + CF_HTML + RTF together for the clipboard and
+  for Save-as. **`io/Zip.*`** — transparent unzip of `.zlf` rotated logs. **`io/LogTimeRange.*`**
+  — a log file's `[firstKey,lastKey]` tsKey span from a head + tail chunk (no full parse; inflates
+  zips), cached per `path+mtime+size`; powers *Complete with related logs* (merge configured logs
+  whose span overlaps the loaded view, ±5 min slop) and, later, *load at timepoint*.
+
+## Log formats & tag syntax
+
+The inline-tag and search-pattern syntax is documented in **`ReadMe.md`** — consult it before
+changing the tokenizer or search. Sample files for every format live in `log-samples/`.
+
+## Conventions
+
+- Owner-drawn widgets are double-buffered (paint to a memory DC, then BitBlt) and read all
+  colors from `Theme`. Keep the **light theme pixel-stable**; recolor only via `Theme::Dark()`.
+- **Tooling gotcha:** the Write/Edit tools strip Segoe MDL2 PUA glyph chars (U+Exxx) from
+  `L'…'` literals (→ "empty character constant"). Set those code points via a small `python`
+  heredoc through Bash, then verify with an `ord()` check.
+
+## Verification
+
+- **Build/standalone:** as above; confirm only system DLLs.
+- **Parsing (headless):** `build/mingw-x64/bin/lv_probe.exe <file>` prints format, line/thread/
+  style counts, a filter check, search check, clipboard builders, and an incremental-feed
+  (follow-tail) check. Run it on each `log-samples/` file when touching parsers/model.
+- **GUI smoke test:** launch `LogView.exe <sample>` and confirm it opens without crashing
+  (light and dark — the theme persists in `HKCU\Software\Tecan\LogView`).
