@@ -28,6 +28,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/PegasusParser.cpp
   src/parse/FluentUlfParser.cpp
   src/parse/DirectorParser.cpp
+  src/parse/BioNexParser.cpp
   src/parse/EVOwareParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp

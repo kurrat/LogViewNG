@@ -1,6 +1,7 @@
 #include "parse/Detect.h"
 
 #include "model/LogModel.h"
+#include "parse/BioNexParser.h"
 #include "parse/DirectorParser.h"
 #include "parse/EVOwareParser.h"
 #include "parse/FluentUlfParser.h"
@@ -11,6 +12,8 @@ namespace lv {
 std::unique_ptr<ILogParser> MakeParser(std::string_view head) {
     if (FluentUlfParser::looksLikeUlf(head))
         return std::make_unique<FluentUlfParser>();
+    if (BioNexParser::looksLikeBioNex(head))
+        return std::make_unique<BioNexParser>();
     if (DirectorParser::looksLikeDirector(head))
         return std::make_unique<DirectorParser>();
     if (EVOwareParser::looksLikeEVOware(head))

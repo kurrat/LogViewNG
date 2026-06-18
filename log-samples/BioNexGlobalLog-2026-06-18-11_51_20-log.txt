@@ -1,0 +1,434 @@
+2026-06-18	11:51:20.736	DEBUG	[HiG integration initialization thread]	HiG1	-	Loaded HiGIntegration DLL version 3.2.0.0
+2026-06-18	11:51:20.742	DEBUG	[HiG integration initialization thread]	HiG1	-	HiG1 About to connect.  Simulating = false
+2026-06-18	11:51:20.747	INFO 	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	DebugMsk flag DISABLED
+2026-06-18	11:51:20.841	DEBUG	[HiG integration initialization thread]	HiG1	-	HiG1 created connection
+2026-06-18	11:51:20.841	INFO 	[HiG integration initialization thread]	HiG1	-	Initialize() called with device_name = HiG1, adapter_device_id = 0, simulate = False
+2026-06-18	11:51:20.845	DEBUG	[HiG integration initialization thread]	HiG1	-	Loading basic controller var files (v3.1/v3.1)...
+2026-06-18	11:51:20.846	DEBUG	[HiG integration initialization thread]	HiG1	-	Loading shield embedded resource BioNex.HiGIntegration.TML.HiG3.HiG3.113_3.1.t.zip
+2026-06-18	11:51:20.846	DEBUG	[HiG integration initialization thread]	HiG1	-	Deleted file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\113.t.zip'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Created file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\113.t.zip'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Loading spindle embedded resource BioNex.HiGIntegration.TML.HiG3.HiG3.115_3.1.t.zip
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Deleted file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\115.t.zip'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Created file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\115.t.zip'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Extracted C:\Users\COMPUTER\AppData\Local\Temp\HiG1-compatible motor_settings.xml to 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Deleted file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\motor_settings.xml'
+2026-06-18	11:51:20.847	DEBUG	[HiG integration initialization thread]	HiG1	-	Created file 'C:\Users\COMPUTER\AppData\Local\Temp\HiG1\motor_settings.xml'
+2026-06-18	11:51:21.011	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:21.043	INFO 	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Running BioNex application code v3.1
+2026-06-18	11:51:21.229	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:21.230	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Overriding default values with values read from controller
+2026-06-18	11:51:21.230	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read encoder lines = 5000 from controller (replaced default of 5000)
+2026-06-18	11:51:21.230	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read slow loop servo time = 0.001 from controller (replaced default of 0.001)
+2026-06-18	11:51:21.230	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	SetAxisTimeout(300) called.
+2026-06-18	11:51:21.385	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:21.430	INFO 	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Running BioNex application code v3.1
+2026-06-18	11:51:21.618	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:21.618	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Overriding default values with values read from controller
+2026-06-18	11:51:21.618	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read encoder lines = 4096 from controller (replaced default of 4096)
+2026-06-18	11:51:21.618	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read slow loop servo time = 0.008 from controller (replaced default of 0.008)
+2026-06-18	11:51:21.618	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	SetAxisTimeout(15) called.
+2026-06-18	11:51:21.619	DEBUG	[HiG integration initialization thread]	HiG1	-	Found spindle axis during initialization
+2026-06-18	11:51:21.619	DEBUG	[HiG integration initialization thread]	HiG1	-	Found shield axis during initialization
+2026-06-18	11:51:21.634	DEBUG	[HiG integration initialization thread]	HiG1	-	GetFirmwareVersion for spindle returned board_type=2, major=3, minor=1
+2026-06-18	11:51:21.649	DEBUG	[HiG integration initialization thread]	HiG1	-	GetFirmwareVersion for shield returned board_type=1, major=3, minor=1
+2026-06-18	11:51:21.805	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:21.835	INFO 	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Running BioNex application code v3.1
+2026-06-18	11:51:22.025	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:22.025	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Overriding default values with values read from controller
+2026-06-18	11:51:22.025	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read encoder lines = 5000 from controller (replaced default of 5000)
+2026-06-18	11:51:22.025	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read slow loop servo time = 0.001 from controller (replaced default of 0.001)
+2026-06-18	11:51:22.025	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	SetAxisTimeout(300) called.
+2026-06-18	11:51:22.179	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:22.227	INFO 	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Running BioNex application code v3.1
+2026-06-18	11:51:22.413	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:22.413	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Overriding default values with values read from controller
+2026-06-18	11:51:22.413	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read encoder lines = 4096 from controller (replaced default of 4096)
+2026-06-18	11:51:22.413	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read slow loop servo time = 0.008 from controller (replaced default of 0.008)
+2026-06-18	11:51:22.413	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	SetAxisTimeout(15) called.
+2026-06-18	11:51:22.418	DEBUG	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	Now extracting matching .t.zip resources
+2026-06-18	11:51:22.418	DEBUG	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	Axis 113, firmare v3.1 detected
+2026-06-18	11:51:22.418	DEBUG	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	Loading .t.zip resource 'BioNex.HiGIntegration.TML.HiG3.HiG3.113_3.1.t.zip' from assembly
+2026-06-18	11:51:22.419	DEBUG	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	Axis 115, firmare v3.1 detected
+2026-06-18	11:51:22.419	DEBUG	[HiG integration initialization thread]	BioNex.Shared.TechnosoftLibrary.TechnosoftConnection	-	Loading .t.zip resource 'BioNex.HiGIntegration.TML.HiG3.HiG3.115_3.1.t.zip' from assembly
+2026-06-18	11:51:22.568	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:22.598	INFO 	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Running BioNex application code v3.1
+2026-06-18	11:51:22.786	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Detected controller (ProductID=P037002E002, firmware rev=F444B)
+2026-06-18	11:51:22.786	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Overriding default values with values read from controller
+2026-06-18	11:51:22.786	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read encoder lines = 5000 from controller (replaced default of 5000)
+2026-06-18	11:51:22.786	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	Read slow loop servo time = 0.001 from controller (replaced default of 0.001)
+2026-06-18	11:51:22.786	DEBUG	[HiG integration initialization thread]	HiG1_SHIELD(ID=113)	-	SetAxisTimeout(300) called.
+2026-06-18	11:51:22.940	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:22.987	INFO 	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Running BioNex application code v3.1
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Detected controller (ProductID=P029001E102, firmware rev=F000L)
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Overriding default values with values read from controller
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read encoder lines = 4096 from controller (replaced default of 4096)
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	Read slow loop servo time = 0.008 from controller (replaced default of 0.008)
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1_SPINDLE(ID=115)	-	SetAxisTimeout(15) called.
+2026-06-18	11:51:23.173	DEBUG	[HiG integration initialization thread]	HiG1	-	Found spindle axis during initialization
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Found shield axis during initialization
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	HiG1 loaded configuration from C:\ProgramData\BioNex\PegasusDllHost32\config\HiG1\motor_settings.xml
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Loading shield embedded resource BioNex.HiGIntegration.TML.HiG3.HiG3.113_3.1.t.zip
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Deleted file 'C:\Users\COMPUTER\AppData\Local\Temp\hig_compare\113.t.zip'
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Created file 'C:\Users\COMPUTER\AppData\Local\Temp\hig_compare\113.t.zip'
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Loading spindle embedded resource BioNex.HiGIntegration.TML.HiG3.HiG3.115_3.1.t.zip
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Deleted file 'C:\Users\COMPUTER\AppData\Local\Temp\hig_compare\115.t.zip'
+2026-06-18	11:51:23.174	DEBUG	[HiG integration initialization thread]	HiG1	-	Created file 'C:\Users\COMPUTER\AppData\Local\Temp\hig_compare\115.t.zip'
+2026-06-18	11:51:23.297	DEBUG	[HiG integration initialization thread]	HiG1	-	HiG1 Spindle Axis has internal AppID of: HiG Spindle
+
+2026-06-18	11:51:23.438	INFO 	[HiG integration initialization thread]	HiG1	-	HiG1 S/N: HG-03-9129-03
+
+2026-06-18	11:51:23.875	DEBUG	[HiG integration initialization thread]	HiG1	-	ReloadEepromSettings(): door open pos = 380336 counts, door closed pos = -3000 counts, bucket1 pos = 559 counts
+2026-06-18	11:51:23.937	INFO 	[HiG integration initialization thread]	HiG1	-	HiG1 running shield firmware 3.1, spindle firmware 3.1
+2026-06-18	11:51:23.967	DEBUG	[HiG integration initialization thread]	HiG1	-	HiG1 initialized successfully
+2026-06-18	11:51:24.014	DEBUG	[HiG integration initialization thread]	HiG1	-	Firing InitializeComplete...
+2026-06-18	12:21:52.522	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[1]: Creating
+2026-06-18	12:21:52.528	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:21:52.528	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[1]: Starting
+2026-06-18	12:21:52.529	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[1]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0005414
+2026-06-18	12:21:52.578	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[1]: Leaving state TestAngle via trigger Continue, elapsed = 0:00:00:00.0503504
+2026-06-18	12:21:52.581	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:21:52.626	INFO 	[HiG integration open shield thread]	HiG1	-	Shield was already in the open position.  Skipping brake and motor commands.
+2026-06-18	12:21:52.689	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: 0, IQ: 6943.00 IU (3.50 A), IQREF: 6982.00 IU (3.52 A)
+2026-06-18	12:21:54.747	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: 0, IQ: 7011.00 IU (3.53 A), IQREF: 6982.00 IU (3.52 A)
+2026-06-18	12:21:54.747	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[1]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:02.2186634
+2026-06-18	12:21:54.747	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[1]: Ending normally, elapsed = 0:00:00:02.2188932
+2026-06-18	12:21:54.747	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:22:26.894	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[2]: Creating
+2026-06-18	12:22:26.894	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 1
+2026-06-18	12:22:26.894	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Starting
+2026-06-18	12:22:26.895	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000094
+2026-06-18	12:22:26.940	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state TestAngle via trigger Success, elapsed = 0:00:00:00.0459092
+2026-06-18	12:22:26.940	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:22:33.223	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6283 ms
+2026-06-18	12:22:33.239	DEBUG	[HiG integration open shield thread]	HiG1	-	Shield is closed and currently at -3021 counts
+2026-06-18	12:22:33.239	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.3447262
+2026-06-18	12:22:33.239	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:06.3452578
+2026-06-18	12:22:33.241	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	12:22:33.270	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:22:33.270	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	12:22:35.288	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2018 ms
+2026-06-18	12:22:35.288	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:08.3936155
+2026-06-18	12:22:35.288	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:22:35.366	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=-1.0 IU (0.0 rpm)
+2026-06-18	12:22:35.366	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	12:22:35.413	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:22:35.444	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:22:35.444	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	12:22:41.875	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6431 ms
+2026-06-18	12:22:41.907	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.69657258064516A, IQREF = 4.6633064516129.  Belt looks ok.
+2026-06-18	12:22:41.938	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.66280241935484A, IQREF = 4.64717741935484.  Belt looks ok.
+2026-06-18	12:22:41.969	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.66633064516129A, IQREF = 4.63810483870968.  Belt looks ok.
+2026-06-18	12:22:42.001	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.63256048387097A, IQREF = 4.62600806451613.  Belt looks ok.
+2026-06-18	12:22:42.032	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.63256048387097A, IQREF = 4.61189516129032.  Belt looks ok.
+2026-06-18	12:22:42.032	INFO 	[HiG integration open shield thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	12:22:42.048	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): current position is 380338 counts and desired position is 380336 counts
+2026-06-18	12:22:42.048	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	12:22:42.111	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: -3, IQ: 9131.00 IU (4.60 A), IQREF: 9077.00 IU (4.58 A)
+2026-06-18	12:22:44.159	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: -2, IQ: 7910.00 IU (3.99 A), IQREF: 7896.00 IU (3.98 A)
+2026-06-18	12:22:44.159	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:17.2648686
+2026-06-18	12:22:44.159	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[2]: Ending normally, elapsed = 0:00:00:17.2648944
+2026-06-18	12:22:44.159	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:24:05.800	INFO 	[HiG integration spin thread]	HiG1	-	Spin() called with accel = 100%, decel = 100%, g = 250, time = 15
+2026-06-18	12:24:05.803	INFO 	[HiG integration spin thread]	IntegrationSpinStateMachine	-	IntegrationSpinStateMachine[1]: Creating
+2026-06-18	12:24:05.808	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Starting
+2026-06-18	12:24:05.809	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0005747
+2026-06-18	12:24:06.188	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Leaving state CheckChassisTemperature via trigger Success, elapsed = 0:00:00:00.3793168
+2026-06-18	12:24:06.189	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:24:12.473	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6285 ms
+2026-06-18	12:24:12.489	DEBUG	[HiG integration spin thread]	HiG1	-	Shield is closed and currently at -3020 counts
+2026-06-18	12:24:12.489	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.6802815
+2026-06-18	12:24:12.494	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	Setting SPINDLE axis SATS and SATP to 2044 IU (29.00 A)
+2026-06-18	12:24:12.614	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2501, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC400, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:24:31.589	DEBUG	[HiG integration spin thread]	HiG1	-	min AD5: 55552, max AD5: 57280, delta: 1728
+2026-06-18	12:24:31.589	ERROR	[HiG integration spin thread]	HiG1	-	Timed out. Please try again
+2026-06-18	12:24:31.589	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 spindle controller timed out in spin_up function
+2026-06-18	12:24:31.713	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 24583, MCR: 0x2301, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x013F, SRL: 0xC000, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:24:31.713	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Leaving state Accelerate via trigger FailWaitForSpinDown, elapsed = 0:00:00:25.9047424
+2026-06-18	12:24:31.714	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) called.
+2026-06-18	12:24:31.761	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) returned func_done==1 in 46 ms
+2026-06-18	12:24:36.470	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Decel Phase to motion complete took 4.724 seconds. ASPD=-3.0 IU (-2.0 rpm)
+2026-06-18	12:24:36.752	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spin complete.  Accel time: 0.00s, Cruise time: 0.00s, Decel time: 5.04s
+2026-06-18	12:24:36.798	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[1]: Aborting, elapsed = 0:00:00:30.9900022
+2026-06-18	12:24:36.798	ERROR	[HiG integration spin thread]	HiG1	-	HiG failed to spin: Timed out. Please try again
+2026-06-18	12:24:36.806	DEBUG	[HiG integration spin thread]	HiG1	-	Firing SpinError...
+2026-06-18	12:24:57.587	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[3]: Creating
+2026-06-18	12:24:57.587	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:24:57.587	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Starting
+2026-06-18	12:24:57.588	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000493
+2026-06-18	12:24:57.633	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state TestAngle via trigger Success, elapsed = 0:00:00:00.0444327
+2026-06-18	12:24:57.633	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:24:57.680	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 48 ms
+2026-06-18	12:24:57.696	DEBUG	[HiG integration open shield thread]	HiG1	-	Shield is closed and currently at -3000 counts
+2026-06-18	12:24:57.696	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:00.1074857
+2026-06-18	12:24:57.696	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:00.1076386
+2026-06-18	12:24:57.696	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	12:24:57.727	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:24:57.727	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	12:24:59.747	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2020 ms
+2026-06-18	12:24:59.747	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:02.1589119
+2026-06-18	12:24:59.747	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:24:59.825	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:24:59.825	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	12:24:59.871	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:24:59.902	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:24:59.902	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	12:25:06.320	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6419 ms
+2026-06-18	12:25:06.352	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.66633064516129A, IQREF = 4.67288306451613.  Belt looks ok.
+2026-06-18	12:25:06.383	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.66633064516129A, IQREF = 4.640625.  Belt looks ok.
+2026-06-18	12:25:06.413	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.63608870967742A, IQREF = 4.61391129032258.  Belt looks ok.
+2026-06-18	12:25:06.444	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.60584677419355A, IQREF = 4.59375.  Belt looks ok.
+2026-06-18	12:25:06.476	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.57157258064516A, IQREF = 4.57006048387097.  Belt looks ok.
+2026-06-18	12:25:06.476	INFO 	[HiG integration open shield thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	12:25:06.493	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): current position is 380342 counts and desired position is 380336 counts
+2026-06-18	12:25:06.493	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	12:25:06.555	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: -7, IQ: 9003.00 IU (4.54 A), IQREF: 8946.00 IU (4.51 A)
+2026-06-18	12:25:08.610	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: -3, IQ: 7266.00 IU (3.66 A), IQREF: 7263.00 IU (3.66 A)
+2026-06-18	12:25:08.610	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:11.0221589
+2026-06-18	12:25:08.610	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[3]: Ending normally, elapsed = 0:00:00:11.0221980
+2026-06-18	12:25:08.610	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:37:49.297	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[4]: Creating
+2026-06-18	12:37:49.297	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:37:49.297	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[4]: Starting
+2026-06-18	12:37:49.298	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[4]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000163
+2026-06-18	12:37:49.344	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[4]: Leaving state TestAngle via trigger Continue, elapsed = 0:00:00:00.0463783
+2026-06-18	12:37:49.344	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:37:49.391	INFO 	[HiG integration open shield thread]	HiG1	-	Shield was already in the open position.  Skipping brake and motor commands.
+2026-06-18	12:37:49.453	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: 0, IQ: 6561.00 IU (3.31 A), IQREF: 6555.00 IU (3.30 A)
+2026-06-18	12:37:51.509	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: 0, IQ: 6501.00 IU (3.28 A), IQREF: 6555.00 IU (3.30 A)
+2026-06-18	12:37:51.509	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[4]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:02.2121543
+2026-06-18	12:37:51.509	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[4]: Ending normally, elapsed = 0:00:00:02.2121979
+2026-06-18	12:37:51.509	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:38:23.648	INFO 	[HiG integration spin thread]	HiG1	-	Spin() called with accel = 100%, decel = 100%, g = 250, time = 15
+2026-06-18	12:38:23.648	INFO 	[HiG integration spin thread]	IntegrationSpinStateMachine	-	IntegrationSpinStateMachine[2]: Creating
+2026-06-18	12:38:23.648	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Starting
+2026-06-18	12:38:23.649	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000406
+2026-06-18	12:38:24.039	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Leaving state CheckChassisTemperature via trigger Success, elapsed = 0:00:00:00.3902350
+2026-06-18	12:38:24.039	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:38:30.312	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6273 ms
+2026-06-18	12:38:30.328	DEBUG	[HiG integration spin thread]	HiG1	-	Shield is closed and currently at -3020 counts
+2026-06-18	12:38:30.328	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.6788702
+2026-06-18	12:38:30.328	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	Setting SPINDLE axis SATS and SATP to 2044 IU (29.00 A)
+2026-06-18	12:38:30.456	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2501, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC400, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:38:49.433	DEBUG	[HiG integration spin thread]	HiG1	-	min AD5: 55552, max AD5: 57664, delta: 2112
+2026-06-18	12:38:49.433	ERROR	[HiG integration spin thread]	HiG1	-	Timed out. Please try again
+2026-06-18	12:38:49.433	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 spindle controller timed out in spin_up function
+2026-06-18	12:38:49.558	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2301, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x013F, SRL: 0xC000, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:38:49.558	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Leaving state Accelerate via trigger FailWaitForSpinDown, elapsed = 0:00:00:25.9093263
+2026-06-18	12:38:49.560	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) called.
+2026-06-18	12:38:49.605	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) returned func_done==1 in 45 ms
+2026-06-18	12:38:54.310	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Decel Phase to motion complete took 4.718 seconds. ASPD=-4.0 IU (-1.0 rpm)
+2026-06-18	12:38:54.605	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spin complete.  Accel time: 0.00s, Cruise time: 0.00s, Decel time: 5.05s
+2026-06-18	12:38:54.652	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[2]: Aborting, elapsed = 0:00:00:31.0026258
+2026-06-18	12:38:54.652	ERROR	[HiG integration spin thread]	HiG1	-	HiG failed to spin: Timed out. Please try again
+2026-06-18	12:38:54.652	DEBUG	[HiG integration spin thread]	HiG1	-	Firing SpinError...
+2026-06-18	12:43:22.812	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[5]: Creating
+2026-06-18	12:43:22.812	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:43:22.812	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Starting
+2026-06-18	12:43:22.813	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000271
+2026-06-18	12:43:22.859	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state TestAngle via trigger Success, elapsed = 0:00:00:00.0469033
+2026-06-18	12:43:22.859	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:43:22.906	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 46 ms
+2026-06-18	12:43:22.922	DEBUG	[HiG integration open shield thread]	HiG1	-	Shield is closed and currently at -3000 counts
+2026-06-18	12:43:22.922	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:00.1093416
+2026-06-18	12:43:22.922	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:00.1094478
+2026-06-18	12:43:22.922	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	12:43:22.953	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:43:22.953	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	12:43:24.982	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2029 ms
+2026-06-18	12:43:24.982	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:02.1697553
+2026-06-18	12:43:24.982	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:43:25.060	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:43:25.060	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	12:43:25.109	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=-1.0 IU (0.0 rpm)
+2026-06-18	12:43:25.142	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:43:25.142	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	12:43:31.559	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6417 ms
+2026-06-18	12:43:31.590	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.63256048387097A, IQREF = 4.59627016129032.  Belt looks ok.
+2026-06-18	12:43:31.621	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.6023185483871A, IQREF = 4.57358870967742.  Belt looks ok.
+2026-06-18	12:43:31.653	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.56804435483871A, IQREF = 4.546875.  Belt looks ok.
+2026-06-18	12:43:31.684	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.53780241935484A, IQREF = 4.52620967741936.  Belt looks ok.
+2026-06-18	12:43:31.715	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.50403225806452A, IQREF = 4.50302419354839.  Belt looks ok.
+2026-06-18	12:43:31.715	INFO 	[HiG integration open shield thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	12:43:31.731	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): current position is 380342 counts and desired position is 380336 counts
+2026-06-18	12:43:31.731	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	12:43:31.794	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: -7, IQ: 8808.00 IU (4.44 A), IQREF: 8815.00 IU (4.44 A)
+2026-06-18	12:43:33.848	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: -3, IQ: 7071.00 IU (3.56 A), IQREF: 7077.00 IU (3.57 A)
+2026-06-18	12:43:33.848	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:11.0351177
+2026-06-18	12:43:33.848	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[5]: Ending normally, elapsed = 0:00:00:11.0351433
+2026-06-18	12:43:33.848	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:43:35.416	INFO 	[HiG integration close shield thread]	HiG1	-	CloseShield() called
+2026-06-18	12:43:35.421	INFO 	[HiG integration close shield thread]	IntegrationCloseShieldStateMachine	-	IntegrationCloseShieldStateMachine[1]: Creating
+2026-06-18	12:43:35.426	INFO 	[HiG integration close shield thread]	HiG1	-	IntegrationCloseShieldStateMachine[1]: Starting
+2026-06-18	12:43:35.427	INFO 	[HiG integration close shield thread]	HiG1	-	IntegrationCloseShieldStateMachine[1]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0005140
+2026-06-18	12:43:35.429	DEBUG	[HiG integration close shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:43:41.714	DEBUG	[HiG integration close shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6285 ms
+2026-06-18	12:43:41.730	DEBUG	[HiG integration close shield thread]	HiG1	-	Shield is closed and currently at -3017 counts
+2026-06-18	12:43:41.730	INFO 	[HiG integration close shield thread]	HiG1	-	IntegrationCloseShieldStateMachine[1]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.3045745
+2026-06-18	12:43:41.730	INFO 	[HiG integration close shield thread]	HiG1	-	IntegrationCloseShieldStateMachine[1]: Ending normally, elapsed = 0:00:00:06.3047980
+2026-06-18	12:43:41.730	DEBUG	[HiG integration close shield thread]	HiG1	-	Firing CloseShieldComplete...
+2026-06-18	12:43:50.560	INFO 	[HiG integration spin thread]	HiG1	-	Spin() called with accel = 100%, decel = 100%, g = 250, time = 15
+2026-06-18	12:43:50.560	INFO 	[HiG integration spin thread]	IntegrationSpinStateMachine	-	IntegrationSpinStateMachine[3]: Creating
+2026-06-18	12:43:50.560	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Starting
+2026-06-18	12:43:50.560	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000355
+2026-06-18	12:43:50.949	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Leaving state CheckChassisTemperature via trigger Success, elapsed = 0:00:00:00.3891777
+2026-06-18	12:43:50.949	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:43:50.995	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 46 ms
+2026-06-18	12:43:51.010	DEBUG	[HiG integration spin thread]	HiG1	-	Shield is closed and currently at -3000 counts
+2026-06-18	12:43:51.010	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:00.4506956
+2026-06-18	12:43:51.010	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	Setting SPINDLE axis SATS and SATP to 2044 IU (29.00 A)
+2026-06-18	12:43:51.135	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2501, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC400, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:44:10.122	DEBUG	[HiG integration spin thread]	HiG1	-	min AD5: 55552, max AD5: 57664, delta: 2112
+2026-06-18	12:44:10.122	ERROR	[HiG integration spin thread]	HiG1	-	Timed out. Please try again
+2026-06-18	12:44:10.122	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 spindle controller timed out in spin_up function
+2026-06-18	12:44:10.248	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2301, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x013F, SRL: 0xC000, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	12:44:10.248	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Leaving state Accelerate via trigger FailWaitForSpinDown, elapsed = 0:00:00:19.6878197
+2026-06-18	12:44:10.249	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) called.
+2026-06-18	12:44:10.294	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) returned func_done==1 in 45 ms
+2026-06-18	12:44:14.996	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Decel Phase to motion complete took 4.716 seconds. ASPD=-5.0 IU (-2.0 rpm)
+2026-06-18	12:44:15.278	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spin complete.  Accel time: 0.00s, Cruise time: 0.00s, Decel time: 5.03s
+2026-06-18	12:44:15.325	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[3]: Aborting, elapsed = 0:00:00:24.7653178
+2026-06-18	12:44:15.325	ERROR	[HiG integration spin thread]	HiG1	-	HiG failed to spin: Timed out. Please try again
+2026-06-18	12:44:15.325	DEBUG	[HiG integration spin thread]	HiG1	-	Firing SpinError...
+2026-06-18	12:44:41.583	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[6]: Creating
+2026-06-18	12:44:41.583	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:44:41.583	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Starting
+2026-06-18	12:44:41.585	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000407
+2026-06-18	12:44:41.630	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state TestAngle via trigger Success, elapsed = 0:00:00:00.0451683
+2026-06-18	12:44:41.630	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	12:44:41.676	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 46 ms
+2026-06-18	12:44:41.692	DEBUG	[HiG integration open shield thread]	HiG1	-	Shield is closed and currently at -3000 counts
+2026-06-18	12:44:41.692	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:00.1068930
+2026-06-18	12:44:41.692	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:00.1070757
+2026-06-18	12:44:41.692	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	12:44:41.722	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Spindle ASPD=-1.0 IU (0.0 rpm)
+2026-06-18	12:44:41.722	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	12:44:43.743	DEBUG	[HiG integration open shield thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2021 ms
+2026-06-18	12:44:43.743	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:02.1590031
+2026-06-18	12:44:43.743	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:44:43.821	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=-1.0 IU (0.0 rpm)
+2026-06-18	12:44:43.821	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	12:44:43.866	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:44:43.897	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	12:44:43.897	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	12:44:50.325	DEBUG	[HiG integration open shield thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6428 ms
+2026-06-18	12:44:50.355	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.6023185483871A, IQREF = 4.58971774193548.  Belt looks ok.
+2026-06-18	12:44:50.386	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.57157258064516A, IQREF = 4.56300403225806.  Belt looks ok.
+2026-06-18	12:44:50.417	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.53780241935484A, IQREF = 4.55191532258065.  Belt looks ok.
+2026-06-18	12:44:50.449	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.53427419354839A, IQREF = 4.50655241935484.  Belt looks ok.
+2026-06-18	12:44:50.480	INFO 	[HiG integration open shield thread]	HiG1	-	Belt verification: IQ = 4.50403225806452A, IQREF = 4.47983870967742.  Belt looks ok.
+2026-06-18	12:44:50.480	INFO 	[HiG integration open shield thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	12:44:50.496	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): current position is 380344 counts and desired position is 380336 counts
+2026-06-18	12:44:50.496	DEBUG	[HiG integration open shield thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	12:44:50.559	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: -9, IQ: 8748.00 IU (4.41 A), IQREF: 8770.00 IU (4.42 A)
+2026-06-18	12:44:52.620	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: -3, IQ: 6943.00 IU (3.50 A), IQREF: 6975.00 IU (3.52 A)
+2026-06-18	12:44:52.620	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:11.0354773
+2026-06-18	12:44:52.620	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[6]: Ending normally, elapsed = 0:00:00:11.0355176
+2026-06-18	12:44:52.620	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	12:45:00.322	INFO 	[HiG integration open shield thread]	IntegrationOpenShieldStateMachine	-	IntegrationOpenShieldStateMachine[7]: Creating
+2026-06-18	12:45:00.322	INFO 	[HiG integration open shield thread]	HiG1	-	OpenShield called with bucket_index = 0
+2026-06-18	12:45:00.322	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[7]: Starting
+2026-06-18	12:45:00.322	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[7]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000138
+2026-06-18	12:45:00.369	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[7]: Leaving state TestAngle via trigger Continue, elapsed = 0:00:00:00.0471699
+2026-06-18	12:45:00.369	DEBUG	[HiG integration open shield thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	12:45:00.417	INFO 	[HiG integration open shield thread]	HiG1	-	Shield was already in the open position.  Skipping brake and motor commands.
+2026-06-18	12:45:00.478	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 1st check position error: 0, IQ: 6501.00 IU (3.28 A), IQREF: 6509.00 IU (3.28 A)
+2026-06-18	12:45:02.537	INFO 	[HiG integration open shield thread]	HiG1	-	HiG1 2nd check position error: 0, IQ: 6554.00 IU (3.30 A), IQREF: 6502.00 IU (3.28 A)
+2026-06-18	12:45:02.537	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[7]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:02.2147483
+2026-06-18	12:45:02.537	INFO 	[HiG integration open shield thread]	HiG1	-	IntegrationOpenShieldStateMachine[7]: Ending normally, elapsed = 0:00:00:02.2147724
+2026-06-18	12:45:02.537	DEBUG	[HiG integration open shield thread]	HiG1	-	Firing OpenShieldComplete...
+2026-06-18	13:47:05.562	INFO 	[HiG integration spin thread]	HiG1	-	Spin() called with accel = 100%, decel = 100%, g = 250, time = 10
+2026-06-18	13:47:05.562	INFO 	[HiG integration spin thread]	IntegrationSpinStateMachine	-	IntegrationSpinStateMachine[4]: Creating
+2026-06-18	13:47:05.562	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Starting
+2026-06-18	13:47:05.563	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000632
+2026-06-18	13:47:05.950	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state CheckChassisTemperature via trigger Success, elapsed = 0:00:00:00.3881445
+2026-06-18	13:47:05.950	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	13:47:12.232	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6282 ms
+2026-06-18	13:47:12.247	DEBUG	[HiG integration spin thread]	HiG1	-	Shield is closed and currently at -3021 counts
+2026-06-18	13:47:12.247	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.6852710
+2026-06-18	13:47:12.248	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	Setting SPINDLE axis SATS and SATP to 2044 IU (29.00 A)
+2026-06-18	13:47:12.369	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2501, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC400, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	13:47:17.769	DEBUG	[HiG integration spin thread]	HiG1	-	min AD5: 55424, max AD5: 56064, delta: 640
+2026-06-18	13:47:19.266	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Accel Phase to motion complete took 6.955 out of 19.026 seconds. ASPD=3163.0 IU (1442.0 rpm), IQ=8240 IU (7.78 A), IQREF=5424 IU (5.12 A)
+2026-06-18	13:47:19.403	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2301, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC000, CSPD: 3113.27 IU (1425.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	13:47:19.403	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state Accelerate via trigger Success, elapsed = 0:00:00:13.8415127
+2026-06-18	13:47:29.318	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 spindle temperature after 10s: start=36.77, end=36.77
+2026-06-18	13:47:29.321	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) called.
+2026-06-18	13:47:29.365	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) returned func_done==1 in 44 ms
+2026-06-18	13:47:35.318	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Decel Phase to motion complete took 5.967 seconds. ASPD=-9.0 IU (-4.0 rpm)
+2026-06-18	13:47:35.609	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spin complete.  Accel time: 7.02s, Cruise time: 10.05s, Decel time: 6.29s
+2026-06-18	13:47:35.609	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state Decelerate via trigger Success, elapsed = 0:00:00:30.0473611
+2026-06-18	13:47:35.609	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered SetAngle()
+2026-06-18	13:47:35.610	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:30.0480274
+2026-06-18	13:47:35.611	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	13:47:35.640	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle ASPD=-4.0 IU (-1.0 rpm)
+2026-06-18	13:47:35.640	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	13:47:37.662	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2022 ms
+2026-06-18	13:47:37.662	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:32.0999329
+2026-06-18	13:47:37.665	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	13:47:37.738	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	13:47:37.738	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	13:47:37.785	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=1.0 IU (0.0 rpm)
+2026-06-18	13:47:37.815	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	13:47:37.815	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	13:47:44.234	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6419 ms
+2026-06-18	13:47:44.265	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.66280241935484A, IQREF = 4.65977822580645.  Belt looks ok.
+2026-06-18	13:47:44.296	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.66280241935484A, IQREF = 4.64465725806452.  Belt looks ok.
+2026-06-18	13:47:44.326	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.63608870967742A, IQREF = 4.63608870967742.  Belt looks ok.
+2026-06-18	13:47:44.356	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.63608870967742A, IQREF = 4.62449596774194.  Belt looks ok.
+2026-06-18	13:47:44.387	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.6023185483871A, IQREF = 4.60987903225806.  Belt looks ok.
+2026-06-18	13:47:44.387	INFO 	[HiG integration spin thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	13:47:44.403	DEBUG	[HiG integration spin thread]	HiG1	-	OpenShield(): current position is 380339 counts and desired position is 380336 counts
+2026-06-18	13:47:44.403	DEBUG	[HiG integration spin thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	13:47:44.465	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 1st check position error: -4, IQ: 9070.00 IU (4.57 A), IQREF: 9066.00 IU (4.57 A)
+2026-06-18	13:47:46.516	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 2nd check position error: -3, IQ: 7588.00 IU (3.82 A), IQREF: 7598.00 IU (3.83 A)
+2026-06-18	13:47:46.516	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:40.9545253
+2026-06-18	13:47:46.516	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[4]: Ending normally, elapsed = 0:00:00:40.9547491
+2026-06-18	13:47:46.518	DEBUG	[HiG integration spin thread]	HiG1	-	Firing SpinComplete...
+2026-06-18	13:47:57.929	INFO 	[HiG integration spin thread]	HiG1	-	Spin() called with accel = 100%, decel = 100%, g = 1000, time = 10
+2026-06-18	13:47:57.929	INFO 	[HiG integration spin thread]	IntegrationSpinStateMachine	-	IntegrationSpinStateMachine[5]: Creating
+2026-06-18	13:47:57.929	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Starting
+2026-06-18	13:47:57.930	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state Idle via trigger Execute, elapsed = 0:00:00:00.0000091
+2026-06-18	13:47:58.320	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state CheckChassisTemperature via trigger Success, elapsed = 0:00:00:00.3906298
+2026-06-18	13:47:58.320	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) called.
+2026-06-18	13:48:04.598	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_close_shield) returned func_done==1 in 6278 ms
+2026-06-18	13:48:04.614	DEBUG	[HiG integration spin thread]	HiG1	-	Shield is closed and currently at -3018 counts
+2026-06-18	13:48:04.614	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state CloseShield via trigger Success, elapsed = 0:00:00:06.6850742
+2026-06-18	13:48:04.616	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	Setting SPINDLE axis SATS and SATP to 2044 IU (29.00 A)
+2026-06-18	13:48:04.739	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2501, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC400, CSPD: 6226.54 IU (2850.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	13:48:10.146	DEBUG	[HiG integration spin thread]	HiG1	-	min AD5: 55488, max AD5: 56128, delta: 640
+2026-06-18	13:48:15.714	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Accel Phase to motion complete took 11.036 out of 23.052 seconds. ASPD=6251.0 IU (2861.0 rpm), IQ=-2784 IU (-2.63 A), IQREF=-4083 IU (-3.85 A)
+2026-06-18	13:48:15.853	DEBUG	[HiG integration spin thread]	HiG1	-	SATS: 2044, MCR: 0x2301, MER: 0x0000, UPGRADE: 0xF7BB, SRH: 0x033F, SRL: 0xC000, CSPD: 6226.54 IU (2850.00 rpm), CACC: 6.19 IU (2124.00 deg/s^2)
+2026-06-18	13:48:15.853	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state Accelerate via trigger Success, elapsed = 0:00:00:17.9240587
+2026-06-18	13:48:25.763	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 spindle temperature after 10s: start=37.42, end=37.42
+2026-06-18	13:48:25.765	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) called.
+2026-06-18	13:48:25.811	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(func_spin_down) returned func_done==1 in 46 ms
+2026-06-18	13:48:35.816	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle Decel Phase to motion complete took 10.019 seconds. ASPD=-7.0 IU (-2.0 rpm)
+2026-06-18	13:48:36.100	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spin complete.  Accel time: 11.10s, Cruise time: 10.05s, Decel time: 10.33s
+2026-06-18	13:48:36.100	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state Decelerate via trigger Success, elapsed = 0:00:00:38.1704948
+2026-06-18	13:48:36.100	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered SetAngle()
+2026-06-18	13:48:36.100	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state SetAngle via trigger Success, elapsed = 0:00:00:38.1706545
+2026-06-18	13:48:36.100	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered GotoAngle()
+2026-06-18	13:48:36.130	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Spindle ASPD=-3.0 IU (-1.0 rpm)
+2026-06-18	13:48:36.130	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) called.
+2026-06-18	13:48:38.151	DEBUG	[HiG integration spin thread]	HiG1_SPINDLE(ID=115)	-	CallFunctionAndWaitForDone(goto_bucket) returned func_done==1 in 2021 ms
+2026-06-18	13:48:38.151	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state GotoAngle via trigger Success, elapsed = 0:00:00:40.2225508
+2026-06-18	13:48:38.153	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 Entered OpenShield()
+2026-06-18	13:48:38.230	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield axis enabled Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	13:48:38.230	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	TurnAxisOnIfNecessary() called via Enable() for axis 113
+2026-06-18	13:48:38.276	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield brake released Spindle ASPD=1.0 IU (0.0 rpm)
+2026-06-18	13:48:38.306	DEBUG	[HiG integration spin thread]	HiG1	-	HiG1 before shield opened Spindle ASPD=0.0 IU (0.0 rpm)
+2026-06-18	13:48:38.306	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) called.
+2026-06-18	13:48:44.734	DEBUG	[HiG integration spin thread]	HiG1_SHIELD(ID=113)	-	CallFunctionAndWaitForDone(func_open_shield) returned func_done==1 in 6428 ms
+2026-06-18	13:48:44.765	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.69304435483871A, IQREF = 4.65372983870968.  Belt looks ok.
+2026-06-18	13:48:44.796	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.63608870967742A, IQREF = 4.65524193548387.  Belt looks ok.
+2026-06-18	13:48:44.827	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.63256048387097A, IQREF = 4.63256048387097.  Belt looks ok.
+2026-06-18	13:48:44.858	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.60584677419355A, IQREF = 4.61693548387097.  Belt looks ok.
+2026-06-18	13:48:44.889	INFO 	[HiG integration spin thread]	HiG1	-	Belt verification: IQ = 4.6023185483871A, IQREF = 4.59828629032258.  Belt looks ok.
+2026-06-18	13:48:44.889	INFO 	[HiG integration spin thread]	HiG1	-	Belt check succeeded 5/5 times
+2026-06-18	13:48:44.904	DEBUG	[HiG integration spin thread]	HiG1	-	OpenShield(): current position is 380340 counts and desired position is 380336 counts
+2026-06-18	13:48:44.904	DEBUG	[HiG integration spin thread]	HiG1	-	OpenShield(): door position is within 900 counts window.
+2026-06-18	13:48:44.966	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 1st check position error: -5, IQ: 9063.00 IU (4.57 A), IQREF: 9029.00 IU (4.55 A)
+2026-06-18	13:48:47.023	INFO 	[HiG integration spin thread]	HiG1	-	HiG1 2nd check position error: -2, IQ: 7520.00 IU (3.79 A), IQREF: 7597.00 IU (3.83 A)
+2026-06-18	13:48:47.023	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Leaving state OpenShield via trigger Success, elapsed = 0:00:00:49.0939696
+2026-06-18	13:48:47.023	INFO 	[HiG integration spin thread]	HiG1	-	IntegrationSpinStateMachine[5]: Ending normally, elapsed = 0:00:00:49.0940025
+2026-06-18	13:48:47.024	DEBUG	[HiG integration spin thread]	HiG1	-	Firing SpinComplete...
