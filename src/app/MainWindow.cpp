@@ -810,11 +810,17 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         case WM_APP_SCANDONE: {
             if (scanThread_.joinable()) scanThread_.join();
+            bool aborted = scanAbort_.load(std::memory_order_relaxed);
             scanning_ = false;
+            if (toolbar_) {
+                toolbar_->setFindFilesActive(false);
+                toolbar_->setFindFilesAborting(false);
+            }
             if (status_) {
                 status_->setBusy(false);
-                status_->setText(L"Found " + std::to_wstring(resultFiles_.size()) +
-                                 L" file(s) with matches");
+                std::wstring tail = L" file(s) with matches";
+                status_->setText((aborted ? L"Search stopped — " : L"Found ") +
+                                 std::to_wstring(resultFiles_.size()) + tail);
             }
             return 0;
         }
@@ -1883,6 +1889,11 @@ void MainWindow::OnFindAll() {
     results_->clearLines();
     if (!searcher_.ok()) { MessageBeep(MB_ICONWARNING); return; }
 
+    // Accent the button while the (synchronous) scan runs. UpdateWindow forces
+    // the repaint now so the blue is visible even though we never yield.
+    toolbar_->setFindAllActive(true);
+    UpdateWindow(toolbar_->hwnd());
+
     std::vector<uint32_t> rows = searcher_.findAll(model_);
     for (uint32_t r : rows) {
         const LogLine& l = model_.line(model_.visible()[r]);
@@ -1900,6 +1911,7 @@ void MainWindow::OnFindAll() {
     }
     if (status_)
         status_->setText(std::to_wstring(rows.size()) + L" line(s) matched in this file");
+    toolbar_->setFindAllActive(false);
 }
 
 void MainWindow::SetSearchAndFindAll(const std::string& term, SearchMode mode, bool caseSensitive) {
@@ -1940,7 +1952,15 @@ std::wstring MainWindow::PickFolder() {
 }
 
 void MainWindow::OnFindInFiles() {
-    if (scanning_) { MessageBeep(MB_ICONWARNING); return; }
+    // Clicking the (accented) button while a scan is running aborts it; the
+    // worker observes scanAbort_, finishes, and posts WM_APP_SCANDONE which
+    // resets the button + status.
+    if (scanning_) {
+        scanAbort_ = true;
+        if (toolbar_) toolbar_->setFindFilesAborting(true);  // amber until the worker stops
+        if (status_) status_->setText(L"Stopping search…");
+        return;
+    }
     if (toolbar_ && toolbar_->text().empty()) { toolbar_->Focus(); return; }
     // Default to the folder of the currently-open file (the common workflow);
     // only prompt if nothing is loaded.
@@ -1985,6 +2005,7 @@ void MainWindow::StartScan(const std::wstring& folder) {
     ExpandResultsIfCollapsed();
     scanAbort_ = false;
     scanning_ = true;
+    if (toolbar_) { toolbar_->setFindFilesActive(true); toolbar_->setFindFilesAborting(false); }
     if (status_) { status_->setBusy(true); status_->setText(L"Searching " + folder + L" …"); }
 
     std::string q = toolbar_->text();
