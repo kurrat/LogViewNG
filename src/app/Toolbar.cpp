@@ -114,7 +114,7 @@ void Toolbar::CreateTips() {
     add(1, L"Regular expression  (.*)");
     add(2, L"Match case  (Aa)");
     add(3, L"List all matches in this file  (Ctrl+Enter)");
-    add(4, L"Find in files (this log's folder)");
+    add(4, L"Find in files (this log's folder) — click while searching to stop");
     add(5, L"Follow tail — live updates  (Ctrl+T)");
     add(6, L"Toggle light / dark theme");
     add(7, L"More — open, save as…, settings");
@@ -488,8 +488,23 @@ void Toolbar::Paint(HDC hdc) {
         }
         DrawGlyph(hdc, iconFont_, r, g, fg);
     };
-    icon(rcFindAll_, GL_LIST, hover_ == H_FINDALL, false);
-    icon(rcFindFiles_, GL_FOLDER, hover_ == H_FINDFILES, false);
+    icon(rcFindAll_, GL_LIST, hover_ == H_FINDALL, findAllActive_);
+    // Find-in-files has three states: scanning (accent), aborting (amber — the
+    // same hint as a paused follow, "stopping, not done yet"), and idle.
+    {
+        COLORREF fg = CR(theme_.muted);
+        if (findFilesAborting_) {
+            FillRound(hdc, rcFindFiles_, S(7), CR(theme_.followPauseWeak));
+            fg = CR(theme_.followPause);
+        } else if (findFilesActive_) {
+            FillRound(hdc, rcFindFiles_, S(7), CR(theme_.accentWeak));
+            fg = CR(theme_.accent);
+        } else if (hover_ == H_FINDFILES) {
+            FillRound(hdc, rcFindFiles_, S(7), CR(theme_.hover));
+            fg = CR(theme_.chromeText);
+        }
+        DrawGlyph(hdc, iconFont_, rcFindFiles_, GL_FOLDER, fg);
+    }
     icon(rcGoTime_, GL_CLOCK, hover_ == H_GOTIME, false);
     // Follow has three states: off, live (accent), and paused — still armed for
     // tailing but the user scrolled away from the tail, so a distinct amber fill
@@ -606,6 +621,21 @@ void Toolbar::setFollowPaused(bool on) {
 
 void Toolbar::setCondense(bool on) {
     condenseOn_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFindAllActive(bool on) {
+    findAllActive_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFindFilesActive(bool on) {
+    findFilesActive_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFindFilesAborting(bool on) {
+    findFilesAborting_ = on;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

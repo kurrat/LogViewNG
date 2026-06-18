@@ -48,6 +48,9 @@ public:
     void setFollow(bool on);
     void setFollowPaused(bool on);  // armed but scrolled away (third button state)
     void setCondense(bool on);
+    void setFindAllActive(bool on);      // accent the find-all button while it runs
+    void setFindFilesActive(bool on);    // accent the find-in-files button while scanning
+    void setFindFilesAborting(bool on);  // amber the find-in-files button while stopping
     void setDark(bool dark);
     void setZoom(int percent);   // update the zoom pill label
 
@@ -102,6 +105,9 @@ private:
     bool followOn_ = false;
     bool followPaused_ = false;  // follow armed but scrolled away from tail
     bool condenseOn_ = false;
+    bool findAllActive_ = false;
+    bool findFilesActive_ = false;
+    bool findFilesAborting_ = false;
     bool dark_ = false;
     int zoomPct_ = 100;
 

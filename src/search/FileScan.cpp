@@ -26,11 +26,16 @@ bool IsScannableExt(const fs::path& p) {
 }
 
 // Count the lines of `content` that match. `content` is already decompressed.
-int CountMatches(const std::string& content, const Searcher& s) {
+// Bails out (returning what it has) if `abort` is raised, so a stop request is
+// honored mid-file — a single huge log otherwise keeps a worker busy for
+// seconds after the user clicked stop.
+int CountMatches(const std::string& content, const Searcher& s, const std::atomic<bool>& abort) {
     int hits = 0;
     size_t p = 0;
+    int sinceCheck = 0;
     std::string_view all(content);
     while (p < content.size()) {
+        if (++sinceCheck >= 4096) { sinceCheck = 0; if (abort) return hits; }
         size_t nl = content.find('\n', p);
         std::string_view line = all.substr(p, (nl == std::string::npos ? content.size() : nl) - p);
         if (s.matches(line)) ++hits;
@@ -97,7 +102,8 @@ void ScanFolder(const fs::path& root, const Searcher& s,
                 content.swap(inflated);
             }
 
-            int hits = CountMatches(content, s);
+            int hits = CountMatches(content, s, abort);
+            if (abort) return;  // don't report a partial count from an aborted file
             if (hits > 0) onMatch(path, hits);
         }
     };
