@@ -91,6 +91,11 @@ class ResultsView {
     static LRESULT CALLBACK copyLbSubclassThunk(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
     void ShowCopyMenu(HWND lb, int screenX, int screenY);
     void CopyList(HWND lb, bool selectedOnly) const;  // rows -> CF_UNICODETEXT
+    // Subclass for the Detail RichEdit: Ctrl+C / Ctrl+Insert and a right-click
+    // Copy / Copy all / Select all menu (copies the pretty-printed message).
+    static LRESULT CALLBACK detailSubclassThunk(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+    void ShowDetailMenu(int screenX, int screenY);
+    void CopyDetail(bool all) const;
     bool OnCreate();
 
     int S(int v) const { return MulDiv(v, dpi_, 96); }

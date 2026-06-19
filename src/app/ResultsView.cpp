@@ -160,6 +160,10 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
                                 WS_CHILD | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_NOHIDESEL,
                                 0, 0, 10, 10, container_, (HMENU)(INT_PTR)IDC_DETAIL, hinst, nullptr);
     SendMessageW(detailRE_, EM_SETBKGNDCOLOR, 0, (LPARAM)CR(theme_.chromeBg));
+    // Detail tab gets copy-to-clipboard: Ctrl+C / Ctrl+Insert copy the selection,
+    // or the whole pretty-printed message when nothing is selected, plus a
+    // right-click Copy / Copy all / Select all menu (replaces RichEdit's default).
+    SetWindowSubclass(detailRE_, &ResultsView::detailSubclassThunk, IDC_DETAIL, (DWORD_PTR)this);
     Layout();
     return container_;
 }
@@ -380,6 +384,70 @@ LRESULT CALLBACK ResultsView::copyLbSubclassThunk(HWND h, UINT msg, WPARAM w, LP
         return 0;
     }
     return DefSubclassProc(h, msg, w, l);
+}
+
+// Detail RichEdit: Ctrl+C / Ctrl+Insert copy (the selection, or everything when
+// nothing is selected) and a right-click menu replaces RichEdit's stock one.
+LRESULT CALLBACK ResultsView::detailSubclassThunk(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id,
+                                                  DWORD_PTR ref) {
+    auto* self = reinterpret_cast<ResultsView*>(ref);
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, &ResultsView::detailSubclassThunk, id);
+    } else if (msg == WM_KEYDOWN && self && (GetKeyState(VK_CONTROL) & 0x8000) &&
+               (w == 'C' || w == VK_INSERT)) {
+        self->CopyDetail(/*all=*/false);  // selection, falling back to the whole message
+        return 0;
+    } else if (msg == WM_CONTEXTMENU && self) {
+        self->ShowDetailMenu(GET_X_LPARAM(l), GET_Y_LPARAM(l));  // (-1,-1) => keyboard
+        return 0;
+    }
+    return DefSubclassProc(h, msg, w, l);
+}
+
+// Copy the Detail message to the clipboard. `all` (or an empty selection) copies
+// the whole record; RichEdit's WM_COPY supplies both plain text (carrying the
+// pretty-print indentation/line breaks) and RTF (carrying the syntax colors).
+void ResultsView::CopyDetail(bool all) const {
+    CHARRANGE sel{};
+    SendMessageW(detailRE_, EM_EXGETSEL, 0, (LPARAM)&sel);
+    bool empty = (sel.cpMin == sel.cpMax);
+    if (all || empty) {
+        CHARRANGE whole{0, -1};
+        SendMessageW(detailRE_, EM_EXSETSEL, 0, (LPARAM)&whole);
+        SendMessageW(detailRE_, WM_COPY, 0, 0);
+        SendMessageW(detailRE_, EM_EXSETSEL, 0, (LPARAM)&sel);  // restore caret/selection
+    } else {
+        SendMessageW(detailRE_, WM_COPY, 0, 0);
+    }
+}
+
+void ResultsView::ShowDetailMenu(int screenX, int screenY) {
+    if (SendMessageW(detailRE_, WM_GETTEXTLENGTH, 0, 0) <= 0) return;  // nothing shown
+    if (screenX == -1 && screenY == -1) {  // keyboard (Shift+F10 / context key)
+        RECT rc;
+        GetWindowRect(detailRE_, &rc);
+        screenX = rc.left + S(8);
+        screenY = rc.top + S(8);
+    }
+    CHARRANGE sel{};
+    SendMessageW(detailRE_, EM_EXGETSEL, 0, (LPARAM)&sel);
+    bool hasSel = (sel.cpMin != sel.cpMax);
+    enum { CMD_COPY = 1, CMD_ALL = 2, CMD_SELALL = 3 };
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING | (hasSel ? 0 : MF_GRAYED), CMD_COPY, L"Copy\tCtrl+C");
+    AppendMenuW(m, MF_STRING, CMD_ALL, L"Copy all");
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, CMD_SELALL, L"Select all\tCtrl+A");
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, screenX,
+                                  screenY, 0, container_, nullptr);
+    DestroyMenu(m);
+    if (cmd == CMD_COPY) CopyDetail(/*all=*/false);
+    else if (cmd == CMD_ALL) CopyDetail(/*all=*/true);
+    else if (cmd == CMD_SELALL) {
+        CHARRANGE whole{0, -1};
+        SendMessageW(detailRE_, EM_EXSETSEL, 0, (LPARAM)&whole);
+        SetFocus(detailRE_);
+    }
 }
 
 void ResultsView::ShowCopyMenu(HWND lb, int screenX, int screenY) {

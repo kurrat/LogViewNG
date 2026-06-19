@@ -141,6 +141,7 @@
     <a href="#goto"><b>Go to time</b><span>Scroll / load at a timepoint</span></a>
     <a href="#follow"><b>Follow-tail</b><span>Live + auto rotation pickup</span></a>
     <a href="#detail"><b>Detail tab</b><span>Inspect a line, pretty-print XML</span></a>
+    <a href="#layout"><b>Layout &amp; window</b><span>Dock the results, remember position</span></a>
     <a href="#bookmarks"><b>Bookmarks</b><span>Save &amp; restore investigations</span></a>
     <a href="#notes"><b>Notes</b><span>Per-line annotations</span></a>
     <a href="#theme"><b>Theme</b><span>Light / dark</span></a>
@@ -165,11 +166,15 @@
   XML, Director/FlowPilot <code>.NET</code> logs) and transparently unzips rotated <code>.zlf</code> logs.</p>
 
   <h3>Command-line switches</h3>
-<pre>LogView.exe "&lt;file&gt;" [/find "&lt;term&gt;"] [/glob] [/case]</pre>
+<pre>LogView.exe "&lt;file&gt;" [/find "&lt;term&gt;"] [/glob] [/case]
+LogView.exe --now</pre>
   <ul class="tight">
     <li><code>/find "&lt;term&gt;"</code> — pre-fill the search box and run <i>find all</i> at startup.</li>
     <li><code>/glob</code> — match with the wildcard/glob syntax instead of regex.</li>
     <li><code>/case</code> — case-sensitive (default is case-insensitive).</li>
+    <li><code>--now</code> — skip opening a file and instead <a href="#now">load the latest logs
+        around now</a> (newest log of each family, merged and tailing). Handy for a desktop shortcut
+        that always opens the live system, regardless of the auto-load preference.</li>
   </ul>
   <div class="tip"><b>💡 Tip</b> These switches power <b>side-by-side compare</b>: in the
   <i>Files</i> results list, <kbd>Ctrl</kbd>+double-click opens a file in a <b>new</b> window with
@@ -369,6 +374,9 @@
     <li><b>Auto-load latest logs at startup</b> (checkbox in <code>⋯</code>): launched with no file
         argument, LogView does <i>Load logs around now</i> automatically — so you just start it and
         everything is merged, live, and scrolled to the bottom.</li>
+    <li><b><code>--now</code> command line</b>: forces the same <i>Load logs around now</i> on launch
+        even when the checkbox is off — see <a href="#opening">command-line switches</a>. Use it for a
+        dedicated "open the live system" shortcut.</li>
   </ul>
 </section>
 
@@ -430,6 +438,35 @@
   </figure>
   <div class="tip"><b>💡 Tip</b> Use it on a dense FluentControl line to read the XML structure, or
   on a giant Pegasus message to see the wrapped text in full.</div>
+</section>
+
+<!-- =================== LAYOUT =================== -->
+<section id="layout">
+  <h2><span class="ic">🪟</span> Layout &amp; window</h2>
+
+  <h3>Results panel — dock bottom or right</h3>
+  <p>The results panel (the <b>Files / Line&nbsp;matches / Bookmarks / Notes / Detail</b> tabs) can sit
+  along the <b>bottom</b> (the default) or be <b>flipped to the right</b> edge — useful on a wide
+  monitor, where a tall right-hand panel shows more matches and a side-by-side detail without
+  squeezing the canvas.</p>
+  <ul class="tight">
+    <li><b>Flip</b> between bottom and right with the dock toggle in the results-panel header.</li>
+    <li><b>Resize</b> by dragging the splitter between the canvas and the panel; the bottom
+        <i>height</i> and the right <i>width</i> are remembered <b>separately</b>, so flipping back and
+        forth keeps each size.</li>
+    <li><b>Collapse</b> the panel to reclaim space; the find/detail actions auto-expand it when there's
+        something to show.</li>
+  </ul>
+  <p>The dock side, both sizes, and the collapsed state all persist in
+  <code>HKCU\Software\Tecan\LogView</code>, so the panel comes back exactly as you left it.</p>
+
+  <h3>Remember window position</h3>
+  <p>Turn on <code>⋯ → Remember window position</code> to have LogView <b>save its window position,
+  size and maximized state</b> on exit and <b>restore them on the next launch</b>. It's <b>off by
+  default</b> (LogView opens at a sensible default size, centered by Windows); enabling it captures the
+  current placement immediately, and turning it off forgets the stored position.</p>
+  <div class="tip"><b>💡 Tip</b> Pair this with <code>--now</code> on a shortcut: the viewer reopens on
+  the same monitor and size every time, already showing the live system.</div>
 </section>
 
 <!-- =================== BOOKMARKS =================== -->
@@ -610,7 +647,10 @@
     <tr><td><code>LogFolders</code></td><td>Folders scanned by <i>Load around now</i> / <i>Complete</i> (REG_MULTI_SZ)</td></tr>
     <tr><td><code>AutoLoadNow</code></td><td>Auto-load latest logs at startup (on/off)</td></tr>
     <tr><td><code>SearchFavourites</code></td><td>Your saved search terms</td></tr>
-    <tr><td><code>ResultsHeight</code></td><td>Height of the results panel</td></tr>
+    <tr><td><code>ResultsHeight</code> / <code>ResultsWidth</code></td><td>Results-panel size when docked bottom / right</td></tr>
+    <tr><td><code>ResultsDockRight</code> / <code>ResultsCollapsed</code></td><td>Results-panel dock side &amp; collapsed state</td></tr>
+    <tr><td><code>PanelWidth</code></td><td>Width of the left filter panel</td></tr>
+    <tr><td><code>SaveWindowPos</code> / <code>WindowPlacement</code></td><td>Remember-window-position toggle &amp; the saved placement</td></tr>
     <tr><td><code>Condense</code></td><td>Fold repeated lines on/off</td></tr>
     <tr><td>theme</td><td>Light / dark choice</td></tr>
   </table>

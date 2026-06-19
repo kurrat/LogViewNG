@@ -41,6 +41,9 @@ public:
     // Called from startup when no file was passed: if the auto-load preference is
     // on and folders are configured, load the latest logs around now and tail.
     void MaybeAutoLoadOnStartup();
+    // Force a "load logs around now" (newest-per-family merged + tail), ignoring the
+    // auto-load preference. Public so the entry point can honour the --now switch.
+    void LoadLogsAroundNow();
     // Seed the search field with a term/mode and list its matches (find-all).
     // Used at startup when a search term is passed on the command line.
     void SetSearchAndFindAll(const std::string& term, SearchMode mode, bool caseSensitive);
@@ -74,6 +77,11 @@ private:
     void ShowSearchMenu(int screenX, int screenY);    // search-favourites dropdown
     void ShowZoomMenu(int screenX, int screenY);      // zoom-presets dropdown
     void SaveFavourites();
+
+    // Optional persistence of the window position/size (＋ maximized state) across
+    // runs; toggled from the ⋯ menu. Restore is applied during Create.
+    int RestoreWindowPlacement();  // -> show command for ShowWindow (0 = use default)
+    void SaveWindowPlacement();
 
     void ApplyTheme(bool dark);
     void SetDarkTitleBar(bool dark);
@@ -250,6 +258,7 @@ private:
     // Auto-load / log-folder configuration (persisted in HKCU).
     std::vector<std::wstring> logFolders_;
     bool autoLoadNow_ = false;
+    bool saveWinPos_ = false;  // persist/restore window placement across runs
 
     // Search favourites (persisted in HKCU; seeded with warning/error/exception).
     std::vector<std::wstring> favourites_;

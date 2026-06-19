@@ -22,16 +22,21 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     //   LogView.exe "<file>" /find "<term>" [/glob] [/case]
     // /find term (default regex, case-insensitive); /glob = glob instead of
     // regex; /case = case-sensitive.
+    // --now auto-loads the latest logs around now (as if "Load logs around now"
+    // were invoked), regardless of the auto-load preference.
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::vector<std::wstring> files;  // 1+ positional args (a multi-source bookmark)
     std::wstring find;
     bool haveFind = false;
+    bool loadNow = false;
     lv::SearchMode mode = lv::SearchMode::Regex;
     bool caseSensitive = false;
     for (int i = 1; argv && i < argc; ++i) {
         std::wstring a = argv[i];
-        if ((a == L"/find" || a == L"-find") && i + 1 < argc) {
+        if (a == L"--now" || a == L"/now" || a == L"-now") {
+            loadNow = true;
+        } else if ((a == L"/find" || a == L"-find") && i + 1 < argc) {
             find = argv[++i];
             haveFind = true;
         } else if (a == L"/glob" || a == L"-glob") {
@@ -46,7 +51,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     }
     if (argv) LocalFree(argv);
 
-    if (!files.empty()) {
+    if (loadNow) {
+        // --now: load the latest logs around now and tail (positional files, if any,
+        // are ignored in favour of the live "around now" view).
+        win.LoadLogsAroundNow();
+    } else if (!files.empty()) {
         if (files.size() == 1)
             win.LoadFile(files[0]);
         else
