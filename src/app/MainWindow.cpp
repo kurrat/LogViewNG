@@ -72,6 +72,7 @@ enum MenuId : int {
     ID_FAV_REMOVE = 1038,
     ID_BOOKMARK_ADD = 1039,
     ID_ZOOM_RESET = 1040,
+    ID_SAVEWINPOS_TOGGLE = 1041,
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -697,6 +698,11 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         results_->setCollapsed(resultsCollapsed_);   // restore persisted collapse state
     }
 
+    // Restore the saved window position/size (if the preference is on); the returned
+    // show command overrides nCmdShow so a maximized window reopens maximized.
+    if (int show = RestoreWindowPlacement())
+        nCmdShow = show;
+
     // Bookmarks: load the store, populate the tab (grey "Unknown" dots), then
     // verify each bookmark's source files on a worker (recolors the dots).
     bmStore_.Load();
@@ -825,6 +831,7 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         }
         case WM_DESTROY:
+            if (saveWinPos_) SaveWindowPlacement();
             PostQuitMessage(0);
             return 0;
         default:
@@ -1139,6 +1146,17 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
             RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"AutoLoadNow", REG_SZ,
                             autoLoadNow_ ? L"1" : L"0", 2 * sizeof(wchar_t));
             return;
+        case ID_SAVEWINPOS_TOGGLE:
+            saveWinPos_ = !saveWinPos_;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"SaveWindowPos", REG_SZ,
+                            saveWinPos_ ? L"1" : L"0", 2 * sizeof(wchar_t));
+            // Capture the current placement now so enabling it takes effect even if
+            // the window isn't moved again before exit; clear it when turning off.
+            if (saveWinPos_)
+                SaveWindowPlacement();
+            else
+                RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegKey, L"WindowPlacement");
+            return;
         case ID_FOLDER_ADD: {
             std::wstring f = PickFolder();
             if (!f.empty()) {
@@ -1192,6 +1210,8 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
                 L"Copy line # / thread / timestamp too");
     AppendMenuW(m, MF_STRING | (compactCols_ ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_COMPACT,
                 L"Compact columns (thread + time only)");
+    AppendMenuW(m, MF_STRING | (saveWinPos_ ? MF_CHECKED : MF_UNCHECKED), ID_SAVEWINPOS_TOGGLE,
+                L"Remember window position");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_UNCHECKED : MF_CHECKED), ID_VIEW_LIGHT,
                 L"Light theme");
@@ -1434,6 +1454,31 @@ void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
 
 // ---- log folders + load-around-now ------------------------------------------
 
+void MainWindow::SaveWindowPlacement() {
+    WINDOWPLACEMENT wp = {};
+    wp.length = sizeof(wp);
+    if (!GetWindowPlacement(hwnd_, &wp)) return;
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"WindowPlacement", REG_BINARY, &wp, sizeof(wp));
+}
+
+// Restore the saved normal rect (positioning the window while it's still hidden)
+// and return the show command Create should pass to ShowWindow — SW_SHOWMAXIMIZED
+// if the window was maximized last time, else SW_SHOWNORMAL. Returns 0 when nothing
+// was restored (Create then uses its default nCmdShow).
+int MainWindow::RestoreWindowPlacement() {
+    if (!saveWinPos_) return 0;
+    WINDOWPLACEMENT wp = {};
+    DWORD cb = sizeof(wp);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"WindowPlacement", RRF_RT_REG_BINARY, nullptr,
+                     &wp, &cb) != ERROR_SUCCESS || cb != sizeof(wp) || wp.length != sizeof(wp))
+        return 0;
+    bool maximized = (wp.showCmd == SW_SHOWMAXIMIZED || wp.showCmd == SW_MAXIMIZE);
+    // Position the normal rect without showing yet; the ShowWindow in Create reveals it.
+    wp.showCmd = SW_HIDE;
+    SetWindowPlacement(hwnd_, &wp);
+    return maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+}
+
 void MainWindow::LoadConfig() {
     // Folders: a missing value means first run -> seed from auto-detection.
     DWORD cb = 0;
@@ -1450,6 +1495,11 @@ void MainWindow::LoadConfig() {
     DWORD bb = sizeof(buf);
     autoLoadNow_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"AutoLoadNow", RRF_RT_REG_SZ,
                                  nullptr, buf, &bb) == ERROR_SUCCESS) && buf[0] == L'1';
+
+    wchar_t wpbuf[8] = L"";
+    DWORD wpbb = sizeof(wpbuf);
+    saveWinPos_ = (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"SaveWindowPos", RRF_RT_REG_SZ,
+                                nullptr, wpbuf, &wpbb) == ERROR_SUCCESS) && wpbuf[0] == L'1';
 
     // Persisted results-panel height (drag-resizable splitter); ignore absurd values.
     DWORD rh = 0, rhcb = sizeof(rh);
@@ -1512,6 +1562,8 @@ void MainWindow::StartFollowAtBottom() {
     if (!following_) ToggleFollow();        // enables tail + jumps to bottom (guards zip)
     else if (view_) view_->OnLinesAppended(/*scrollToBottom=*/true);
 }
+
+void MainWindow::LoadLogsAroundNow() { OnLoadAroundNow(); }
 
 void MainWindow::OnLoadAroundNow() {
     if (!EnsureLogFolders()) return;
