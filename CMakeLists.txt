@@ -30,6 +30,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/DirectorParser.cpp
   src/parse/BioNexParser.cpp
   src/parse/EVOwareParser.cpp
+  src/parse/ZedParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/search/PatMatch.cpp
