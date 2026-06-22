@@ -119,6 +119,10 @@ legacy collection lib) — just the STL. Layout under `src/`:
   - `FluentUlfParser` — FluentControl `.ulf` XML (`<Log .../>` per line, tolerant line scan).
   - `DirectorParser` — Director / **FlowPilot** .NET logs (`YYYY-MM-DD HH:MM:SS.mmm [LEVEL]
     msg`); single "FlowPilot" thread, LEVEL mapped to a named style for color + tag filtering.
+  - `ZedParser` — Zed editor (Rust `tracing`-style) logs (`<ISO-8601 ts> LEVEL  [module] msg`,
+    e.g. `2026-06-19T23:39:02+02:00 INFO  [zed] …`). The bare LEVEL maps to a named style; the
+    bracketed **module** (crate / file path) becomes the line's thread for filtering. The 'T' at
+    offset 10 is what splits it from Director (space there). Display ts drops the 'T' + timezone.
   - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.
