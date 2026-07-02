@@ -93,6 +93,22 @@ private:
     void OnFindAll();
     std::wstring PlainPreview(std::string_view msg) const;
 
+    // Find-all runs on a worker thread (see FindAllWorker) so a slow scan over
+    // many/large loaded logs can't freeze the UI, mirroring find-in-files.
+    // StartFindAll snapshots the visible rows' text on the UI thread — the only
+    // point the model is guaranteed not to be mutated by a concurrent follow-tail
+    // append — so the worker never touches the live LogModel.
+    void StartFindAll();
+    struct FindAllResult {
+        std::vector<uint32_t> rows;      // matched indices into msgs/lineNos
+        std::vector<std::string> msgs;   // snapshot of every visible row's raw message
+        std::vector<uint32_t> lineNos;   // parallel: each row's source line number
+        uint64_t gen = 0;                // model_.generation() when the snapshot was taken
+        bool aborted = false;
+    };
+    void FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
+                       std::string query, SearchMode mode, bool cs, uint64_t gen);
+
     void OnDropFiles(HDROP hdrop);
     void OnFindInFiles();    // scans the current file's folder (or prompts if none)
     void OnFindInFolder();   // always prompts for a folder
@@ -272,6 +288,11 @@ private:
     std::thread scanThread_;
     std::atomic<bool> scanAbort_{false};
     bool scanning_ = false;
+
+    // Find-all worker (see StartFindAll/FindAllWorker).
+    std::thread findAllThread_;
+    std::atomic<bool> findAllAbort_{false};
+    bool findAllScanning_ = false;
 
     // Related-log time-range scan worker (see RelatedScanWorker).
     std::thread relThread_;

@@ -203,10 +203,13 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_KEYDOWN:      OnKeyDown(wParam); return 0;
         case WM_DROPFILES: {
             HDROP hdrop = (HDROP)wParam;
+            UINT count = DragQueryFileW(hdrop, 0xFFFFFFFF, nullptr, 0);
+            std::vector<std::wstring> paths;
             wchar_t path[MAX_PATH];
-            if (DragQueryFileW(hdrop, 0, path, MAX_PATH) && onFilesDropped)
-                onFilesDropped(path);
+            for (UINT i = 0; i < count; ++i)
+                if (DragQueryFileW(hdrop, i, path, MAX_PATH)) paths.push_back(path);
             DragFinish(hdrop);
+            if (!paths.empty() && onFilesDropped) onFilesDropped(paths);
             return 0;
         }
         default:              return DefWindowProcW(hwnd_, msg, wParam, lParam);

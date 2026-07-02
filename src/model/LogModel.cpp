@@ -23,6 +23,7 @@ void LogModel::clear() {
     merged_ = false;
     maxLineLen_ = 0;
     maxSrcLineNo_ = 1;
+    ++gen_;
 }
 
 uint32_t LogModel::internSource(std::string_view path) {
@@ -154,6 +155,7 @@ void LogModel::applyFilter() {
     if (merged_)
         std::sort(visible_.begin(), visible_.end(),
                   [this](uint32_t a, uint32_t b) { return mergeLess(a, b); });
+    ++gen_;
 }
 
 void LogModel::filterNewLines(size_t fromIndex) {

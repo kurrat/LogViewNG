@@ -488,9 +488,23 @@ void Toolbar::Paint(HDC hdc) {
         }
         DrawGlyph(hdc, iconFont_, r, g, fg);
     };
-    icon(rcFindAll_, GL_LIST, hover_ == H_FINDALL, findAllActive_);
-    // Find-in-files has three states: scanning (accent), aborting (amber — the
-    // same hint as a paused follow, "stopping, not done yet"), and idle.
+    // Find-all and find-in-files both run on a worker thread and share the same
+    // three-state look: scanning (accent), aborting (amber — the same hint as a
+    // paused follow, "stopping, not done yet"), and idle.
+    {
+        COLORREF fg = CR(theme_.muted);
+        if (findAllAborting_) {
+            FillRound(hdc, rcFindAll_, S(7), CR(theme_.followPauseWeak));
+            fg = CR(theme_.followPause);
+        } else if (findAllActive_) {
+            FillRound(hdc, rcFindAll_, S(7), CR(theme_.accentWeak));
+            fg = CR(theme_.accent);
+        } else if (hover_ == H_FINDALL) {
+            FillRound(hdc, rcFindAll_, S(7), CR(theme_.hover));
+            fg = CR(theme_.chromeText);
+        }
+        DrawGlyph(hdc, iconFont_, rcFindAll_, GL_LIST, fg);
+    }
     {
         COLORREF fg = CR(theme_.muted);
         if (findFilesAborting_) {
@@ -626,6 +640,11 @@ void Toolbar::setCondense(bool on) {
 
 void Toolbar::setFindAllActive(bool on) {
     findAllActive_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFindAllAborting(bool on) {
+    findAllAborting_ = on;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

@@ -99,6 +99,13 @@ public:
     void setThreadVisible(uint32_t id, bool v) { threads_[id].visible = v; }
     void setStyleVisible(uint16_t id, bool v) { styleInfo_[id].visible = v; }
 
+    // Bumped by clear() and applyFilter() (i.e. any load/reload/re-filter that
+    // rebuilds visible_ from scratch) but not by filterNewLines() (ordinary
+    // follow-tail growth). Lets a caller that captured row indices from
+    // visible() — e.g. a background find-all snapshot — tell whether those
+    // indices still mean anything by the time it's done.
+    uint64_t generation() const { return gen_; }
+
 private:
     uint16_t internStyle(std::string_view upperName);
     bool passesFilter(const LogLine& l, bool tagFilterActive) const;
@@ -123,6 +130,7 @@ private:
     std::vector<uint32_t> visible_;
     uint32_t maxLineLen_ = 0;
     uint32_t maxSrcLineNo_ = 1;
+    uint64_t gen_ = 0;
 };
 
 }  // namespace lv

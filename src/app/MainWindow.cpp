@@ -87,6 +87,7 @@ constexpr UINT WM_APP_SCANDONE = WM_APP + 2;
 constexpr UINT WM_APP_PROGRESS = WM_APP + 3;   // wParam = files scanned
 constexpr UINT WM_APP_BM_AVAIL = WM_APP + 4;   // bookmark availability scan finished
 constexpr UINT WM_APP_RELATED = WM_APP + 5;    // lParam = new MainWindow::RelatedScan*
+constexpr UINT WM_APP_FINDALLDONE = WM_APP + 6;  // lParam = new MainWindow::FindAllResult*
 constexpr UINT_PTR TIMER_TAIL = 1;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -393,9 +394,11 @@ MainWindow::MainWindow() : theme_(Theme::Light()), tok_(model_.styles) {}
 MainWindow::~MainWindow() {
     scanAbort_ = true;
     relAbort_ = true;
+    findAllAbort_ = true;
     if (scanThread_.joinable()) scanThread_.join();
     if (relThread_.joinable()) relThread_.join();
     if (bmThread_.joinable()) bmThread_.join();
+    if (findAllThread_.joinable()) findAllThread_.join();
 }
 
 bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
@@ -515,7 +518,13 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (status_) status_->setText(L"Added " + std::to_wstring(paths.size()) + L" log(s)");
     };
 
-    view_->onFilesDropped = [this](const std::wstring& p) { LoadFile(p); };
+    view_->onFilesDropped = [this](const std::vector<std::wstring>& paths) {
+        if (paths.size() == 1) {
+            LoadFile(paths[0]);
+        } else {
+            for (const std::wstring& p : paths) MergeFile(p);
+        }
+    };
     view_->onShowDetail = [this](int row) { ShowDetail(row); };
     // Scrolling away from the tail drops follow-tail (and unchecks the button);
     // scrolling back to the very end re-engages it. followSuspended_ remembers it
@@ -828,6 +837,36 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 status_->setText((aborted ? L"Search stopped — " : L"Found ") +
                                  std::to_wstring(resultFiles_.size()) + tail);
             }
+            return 0;
+        }
+        case WM_APP_FINDALLDONE: {
+            auto* r = reinterpret_cast<FindAllResult*>(lParam);
+            if (findAllThread_.joinable()) findAllThread_.join();
+            findAllScanning_ = false;
+            if (toolbar_) { toolbar_->setFindAllActive(false); toolbar_->setFindAllAborting(false); }
+            if (status_) status_->setBusy(false);
+            // A reload/re-filter while the scan was running (r->gen stale) means the
+            // snapshot's row indices no longer mean anything against the current
+            // model — drop the results rather than show matches for a different file.
+            bool stale = r->gen != model_.generation();
+            if (!r->aborted && !stale) {
+                for (uint32_t row : r->rows) {
+                    std::wstring prefix = std::to_wstring(r->lineNos[row]) + L":  ";
+                    std::wstring item = prefix + PlainPreview(r->msgs[row]);
+                    results_->addLine(item, r->msgs[row], (int)prefix.size(), (int)row);
+                }
+                results_->setActiveTab(1);
+                ExpandResultsIfCollapsed();
+                if (!r->rows.empty() && view_) {
+                    view_->GoToVisibleRow((int)r->rows.front());
+                    lastMatchRow_ = (int)r->rows.front();
+                }
+                if (status_)
+                    status_->setText(std::to_wstring(r->rows.size()) + L" line(s) matched in this file");
+            } else if (r->aborted && status_) {
+                status_->setText(L"Search stopped");
+            }
+            delete r;
             return 0;
         }
         case WM_DESTROY:
@@ -1937,33 +1976,64 @@ void MainWindow::OnFind(bool forward) {
 
 void MainWindow::OnFindAll() {
     if (!toolbar_ || !results_) return;
+    // Clicking the (accented) button while a scan is running aborts it, same
+    // gesture as find-in-files: the worker observes findAllAbort_, finishes, and
+    // posts WM_APP_FINDALLDONE which resets the button + status.
+    if (findAllScanning_) {
+        findAllAbort_ = true;
+        toolbar_->setFindAllAborting(true);
+        if (status_) status_->setText(L"Stopping search…");
+        return;
+    }
     BuildSearcher();
     results_->clearLines();
     if (!searcher_.ok()) { MessageBeep(MB_ICONWARNING); return; }
+    StartFindAll();
+}
 
-    // Accent the button while the (synchronous) scan runs. UpdateWindow forces
-    // the repaint now so the blue is visible even though we never yield.
+void MainWindow::StartFindAll() {
+    // Snapshot the visible rows' raw text now, on the UI thread — the only point
+    // the model is guaranteed stable — so the worker thread never touches the
+    // live LogModel, which follow-tail can mutate (and reallocate) concurrently.
+    const auto& vis = model_.visible();
+    std::vector<std::string> msgs;
+    std::vector<uint32_t> lineNos;
+    msgs.reserve(vis.size());
+    lineNos.reserve(vis.size());
+    for (uint32_t idx : vis) {
+        const LogLine& l = model_.line(idx);
+        msgs.emplace_back(model_.msg(l));
+        lineNos.push_back(l.srcLineNo);
+    }
+    uint64_t gen = model_.generation();
+
+    findAllAbort_ = false;
+    findAllScanning_ = true;
     toolbar_->setFindAllActive(true);
-    UpdateWindow(toolbar_->hwnd());
+    toolbar_->setFindAllAborting(false);
+    if (status_) { status_->setBusy(true); status_->setText(L"Searching…"); }
 
-    std::vector<uint32_t> rows = searcher_.findAll(model_);
-    for (uint32_t r : rows) {
-        const LogLine& l = model_.line(model_.visible()[r]);
-        std::wstring prefix = std::to_wstring(l.srcLineNo) + L":  ";
-        std::wstring item = prefix + PlainPreview(model_.msg(l));
-        results_->addLine(item, model_.msg(l), (int)prefix.size(), (int)r);
-    }
-    results_->setActiveTab(1);
-    ExpandResultsIfCollapsed();  // make sure the matches are visible if the panel was collapsed
-    // Jump straight to the first match (the hits are already highlighted), so a
-    // find-all — including picking a search favourite — lands you on a result.
-    if (!rows.empty() && view_) {
-        view_->GoToVisibleRow((int)rows.front());
-        lastMatchRow_ = (int)rows.front();
-    }
-    if (status_)
-        status_->setText(std::to_wstring(rows.size()) + L" line(s) matched in this file");
-    toolbar_->setFindAllActive(false);
+    std::string q = toolbar_->text();
+    SearchMode mode = toolbar_->mode();
+    bool cs = toolbar_->caseSensitive();
+    if (findAllThread_.joinable()) findAllThread_.join();
+    findAllThread_ = std::thread([this, msgs = std::move(msgs), lineNos = std::move(lineNos),
+                                  q, mode, cs, gen]() mutable {
+        FindAllWorker(std::move(msgs), std::move(lineNos), std::move(q), mode, cs, gen);
+    });
+}
+
+void MainWindow::FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
+                               std::string query, SearchMode mode, bool cs, uint64_t gen) {
+    Searcher s;
+    s.setQuery(query, mode, cs);
+    auto* r = new FindAllResult;
+    r->rows = s.findAllIn(msgs, findAllAbort_);
+    r->aborted = findAllAbort_.load(std::memory_order_relaxed);
+    r->msgs = std::move(msgs);
+    r->lineNos = std::move(lineNos);
+    r->gen = gen;
+    PostMessageW(hwnd_, WM_APP_FINDALLDONE, 0, (LPARAM)r);
 }
 
 void MainWindow::SetSearchAndFindAll(const std::string& term, SearchMode mode, bool caseSensitive) {
@@ -1973,10 +2043,18 @@ void MainWindow::SetSearchAndFindAll(const std::string& term, SearchMode mode, b
 }
 
 void MainWindow::OnDropFiles(HDROP hdrop) {
+    UINT count = DragQueryFileW(hdrop, 0xFFFFFFFF, nullptr, 0);
+    std::vector<std::wstring> paths;
     wchar_t path[MAX_PATH];
-    if (DragQueryFileW(hdrop, 0, path, MAX_PATH))
-        LoadFile(path);
+    for (UINT i = 0; i < count; ++i)
+        if (DragQueryFileW(hdrop, i, path, MAX_PATH)) paths.push_back(path);
     DragFinish(hdrop);
+    if (paths.empty()) return;
+    if (paths.size() == 1) {
+        LoadFile(paths[0]);
+    } else {
+        for (const std::wstring& p : paths) MergeFile(p);
+    }
 }
 
 std::wstring MainWindow::PickFolder() {

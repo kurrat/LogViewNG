@@ -2,6 +2,7 @@
 // the ported patmatch glob. Case-insensitive by default.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <regex>
 #include <string>
@@ -34,6 +35,15 @@ public:
 
     // All matching visible-row indices, in order.
     std::vector<uint32_t> findAll(const LogModel& model) const;
+
+    // Same matching as findAll, but over a pre-copied message list rather than a
+    // live LogModel, and cancellable. Used to run a find-all on a worker thread:
+    // the caller snapshots the visible rows' text on the UI thread (so the scan
+    // never touches the model, which follow-tail may be mutating concurrently),
+    // then hands the copy here. `abort` is polled periodically so a huge scan can
+    // be stopped promptly.
+    std::vector<uint32_t> findAllIn(const std::vector<std::string>& msgs,
+                                    const std::atomic<bool>& abort) const;
 
     // Locate the hits within an already-displayed (tag-stripped) line so the
     // canvas can mark them. Appends [startCol,endCol) ranges in UTF-16 code

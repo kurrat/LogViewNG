@@ -110,4 +110,17 @@ std::vector<uint32_t> Searcher::findAll(const LogModel& model) const {
     return out;
 }
 
+std::vector<uint32_t> Searcher::findAllIn(const std::vector<std::string>& msgs,
+                                          const std::atomic<bool>& abort) const {
+    std::vector<uint32_t> out;
+    if (!ok_) return out;
+    for (uint32_t r = 0; r < msgs.size(); ++r) {
+        // Checking every iteration is cheap (a relaxed atomic load) next to a
+        // regex match, and keeps abort latency low even on huge scans.
+        if (abort.load(std::memory_order_relaxed)) break;
+        if (matches(msgs[r])) out.push_back(r);
+    }
+    return out;
+}
+
 }  // namespace lv
