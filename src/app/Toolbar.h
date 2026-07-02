@@ -49,6 +49,7 @@ public:
     void setFollowPaused(bool on);  // armed but scrolled away (third button state)
     void setCondense(bool on);
     void setFindAllActive(bool on);      // accent the find-all button while it runs
+    void setFindAllAborting(bool on);    // amber the find-all button while stopping
     void setFindFilesActive(bool on);    // accent the find-in-files button while scanning
     void setFindFilesAborting(bool on);  // amber the find-in-files button while stopping
     void setDark(bool dark);
@@ -106,6 +107,7 @@ private:
     bool followPaused_ = false;  // follow armed but scrolled away from tail
     bool condenseOn_ = false;
     bool findAllActive_ = false;
+    bool findAllAborting_ = false;
     bool findFilesActive_ = false;
     bool findFilesAborting_ = false;
     bool dark_ = false;

@@ -65,8 +65,9 @@ public:
     // the canvas renders crisply at the new scale.
     void OnDpiChanged(int dpi);
 
-    // Invoked when files are dropped on the canvas (host opens the first).
-    std::function<void(const std::wstring&)> onFilesDropped;
+    // Invoked when one or more files are dropped on the canvas (host opens a
+    // single file, or merges several as sources).
+    std::function<void(const std::vector<std::wstring>&)> onFilesDropped;
 
     // Double-click on a row: host renders that visible-set row in the Detail tab.
     std::function<void(int visRow)> onShowDetail;
