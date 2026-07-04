@@ -62,6 +62,42 @@ or even more complex: __"$[0-9|1-4|[.|0-1|[0-9|2]]]"__ would match "$12" or "$12
 
 You can of course also search for simple strings.
 
+### Advanced search (query builder)
+
+The **conditions button** next to the search box opens a builder band under the
+toolbar for queries with **several conditions**. Each row is one condition —
+an operator (*contains text* / *regex* / *glob*), an optional **NOT**, the text,
+and an **Aa** match-case chip — and the rows combine as **ALL** (AND) or **ANY**
+(OR), selectable at the top. The buttons in the band run the whole query as
+**Find next**, **Find all**, **Find in files**, or **Filter view**. **Save
+preset…** stores the query under a name; **Presets ▾** recalls or deletes saved
+queries (kept in `HKCU\Software\Tecan\LogView`, `QueryPresets`). While the
+builder is open (and has at least one filled condition) it takes precedence
+over the simple search box.
+
+### Filter by search
+
+The **funnel button** filters the main log view down to the lines matching the
+current search (simple box or advanced query) — like *find all*, but in place.
+With **follow-tail** on, newly arriving lines that match keep appearing live.
+Click the funnel again to show all lines.
+
+### Extraction columns (Extract tab)
+
+For records that carry an inner payload (FluentControl `.ulf`/`.zlf` XML, or
+anything a regex can grab), the **Extract** tab in the bottom panel defines
+named fields that appear as **extra columns at the right of the log**, resizable
+by dragging a column's left edge. Rules:
+
+*	`Element` — text of the first `<Element>…</Element>` in the message
+*	`Element@attr` — value of `attr` on the first `<Element …>` tag
+*	`@attr` — value of the first `attr="…"` on any tag
+*	`re:pattern` — regex over the raw message; the first capture group (or the
+	whole match) — works for every log format
+
+Field sets can be stored as **presets** (`ExtractPresets` in the registry) for
+easy recall, e.g. one set per instrument driver.
+
 ### Search favourites
 
 The little **▾ dropdown** on the left of the search box (by the magnifier) holds

@@ -442,6 +442,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     LogView::RegisterClass(hinst);
     FilterPanel::RegisterClass(hinst);
     Toolbar::RegisterClass(hinst);
+    QueryBar::RegisterClass(hinst);
     GoToBar::RegisterClass(hinst);
     SourcePicker::RegisterClass(hinst);
     ResultsView::RegisterClass(hinst);
@@ -474,12 +475,30 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         lastMatchRow_ = -1;  // visible set changed; restart search position
     };
     panel_->onAddSources = [this] { OnAddSources(); };
+    panel_->onToggleCollapse = [this] {
+        panelCollapsed_ = !panelCollapsed_;
+        panel_->setPanelCollapsed(panelCollapsed_);
+        DWORD v = panelCollapsed_ ? 1u : 0u;
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"PanelCollapsed", REG_DWORD, &v, sizeof(v));
+        LayoutChildren();
+    };
 
     toolbar_ = std::make_unique<Toolbar>(theme_);
     toolbar_->Create(hinst, hwnd_);
     toolbar_->onFind = [this](bool fwd) { OnFind(fwd); };
     toolbar_->onFindAll = [this] { OnFindAll(); };
     toolbar_->onFindInFiles = [this] { OnFindInFiles(); };
+    toolbar_->onToggleFilter = [this] { OnToggleSearchFilter(); };
+    toolbar_->onToggleBuilder = [this] { ToggleQueryBuilder(); };
+
+    queryBar_ = std::make_unique<QueryBar>(theme_);
+    queryBar_->Create(hinst, hwnd_);
+    queryBar_->onFind = [this](bool fwd) { OnFind(fwd); };
+    queryBar_->onFindAll = [this] { OnFindAll(); };
+    queryBar_->onFindInFiles = [this] { OnFindInFiles(); };
+    queryBar_->onApplyFilter = [this] { ApplySearchFilter(); };
+    queryBar_->onClose = [this] { ToggleQueryBuilder(); };
+    queryBar_->onLayoutChanged = [this] { LayoutChildren(); };
     toolbar_->onToggleFollow = [this] { ToggleFollow(); };
     toolbar_->onToggleCondense = [this] {
         bool on = !view_->condensing();
@@ -636,6 +655,29 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         const auto& items = annStore_.items();
         if (data >= 0 && data < (int)items.size()) ShowNoteMenu(items[data].id, x, y);
     };
+    results_->onAddExtract = [this] { AddExtractField(); };
+    results_->onEditExtract = [this](int data) { EditExtractField(data); };
+    results_->onRemoveExtract = [this](int data) {
+        if (data < 0 || data >= (int)extractFields_.size()) return;
+        extractFields_.erase(extractFields_.begin() + data);
+        ApplyExtractFields(/*save=*/true);
+    };
+    results_->onExtractPresetMenu = [this](int x, int y) { ShowExtractPresetMenu(x, y); };
+    results_->onSaveExtractPreset = [this] { SaveExtractPreset(); };
+    results_->onClearExtract = [this] {
+        if (extractFields_.empty()) return;
+        extractFields_.clear();
+        ApplyExtractFields(/*save=*/true);
+    };
+
+    // Canvas provider for the extraction columns (values cached per line/field).
+    view_->extractValue = [this](uint32_t lineIdx, size_t f) { return ExtractCell(lineIdx, f); };
+    view_->onExtractColResized = [this](size_t col, int widthChars) {
+        if (col < extractFields_.size()) {
+            extractFields_[col].width = widthChars;
+            SaveExtractFields();
+        }
+    };
 
     splitter_ = CreateWindowExW(0, kSplitterClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
                                 hwnd_, nullptr, hinst, this);
@@ -706,6 +748,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         results_->setDockRight(resultsDockRight_);   // reflect persisted dock mode in the header
         results_->setCollapsed(resultsCollapsed_);   // restore persisted collapse state
     }
+    if (panel_) panel_->setPanelCollapsed(panelCollapsed_);  // restore the rail state
+    ApplyExtractFields(/*save=*/false);  // compile + show the persisted extraction fields
 
     // Restore the saved window position/size (if the preference is on); the returned
     // show command overrides nCmdShow so a maximized window reopens maximized.
@@ -766,6 +810,7 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (dpi_ <= 0) dpi_ = 96;
             if (view_) view_->OnDpiChanged(dpi_);
             if (toolbar_) toolbar_->OnDpiChanged(dpi_);
+            if (queryBar_) queryBar_->OnDpiChanged(dpi_);
             if (panel_) panel_->OnDpiChanged(dpi_);
             if (results_) results_->OnDpiChanged(dpi_);
             if (status_) status_->OnDpiChanged(dpi_);
@@ -896,18 +941,37 @@ void MainWindow::LayoutChildren() {
     const int splitterH = S(kSplitterH), splitterW = S(kSplitterW);
     toolbar_->SetBounds(0, 0, W, toolbarH);
     if (status_) status_->SetBounds(0, H - statusH, W, statusH);
-    int midTop = toolbarH, midH = H - toolbarH - statusH;
+    // The advanced-search builder docks directly under the toolbar when open.
+    int qbH = 0;
+    if (queryVisible_ && queryBar_) {
+        qbH = queryBar_->desiredHeight();
+        queryBar_->SetBounds(0, toolbarH, W, qbH);
+    }
+    int midTop = toolbarH + qbH, midH = H - midTop - statusH;
 
     // Filter-panel width is drag-resizable; keep the panel and the canvas to the
     // right of it both usable. panelW_ == 0 means "first run, use the DPI default".
-    int panelW = panelW_ > 0 ? panelW_ : S(kPanelW);
-    int maxPanel = std::max(S(120), W - splitterW - S(200));
-    panelW = std::clamp(panelW, S(120), maxPanel);
-    panelW_ = panelW;  // remember the clamped value (mirrors resultsH_)
-    panel_->SetBounds(0, midTop, panelW, midH);
-    if (vsplitter_) MoveWindow(vsplitter_, panelW, midTop, splitterW, midH, TRUE);
+    // When collapsed the panel is a fixed narrow rail and the splitter hides
+    // (panelW_ keeps the expanded width for the next expand).
+    int panelW;
+    if (panelCollapsed_) {
+        panelW = panel_->railWidth();
+        panel_->SetBounds(0, midTop, panelW, midH);
+        if (vsplitter_) ShowWindow(vsplitter_, SW_HIDE);
+    } else {
+        panelW = panelW_ > 0 ? panelW_ : S(kPanelW);
+        int maxPanel = std::max(S(120), W - splitterW - S(200));
+        panelW = std::clamp(panelW, S(120), maxPanel);
+        panelW_ = panelW;  // remember the clamped value (mirrors resultsH_)
+        panel_->SetBounds(0, midTop, panelW, midH);
+        if (vsplitter_) {
+            MoveWindow(vsplitter_, panelW, midTop, splitterW, midH, TRUE);
+            ShowWindow(vsplitter_, SW_SHOW);
+        }
+    }
+    int rightGap = panelCollapsed_ ? 0 : splitterW;
 
-    int rx = panelW + splitterW, rw = W - panelW - splitterW;
+    int rx = panelW + rightGap, rw = W - panelW - rightGap;
     bool collapsed = results_ && results_->collapsed();
     int hdrH = results_ ? results_->headerHeight() : 0;
 
@@ -1475,6 +1539,10 @@ void MainWindow::UpdateChromeCounts() {
 
 // Shared UI refresh after the model's contents change (load or merge).
 void MainWindow::RefreshAfterModelChange() {
+    // Line indices were reassigned (load/merge/reload) — drop the cached
+    // extraction values so the columns recompute against the new lines.
+    extractCache_.clear();
+    extractCacheOk_.clear();
     if (panel_) {
         panel_->Rebuild();
         panel_->ApplyTheme(theme_.dark);
@@ -1552,6 +1620,12 @@ void MainWindow::LoadConfig() {
                      &pwcb) == ERROR_SUCCESS && pw >= 100 && pw < 4000)
         panelW_ = (int)pw;
 
+    // Persisted whole-panel collapse (narrow rail).
+    DWORD pc = 0, pccb = sizeof(pc);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"PanelCollapsed", RRF_RT_REG_DWORD, nullptr,
+                     &pc, &pccb) == ERROR_SUCCESS)
+        panelCollapsed_ = (pc != 0);
+
     // Persisted results-panel dock mode + right-dock width.
     DWORD rd = 0, rdcb = sizeof(rd);
     if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsDockRight", RRF_RT_REG_DWORD, nullptr, &rd,
@@ -1565,6 +1639,9 @@ void MainWindow::LoadConfig() {
     if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ResultsCollapsed", RRF_RT_REG_DWORD, nullptr,
                      &rcv, &rcvcb) == ERROR_SUCCESS)
         resultsCollapsed_ = (rcv != 0);
+
+    // Data-extraction fields (Extract tab) persist across runs.
+    LoadExtractFields();
 
     // Search favourites: a missing value means first run -> seed the classics.
     DWORD fcb = 0;
@@ -1880,6 +1957,7 @@ void MainWindow::ApplyTheme(bool dark) {
     SetDarkTitleBar(dark);
     if (panel_) panel_->ApplyTheme(dark);
     if (toolbar_) { toolbar_->setDark(dark); toolbar_->ApplyTheme(dark); }
+    if (queryBar_) queryBar_->ApplyTheme(dark);
     if (goto_) goto_->ApplyTheme(dark);
     if (picker_) picker_->ApplyTheme(dark);
     if (results_) { results_->ApplyTheme(dark); RenderDetail(); }  // re-bake syntax colors
@@ -1946,11 +2024,28 @@ void MainWindow::SaveThemePref(bool dark) {
 // ---- search ----------------------------------------------------------------
 
 void MainWindow::BuildSearcher() {
-    std::string q = toolbar_->text();
-    searcher_.setQuery(q, toolbar_->mode(), toolbar_->caseSensitive());
+    // The open query builder (with at least one filled condition) takes
+    // precedence over the simple search box; every search action — find,
+    // find-all, find-in-files, filter — goes through this one spot.
+    std::string sig;  // change signature, to restart find-next on a new query
+    if (queryVisible_ && queryBar_ && queryBar_->hasConditions()) {
+        QuerySpec qs = queryBar_->spec();
+        searcher_.setAdvanced(qs);
+        sig = qs.anyMode ? "\x01any" : "\x01" "all";
+        for (const QueryCond& c : qs.conds) {
+            sig += '\x1E';
+            sig += (char)('0' + (int)c.op);
+            sig += c.negate ? '!' : '.';
+            sig += c.caseSensitive ? 'C' : 'c';
+            sig += c.text;
+        }
+    } else {
+        sig = toolbar_->text();
+        searcher_.setQuery(sig, toolbar_->mode(), toolbar_->caseSensitive());
+    }
     if (view_) view_->SetSearchHighlight(&searcher_);  // mark hits in the canvas
-    if (q != lastQuery_) {
-        lastQuery_ = q;
+    if (sig != lastQuery_) {
+        lastQuery_ = sig;
         lastMatchRow_ = -1;  // new query -> restart
     }
 }
@@ -1971,6 +2066,69 @@ void MainWindow::OnFind(bool forward) {
         lastMatchRow_ = row;
     } else {
         MessageBeep(MB_OK);
+    }
+}
+
+void MainWindow::OnToggleSearchFilter() {
+    if (searchFilterOn_)
+        ClearSearchFilter();
+    else
+        ApplySearchFilter();
+}
+
+void MainWindow::ClearSearchFilter() {
+    if (!searchFilterOn_) return;
+    searchFilterOn_ = false;
+    model_.setTextFilter(nullptr);
+    model_.applyFilter();
+    if (panel_) panel_->Refresh();
+    if (view_) view_->OnVisibleChanged();
+    lastMatchRow_ = -1;
+    if (toolbar_) toolbar_->setFilterActive(false);
+    if (status_)
+        status_->setText(L"Filter cleared — " + std::to_wstring(model_.visible().size()) +
+                         L" lines shown");
+}
+
+void MainWindow::ApplySearchFilter() {
+    if (!toolbar_) return;
+    BuildSearcher();
+    if (searcher_.empty()) { toolbar_->Focus(); return; }
+    if (!searcher_.ok()) { MessageBeep(MB_ICONWARNING); return; }
+
+    // Snapshot the searcher: the model's predicate keeps matching what was in
+    // the box when the filter was applied, even if the user keeps typing.
+    filterSearcher_ = searcher_;
+    model_.setTextFilter([this](std::string_view m) { return filterSearcher_.matches(m); });
+    model_.applyFilter();
+    if (panel_) panel_->Refresh();
+    if (view_) view_->OnVisibleChanged();
+    lastMatchRow_ = -1;
+    searchFilterOn_ = true;
+    toolbar_->setFilterActive(true);
+    if (status_)
+        status_->setText(L"Filtered: " + std::to_wstring(model_.visible().size()) + L" of " +
+                         std::to_wstring(model_.lineCount()) +
+                         L" lines match — click the funnel again to show all");
+}
+
+void MainWindow::ToggleQueryBuilder() {
+    if (!queryBar_ || !toolbar_) return;
+    queryVisible_ = !queryVisible_;
+    toolbar_->setBuilderActive(queryVisible_);
+    if (queryVisible_) {
+        // Start from what's already in the simple search box (once).
+        queryBar_->seedIfEmpty(toolbar_->text(), toolbar_->mode(), toolbar_->caseSensitive());
+        ShowWindow(queryBar_->hwnd(), SW_SHOW);
+        LayoutChildren();
+        queryBar_->FocusFirst();
+        if (status_)
+            status_->setText(L"Advanced search: add conditions, then Find / Filter — "
+                             L"save the query as a preset to reuse it");
+    } else {
+        ShowWindow(queryBar_->hwnd(), SW_HIDE);
+        LayoutChildren();
+        BuildSearcher();  // canvas highlight falls back to the simple search
     }
 }
 
@@ -2013,20 +2171,18 @@ void MainWindow::StartFindAll() {
     toolbar_->setFindAllAborting(false);
     if (status_) { status_->setBusy(true); status_->setText(L"Searching…"); }
 
-    std::string q = toolbar_->text();
-    SearchMode mode = toolbar_->mode();
-    bool cs = toolbar_->caseSensitive();
+    // Hand the worker a *copy* of the compiled searcher so it carries the exact
+    // query being displayed — including an advanced multi-condition query the
+    // (query, mode, cs) triple can't express.
     if (findAllThread_.joinable()) findAllThread_.join();
     findAllThread_ = std::thread([this, msgs = std::move(msgs), lineNos = std::move(lineNos),
-                                  q, mode, cs, gen]() mutable {
-        FindAllWorker(std::move(msgs), std::move(lineNos), std::move(q), mode, cs, gen);
+                                  s = searcher_, gen]() mutable {
+        FindAllWorker(std::move(msgs), std::move(lineNos), std::move(s), gen);
     });
 }
 
 void MainWindow::FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
-                               std::string query, SearchMode mode, bool cs, uint64_t gen) {
-    Searcher s;
-    s.setQuery(query, mode, cs);
+                               Searcher s, uint64_t gen) {
     auto* r = new FindAllResult;
     r->rows = s.findAllIn(msgs, findAllAbort_);
     r->aborted = findAllAbort_.load(std::memory_order_relaxed);
@@ -2091,7 +2247,9 @@ void MainWindow::OnFindInFiles() {
         if (status_) status_->setText(L"Stopping search…");
         return;
     }
-    if (toolbar_ && toolbar_->text().empty()) { toolbar_->Focus(); return; }
+    BuildSearcher();
+    if (searcher_.empty()) { if (toolbar_) toolbar_->Focus(); return; }
+    if (!searcher_.ok()) { MessageBeep(MB_ICONWARNING); return; }
     // Default to the folder of the currently-open file (the common workflow);
     // only prompt if nothing is loaded.
     std::wstring folder;
@@ -2104,7 +2262,9 @@ void MainWindow::OnFindInFiles() {
 
 void MainWindow::OnFindInFolder() {
     if (scanning_) { MessageBeep(MB_ICONWARNING); return; }
-    if (toolbar_ && toolbar_->text().empty()) { toolbar_->Focus(); return; }
+    BuildSearcher();
+    if (searcher_.empty()) { if (toolbar_) toolbar_->Focus(); return; }
+    if (!searcher_.ok()) { MessageBeep(MB_ICONWARNING); return; }
     std::wstring folder = PickFolder();
     if (folder.empty()) return;
     StartScan(folder);
@@ -2138,16 +2298,12 @@ void MainWindow::StartScan(const std::wstring& folder) {
     if (toolbar_) { toolbar_->setFindFilesActive(true); toolbar_->setFindFilesAborting(false); }
     if (status_) { status_->setBusy(true); status_->setText(L"Searching " + folder + L" …"); }
 
-    std::string q = toolbar_->text();
-    SearchMode mode = toolbar_->mode();
-    bool cs = toolbar_->caseSensitive();
+    // The worker gets a copy of the compiled searcher (see StartFindAll).
     if (scanThread_.joinable()) scanThread_.join();
-    scanThread_ = std::thread([this, folder, q, mode, cs] { ScanWorker(folder, q, mode, cs); });
+    scanThread_ = std::thread([this, folder, s = searcher_] { ScanWorker(folder, s); });
 }
 
-void MainWindow::ScanWorker(std::wstring root, std::string query, SearchMode mode, bool cs) {
-    Searcher s;
-    s.setQuery(query, mode, cs);
+void MainWindow::ScanWorker(std::wstring root, Searcher s) {
     ScanFolder(std::filesystem::path(root), s,
                [this](const std::filesystem::path& p, int hits) {
                    PostMessageW(hwnd_, WM_APP_FILEMATCH, 0, (LPARAM)new FileHit{p.wstring(), hits});
@@ -2373,6 +2529,195 @@ std::wstring MainWindow::PlainPreview(std::string_view msg) const {
     return w;
 }
 
+// ---- data extraction (Extract tab) -------------------------------------------
+
+namespace {
+// One MULTI_SZ entry per field: name \x1F rule \x1F width.
+std::wstring SerializeExtractField(const ExtractField& f) {
+    return f.name + L'\x1F' + f.rule + L'\x1F' + std::to_wstring(f.width);
+}
+
+bool ParseExtractField(const std::wstring& e, ExtractField& f) {
+    size_t p1 = e.find(L'\x1F');
+    if (p1 == std::wstring::npos) return false;
+    size_t p2 = e.find(L'\x1F', p1 + 1);
+    f.name = e.substr(0, p1);
+    f.rule = e.substr(p1 + 1, (p2 == std::wstring::npos ? e.size() : p2) - (p1 + 1));
+    f.width = 14;
+    if (p2 != std::wstring::npos) {
+        int w = _wtoi(e.c_str() + p2 + 1);
+        if (w >= 4 && w <= 120) f.width = w;
+    }
+    return !f.name.empty() && !f.rule.empty();
+}
+
+constexpr const wchar_t* kExtractRuleHint =
+    L"Rule examples:\n"
+    L"  FunctionID            text of the first <FunctionID>…</FunctionID>\n"
+    L"  Log@Severity         value of Severity on the first <Log …> tag\n"
+    L"  @DeviceID              value of the first DeviceID=\"…\" on any tag\n"
+    L"  re:temp=(\\d+)         regex — the first capture group (any log format)";
+}  // namespace
+
+void MainWindow::LoadExtractFields() {
+    extractFields_.clear();
+    for (const std::wstring& e : ReadMultiSz(L"ExtractFields")) {
+        ExtractField f;
+        if (ParseExtractField(e, f)) extractFields_.push_back(std::move(f));
+    }
+}
+
+void MainWindow::SaveExtractFields() {
+    std::vector<std::wstring> v;
+    for (const ExtractField& f : extractFields_) v.push_back(SerializeExtractField(f));
+    WriteMultiSz(L"ExtractFields", v);
+}
+
+void MainWindow::RefreshExtractTab() {
+    if (!results_) return;
+    results_->clearExtract();
+    for (size_t i = 0; i < extractFields_.size(); ++i) {
+        const ExtractField& f = extractFields_[i];
+        results_->addExtract(f.name + L"  \x2014  " + f.rule, (int)i);
+    }
+}
+
+void MainWindow::ApplyExtractFields(bool save) {
+    extractors_.clear();
+    extractors_.resize(extractFields_.size());
+    for (size_t i = 0; i < extractFields_.size(); ++i)
+        extractors_[i].compile(extractFields_[i]);
+    extractCache_.clear();
+    extractCacheOk_.clear();
+    if (view_) {
+        std::vector<LogView::ExtractCol> cols;
+        for (const ExtractField& f : extractFields_)
+            cols.push_back(LogView::ExtractCol{f.name, f.width});
+        view_->SetExtractColumns(std::move(cols));
+    }
+    RefreshExtractTab();
+    if (save) SaveExtractFields();
+}
+
+std::wstring MainWindow::ExtractCell(uint32_t lineIdx, size_t f) {
+    size_t n = extractFields_.size();
+    if (f >= n || lineIdx >= model_.lineCount() || extractors_.size() != n) return {};
+    size_t need = model_.lineCount() * n;
+    if (extractCache_.size() < need) {
+        extractCache_.resize(need);
+        extractCacheOk_.resize(need, 0);
+    }
+    size_t idx = (size_t)lineIdx * n + f;
+    if (!extractCacheOk_[idx]) {
+        extractCacheOk_[idx] = 1;
+        extractCache_[idx] =
+            draw::Widen(extractors_[f].extract(model_.msg(model_.line(lineIdx))));
+    }
+    return extractCache_[idx];
+}
+
+void MainWindow::AddExtractField() {
+    std::wstring name, rule;
+    if (!PromptTwoFields(hinst_, hwnd_, theme_, L"Add extraction field", L"Column label",
+                         L"Rule  (what to pull out of each line)", kExtractRuleHint, name, rule))
+        return;
+    if (name.empty() || rule.empty()) return;
+    extractFields_.push_back(ExtractField{name, rule, 14});
+    ApplyExtractFields(/*save=*/true);
+    if (results_) results_->setActiveTab(5);
+    if (status_)
+        status_->setText(L"Extraction column added — values show at the right of the log");
+}
+
+void MainWindow::EditExtractField(int index) {
+    if (index < 0 || index >= (int)extractFields_.size()) return;
+    ExtractField& f = extractFields_[index];
+    std::wstring name = f.name, rule = f.rule;
+    if (!PromptTwoFields(hinst_, hwnd_, theme_, L"Edit extraction field", L"Column label",
+                         L"Rule  (what to pull out of each line)", kExtractRuleHint, name, rule))
+        return;
+    if (name.empty() || rule.empty()) return;
+    f.name = name;
+    f.rule = rule;
+    ApplyExtractFields(/*save=*/true);
+}
+
+// Presets: one MULTI_SZ entry per preset in "ExtractPresets" — the preset name,
+// then each field as \x1E name \x1F rule \x1F width.
+void MainWindow::SaveExtractPreset() {
+    if (extractFields_.empty()) {
+        if (status_) status_->setText(L"Define at least one extraction field first");
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    std::wstring name, unused;
+    if (!PromptTwoFields(hinst_, hwnd_, theme_, L"Save extraction preset", L"Preset name",
+                         L"(fields saved: current Extract list)", L"", name, unused))
+        return;
+    if (name.empty()) return;
+    std::wstring entry = name;
+    for (const ExtractField& f : extractFields_) entry += L'\x1E' + SerializeExtractField(f);
+
+    std::vector<std::wstring> entries = ReadMultiSz(L"ExtractPresets");
+    bool replaced = false;
+    for (std::wstring& e : entries) {
+        std::wstring en = e.substr(0, e.find(L'\x1E'));
+        if (_wcsicmp(en.c_str(), name.c_str()) == 0) {
+            e = entry;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced) entries.push_back(entry);
+    WriteMultiSz(L"ExtractPresets", entries);
+    if (status_) status_->setText(L"Extraction preset saved: " + name);
+}
+
+void MainWindow::ShowExtractPresetMenu(int x, int y) {
+    std::vector<std::wstring> entries = ReadMultiSz(L"ExtractPresets");
+    struct Preset { std::wstring name; std::vector<ExtractField> fields; };
+    std::vector<Preset> presets;
+    for (const std::wstring& e : entries) {
+        Preset p;
+        size_t rec = e.find(L'\x1E');
+        p.name = e.substr(0, rec);
+        while (rec != std::wstring::npos) {
+            size_t start = rec + 1;
+            rec = e.find(L'\x1E', start);
+            ExtractField f;
+            if (ParseExtractField(
+                    e.substr(start, (rec == std::wstring::npos ? e.size() : rec) - start), f))
+                p.fields.push_back(std::move(f));
+        }
+        if (!p.name.empty() && !p.fields.empty()) presets.push_back(std::move(p));
+    }
+
+    HMENU m = CreatePopupMenu();
+    for (size_t i = 0; i < presets.size(); ++i)
+        AppendMenuW(m, MF_STRING, 100 + (UINT)i, presets[i].name.c_str());
+    if (presets.empty())
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"(no presets yet — use Save preset…)");
+    else {
+        HMENU del = CreatePopupMenu();
+        for (size_t i = 0; i < presets.size(); ++i)
+            AppendMenuW(del, MF_STRING, 200 + (UINT)i, presets[i].name.c_str());
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)del, L"Delete preset");
+    }
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, x, y, 0, hwnd_,
+                                  nullptr);
+    DestroyMenu(m);
+    if (cmd >= 200 && cmd < 200 + (int)presets.size()) {
+        entries.erase(entries.begin() + (cmd - 200));
+        WriteMultiSz(L"ExtractPresets", entries);
+    } else if (cmd >= 100 && cmd < 100 + (int)presets.size()) {
+        extractFields_ = presets[cmd - 100].fields;
+        ApplyExtractFields(/*save=*/true);
+        if (status_)
+            status_->setText(L"Extraction preset loaded: " + presets[cmd - 100].name);
+    }
+}
+
 // ---- bookmarks --------------------------------------------------------------
 
 void MainWindow::JoinBmThread() {
@@ -2495,7 +2840,18 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
     const Annotation* ann = AnnotationForRow(visRow);
     std::string annId = ann ? ann->id : std::string();  // copy: the store may move
 
-    enum { C_ADD = 1, C_EDIT, C_REMOVE };
+    const LogLine& l = model_.line(model_.visible()[visRow]);
+    uint32_t threadId = l.threadId;
+    uint32_t srcId = l.srcFileId;
+    std::wstring thName = draw::Widen(model_.threadName(threadId));
+
+    // Elide a long channel name so the menu stays sane.
+    auto elide = [](std::wstring s) {
+        if (s.size() > 48) s = s.substr(0, 22) + L"\x2026" + s.substr(s.size() - 24);
+        return s;
+    };
+
+    enum { C_ADD = 1, C_EDIT, C_REMOVE, C_HIDE_THREAD, C_ONLY_THREAD, C_HIDE_SOURCE };
     HMENU m = CreatePopupMenu();
     if (ann) {
         AppendMenuW(m, MF_STRING, C_EDIT, L"Edit note…");
@@ -2503,13 +2859,49 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
     } else {
         AppendMenuW(m, MF_STRING, C_ADD, L"Add note…");
     }
+    // Quick thread filtering right from the line — no hunting through the
+    // THREADS list for the id. "Show only" narrows to just this channel.
+    if (!thName.empty()) {
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(m, MF_STRING, C_HIDE_THREAD,
+                    (L"Hide thread “" + elide(thName) + L"”").c_str());
+        AppendMenuW(m, MF_STRING, C_ONLY_THREAD,
+                    (L"Show only thread “" + elide(thName) + L"”").c_str());
+    }
+    if (model_.merged() && srcId < model_.sources().size()) {
+        std::wstring srcName = draw::Widen(model_.sources()[srcId].name);
+        AppendMenuW(m, MF_STRING, C_HIDE_SOURCE,
+                    (L"Hide source “" + elide(srcName) + L"”").c_str());
+    }
     int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, 0, hwnd_,
                                   nullptr);
     DestroyMenu(m);
+    auto refilter = [this](const std::wstring& what) {
+        model_.applyFilter();
+        if (panel_) panel_->Refresh();
+        if (view_) view_->OnVisibleChanged();
+        lastMatchRow_ = -1;
+        if (status_)
+            status_->setText(what + L" — " + std::to_wstring(model_.visible().size()) +
+                             L" lines visible (re-check it in the panel to undo)");
+    };
     switch (cmd) {
         case C_ADD:    AddNote(visRow); break;
         case C_EDIT:   EditNote(annId); break;
         case C_REMOVE: RemoveNote(annId); break;
+        case C_HIDE_THREAD:
+            model_.setThreadVisible(threadId, false);
+            refilter(L"Thread hidden");
+            break;
+        case C_ONLY_THREAD:
+            for (uint32_t i = 0; i < (uint32_t)model_.threads().size(); ++i)
+                model_.setThreadVisible(i, i == threadId);
+            refilter(L"Showing one thread");
+            break;
+        case C_HIDE_SOURCE:
+            model_.setSourceVisible(srcId, false);
+            refilter(L"Source hidden");
+            break;
     }
 }
 

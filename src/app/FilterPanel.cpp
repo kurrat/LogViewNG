@@ -295,6 +295,15 @@ void FilterPanel::BuildFonts() {
     dividerH_ = S(14);
     cbSize_ = S(15);
     swSize_ = S(9);
+    topH_ = S(26);
+}
+
+void FilterPanel::setPanelCollapsed(bool c) {
+    if (panelCollapsed_ == c) return;
+    panelCollapsed_ = c;
+    hover_ = Hit{};
+    ClampScrolls();
+    InvalidateRect(container_, nullptr, FALSE);
 }
 
 LRESULT CALLBACK FilterPanel::WndProcThunk(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
@@ -414,7 +423,8 @@ LRESULT FilterPanel::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 GetCursorPos(&p);
                 ScreenToClient(container_, &p);
                 Hit h = HitTest(p.x, p.y);
-                if (h.type == Hit::Header || h.type == Hit::Row || h.type == Hit::Action) {
+                if (h.type == Hit::Header || h.type == Hit::Row || h.type == Hit::Action ||
+                    h.type == Hit::Collapse) {
                     SetCursor(LoadCursor(nullptr, IDC_HAND));
                     return TRUE;
                 }
@@ -438,6 +448,12 @@ FilterPanel::Geom FilterPanel::geom() const {
     GetClientRect(container_, &rc);
     int W = rc.right, H = rc.bottom;
     Geom g;
+    if (panelCollapsed_) {  // rail mode: nothing but the expand strip
+        g.topStrip = rc;
+        g.collapseBtn = rc;
+        for (int s = 0; s < SEC_COUNT; ++s) g.shown[s] = false;
+        return g;
+    }
     g.shown[SEC_SOURCES] = !model_.sources().empty();  // shown once any log is loaded (so
                                                        // "+ Add" is reachable); hidden only when
                                                        // nothing is open
@@ -446,7 +462,9 @@ FilterPanel::Geom FilterPanel::geom() const {
     for (int s = 0; s < SEC_COUNT; ++s)
         g.contentH[s] = collapsed_[s] ? 0 : SectionCount(s) * rowH_;
 
-    int y = 0;
+    g.topStrip = {0, 0, W, topH_};
+    g.collapseBtn = {W - topH_, 0, W, topH_};
+    int y = topH_;
     // SOURCES: compact at the top, auto-height up to a cap, then its own scroll.
     if (g.shown[SEC_SOURCES]) {
         g.header[SEC_SOURCES] = {0, y, W, y + headerH_};
@@ -509,6 +527,44 @@ void FilterPanel::Paint(HDC hdc) {
     SetBkMode(hdc, TRANSPARENT);
 
     Geom g = geom();
+
+    if (panelCollapsed_) {
+        // Rail: an expand chevron at the top + the label stacked vertically so the
+        // strip explains itself. The whole rail is one click target.
+        bool hov = hover_.type == Hit::Collapse;
+        RECT ch{0, S(4), W, S(4) + S(20)};
+        DrawGlyph(hdc, iconFont_, ch, L'' /*ChevronRight*/,
+                  CR(hov ? theme_.chromeText : theme_.muted));
+        HGDIOBJ of = SelectObject(hdc, titleFont_);
+        SetTextColor(hdc, CR(theme_.faint));
+        const wchar_t* label = L"FILTERS";
+        int ly = S(34);
+        for (const wchar_t* p = label; *p; ++p, ly += S(14)) {
+            RECT lr{0, ly, W, ly + S(14)};
+            DrawTextW(hdc, p, 1, &lr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        }
+        SelectObject(hdc, of);
+        HPEN bp2 = CreatePen(PS_SOLID, 1, CR(theme_.border));
+        HGDIOBJ o2 = SelectObject(hdc, bp2);
+        MoveToEx(hdc, W - 1, 0, nullptr);
+        LineTo(hdc, W - 1, H);
+        SelectObject(hdc, o2);
+        DeleteObject(bp2);
+        return;
+    }
+
+    // Top strip: FILTERS title + the panel-collapse chevron.
+    {
+        HGDIOBJ of = SelectObject(hdc, titleFont_);
+        SetTextColor(hdc, CR(theme_.faint));
+        RECT tr{S(10), g.topStrip.top, g.topStrip.right - topH_, g.topStrip.bottom};
+        DrawTextW(hdc, L"FILTERS", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(hdc, of);
+        bool hov = hover_.type == Hit::Collapse;
+        DrawGlyph(hdc, iconFont_, g.collapseBtn, L'' /*ChevronLeft*/,
+                  CR(hov ? theme_.chromeText : theme_.muted));
+    }
+
     for (int s = 0; s < SEC_COUNT; ++s) {
         if (!g.shown[s]) continue;
         PaintHeader(hdc, s, g.header[s]);
@@ -723,6 +779,15 @@ FilterPanel::Hit FilterPanel::HitTest(int x, int y) const {
     Geom g = geom();
     POINT p{x, y};
 
+    if (panelCollapsed_) {  // the whole rail is the expand target
+        h.type = Hit::Collapse;
+        return h;
+    }
+    if (PtInRect(&g.collapseBtn, p)) {
+        h.type = Hit::Collapse;
+        return h;
+    }
+
     for (int s = 0; s < SEC_COUNT; ++s) {
         if (!g.shown[s] || collapsed_[s]) continue;
         RECT thumb;
@@ -778,6 +843,9 @@ FilterPanel::Hit FilterPanel::HitTest(int x, int y) const {
 
 void FilterPanel::OnClick(const Hit& h) {
     switch (h.type) {
+        case Hit::Collapse:
+            if (onToggleCollapse) onToggleCollapse();
+            break;
         case Hit::Header:
             collapsed_[h.section] = !collapsed_[h.section];
             ClampScrolls();

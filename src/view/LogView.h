@@ -136,6 +136,20 @@ public:
     // Scroll so `row` is the first row on screen (top-aligned); clamps to range.
     void ScrollToTopRow(int row);
 
+    // ---- Data-extraction columns (Extract tab) --------------------------
+    // Extra fixed columns pinned to the right edge of the canvas, one per
+    // extraction field, with a labeled header band across the top. Values come
+    // from the host per (line index, field) via extractValue (the host caches
+    // them). Column widths are drag-resizable at their left edge; the host
+    // persists the new width via onExtractColResized. Empty vector = off.
+    struct ExtractCol {
+        std::wstring label;
+        int widthChars = 14;
+    };
+    void SetExtractColumns(std::vector<ExtractCol> cols);
+    std::function<std::wstring(uint32_t lineIdx, size_t col)> extractValue;
+    std::function<void(size_t col, int widthChars)> onExtractColResized;
+
     // Prepend line# / thread / timestamp to copied lines.
     void SetCopyMeta(bool on) { copyMeta_ = on; }
 
@@ -169,6 +183,9 @@ private:
     void OnMouseWheel(int delta);
     void DrawScrollbars();          // owner-drawn two-tone track + accent thumb
     void DrawMinimap();             // severity ruler (red=error/exception, amber=warning)
+    void DrawExtractPanel();        // right-pinned extraction columns + header band
+    float extColX(size_t i) const;  // left x (px) of extraction column i
+    int ExtractBoundaryAt(int x, int y) const;  // draggable column edge near x, or -1
     void EnsureSeverity();          // (lazily) classify each line's severity for the ruler
     void MinimapJumpTo(int y);      // scroll so the ruler position at y is centered
     bool OnScrollbarDown(int x, int y);  // true if the press hit a scrollbar
@@ -253,6 +270,14 @@ private:
 
     // Layout (px), computed in OnModelChanged.
     float gutterBarW_ = 0;  // per-source color bar width when merged (else 0)
+    // Extraction columns: total panel width + header band height (both 0 when
+    // no fields are defined). Recomputed in UpdateScrollBars from extCols_.
+    std::vector<ExtractCol> extCols_;
+    float extW_ = 0;
+    float hdrH_ = 0;
+    int extDragCol_ = -1;   // column whose left edge is being dragged (sbDrag_ == 4)
+    int extDragX_ = 0;      // mouse x at drag start
+    int extDragW_ = 0;      // widthChars at drag start
     float xLineNo_ = 0, wLineNo_ = 0;
     float xThread_ = 0, wThread_ = 0;
     int threadCells_ = 6;  // chars that fit in the thread column (for mid-elide)

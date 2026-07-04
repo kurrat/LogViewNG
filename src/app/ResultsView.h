@@ -1,10 +1,12 @@
-// Collapsible search-results area: a header with three tabs ("Files" /
-// "Line matches" / "Bookmarks") + a collapse chevron, over owner-drawn list
-// boxes (only the active tab's list is shown). The header is GDI-drawn from the
-// Theme; the lists are native LISTBOXes with LBS_OWNERDRAWFIXED so we draw their
-// rows in theme colors while keeping native (theme-able) scrolling for free.
-// The Bookmarks tab adds a thin action strip (Add/Restore/… buttons) above its
-// list and draws a per-row availability dot.
+// Collapsible search-results area: a header with six tabs ("Files" /
+// "Line matches" / "Bookmarks" / "Detail" / "Notes" / "Extract") + a collapse
+// chevron, over owner-drawn list boxes (only the active tab's list is shown).
+// The header is GDI-drawn from the Theme; the lists are native LISTBOXes with
+// LBS_OWNERDRAWFIXED so we draw their rows in theme colors while keeping native
+// (theme-able) scrolling for free. When docked right and too narrow for the tab
+// row, the tabs stack vertically so none are clipped. The Bookmarks and Extract
+// tabs add a thin action strip (Add/Restore/… buttons) above their lists;
+// Bookmarks also draws a per-row availability dot.
 #pragma once
 
 #include <windows.h>
@@ -55,10 +57,14 @@ class ResultsView {
     void addBookmark(const std::wstring& text, int data, BmAvail avail);
     int selectedBookmarkData() const;  // store index of the selected row, or -1
 
+    // Extract tab: the list of defined extraction fields ("name — rule").
+    void clearExtract();
+    void addExtract(const std::wstring& text, int data);
+
     // Detail tab: stream RTF bytes (built by BuildRtf) into the RichEdit.
     void setDetail(const std::string& rtf);
 
-    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes
+    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract
     void expand();               // un-collapse (host re-lays out via collapsed())
     void setCollapsed(bool c);   // restore persisted collapse state (host lays out via collapsed())
     void setDockRight(bool r);   // reflect the host's dock mode in the header glyph
@@ -81,6 +87,14 @@ class ResultsView {
     std::function<void()> onClearBookmarks;
     std::function<void()> onPruneBookmarks;
     std::function<void()> onRefreshBookmarks;
+
+    // Extract tab actions (host owns the field list + presets).
+    std::function<void()> onAddExtract;
+    std::function<void(int data)> onEditExtract;
+    std::function<void(int data)> onRemoveExtract;
+    std::function<void(int screenX, int screenY)> onExtractPresetMenu;
+    std::function<void()> onSaveExtractPreset;
+    std::function<void()> onClearExtract;
 
  private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
@@ -106,16 +120,26 @@ class ResultsView {
     void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    void HeaderRects(HDC hdc, RECT tabs[5], RECT& dock, RECT& collapse) const;
+    static constexpr int kTabs = 6;
+    void TabLabels(std::wstring labels[kTabs]) const;  // tab captions incl. live counts
+    void HeaderRects(HDC hdc, RECT tabs[kTabs], RECT& dock, RECT& collapse) const;
+    // Right dock can get too narrow for the tab row; the tabs then stack as
+    // full-width rows under the (buttons-only) header so none are cut off.
+    bool tabsVertical() const;
+    int bandHeight() const;  // header row + the stacked tabs when vertical
     void OnHeaderClick(int x, int y);
     int itemData(HWND lb, int sel) const;
 
-    // Bookmarks action strip.
+    // Action strips: bookmarks (tab 2) and extract (tab 5) each show a thin
+    // button row above their list; ActionRects lays out whichever is active.
     enum BmAction { BA_ADD, BA_RESTORE, BA_EDIT, BA_REMOVE, BA_REFRESH, BA_PRUNE, BA_CLEAR, BA_COUNT };
-    int actionStripHeight() const;                   // 0 unless the bookmarks tab is active
+    enum ExAction { EA_ADD, EA_EDIT, EA_REMOVE, EA_PRESETS, EA_SAVE, EA_CLEAR, EA_COUNT };
+    int actionStripHeight() const;                   // 0 unless an action tab is active
     int ActionRects(HDC hdc, RECT out[BA_COUNT]) const;  // returns count laid out
     void OnActionClick(int x, int y);
     void FireAction(int action);
+    void FireExtractAction(int action);
+    int selectedExtractData() const;
 
     const Theme& theme_;
     HWND container_ = nullptr;
@@ -123,6 +147,7 @@ class ResultsView {
     HWND linesLB_ = nullptr;
     HWND bmLB_ = nullptr;
     HWND notesLB_ = nullptr;
+    HWND extractLB_ = nullptr;  // Extract tab: defined extraction fields
     HWND detailRE_ = nullptr;  // RichEdit for the Detail tab
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;

@@ -24,6 +24,7 @@ constexpr int IDC_LINES = 2;
 constexpr int IDC_BMARKS = 3;
 constexpr int IDC_DETAIL = 4;
 constexpr int IDC_NOTES = 5;
+constexpr int IDC_EXTRACT = 6;
 // Segoe MDL2 dock glyphs (\uXXXX escapes per CLAUDE.md so Edit doesn't strip them).
 constexpr wchar_t GL_DOCK_RIGHT = L'';   // DockRight  (shown while bottom-docked)
 constexpr wchar_t GL_DOCK_BOTTOM = L'';  // DockBottom (shown while right-docked)
@@ -43,6 +44,8 @@ COLORREF AvailColor(BmAvail a, const Theme& th) {
 
 const wchar_t* kActionLabels[] = {L"+ Add", L"Restore", L"Edit",
                                   L"Remove", L"Refresh", L"Prune", L"Clear"};
+const wchar_t* kExtractLabels[] = {L"+ Add field", L"Edit", L"Remove",
+                                   L"Presets \x25BE", L"Save preset\x2026", L"Clear"};
 
 // Brighten a dark authored color so it stays legible on the dark list background
 // — same rule as the canvas (LogView::adaptFg) and the Detail tab.
@@ -145,6 +148,8 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
                             (HMENU)(INT_PTR)IDC_BMARKS, hinst, nullptr);
     notesLB_ = CreateWindowExW(0, L"LISTBOX", L"", st, 0, 0, 10, 10, container_,
                                (HMENU)(INT_PTR)IDC_NOTES, hinst, nullptr);
+    extractLB_ = CreateWindowExW(0, L"LISTBOX", L"", st, 0, 0, 10, 10, container_,
+                                 (HMENU)(INT_PTR)IDC_EXTRACT, hinst, nullptr);
     SetWindowSubclass(notesLB_, &ResultsView::lbSubclassThunk, IDC_NOTES, (DWORD_PTR)this);
     // Find-result lists get copy-to-clipboard (Ctrl+C / right-click menu).
     SetWindowSubclass(filesLB_, &ResultsView::copyLbSubclassThunk, IDC_FILES, (DWORD_PTR)this);
@@ -153,6 +158,7 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     SendMessageW(linesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(bmLB_, WM_SETFONT, (WPARAM)tabFont_, TRUE);
     SendMessageW(notesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
+    SendMessageW(extractLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
 
     // Detail tab: a read-only RichEdit. No ES_AUTOHSCROLL -> it word-wraps long
     // lines to the control width; colors arrive baked into the streamed RTF.
@@ -196,10 +202,12 @@ void ResultsView::OnDpiChanged(int dpi) {
     SendMessageW(linesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(bmLB_, WM_SETFONT, (WPARAM)tabFont_, TRUE);
     SendMessageW(notesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
+    SendMessageW(extractLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(filesLB_, LB_SETITEMHEIGHT, 0, S(18));
     SendMessageW(linesLB_, LB_SETITEMHEIGHT, 0, S(18));
     SendMessageW(bmLB_, LB_SETITEMHEIGHT, 0, S(40));
     SendMessageW(notesLB_, LB_SETITEMHEIGHT, 0, S(18));
+    SendMessageW(extractLB_, LB_SETITEMHEIGHT, 0, S(18));
     Layout();
     InvalidateRect(container_, nullptr, TRUE);
 }
@@ -231,7 +239,7 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             HDC hdc = BeginPaint(container_, &ps);
             RECT rc;
             GetClientRect(container_, &rc);
-            int bandH = headerH_ + actionStripHeight();
+            int bandH = bandHeight() + actionStripHeight();
             HDC mem = CreateCompatibleDC(hdc);
             HBITMAP bmp = CreateCompatibleBitmap(hdc, rc.right, bandH);
             HGDIOBJ ob = SelectObject(mem, bmp);
@@ -272,14 +280,18 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 int sel = (int)SendMessageW(bmLB_, LB_GETCURSEL, 0, 0);
                 bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
                 if (sel != LB_ERR && onRestoreBookmark) onRestoreBookmark(itemData(bmLB_, sel), ctrl);
+            } else if (id == IDC_EXTRACT && code == LBN_DBLCLK) {
+                int sel = (int)SendMessageW(extractLB_, LB_GETCURSEL, 0, 0);
+                if (sel != LB_ERR && onEditExtract) onEditExtract(itemData(extractLB_, sel));
             }
             return 0;
         }
         case WM_LBUTTONDOWN: {
             int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
-            if (y < headerH_) {
+            int band = bandHeight();
+            if (y < band) {
                 OnHeaderClick(x, y);
-            } else if (activeTab_ == 2 && !collapsed_ && y < headerH_ + actionH_) {
+            } else if (actionStripHeight() > 0 && y < band + actionH_) {
                 OnActionClick(x, y);
             }
             return 0;
@@ -293,16 +305,17 @@ LRESULT ResultsView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             }
             int ht = -1, ha = -1;
             bool hd = false, hc = false;
-            if (y < headerH_) {
+            int band = bandHeight();
+            if (y < band) {
                 HDC dc = GetDC(container_);
-                RECT tabs[5], db, cb;
+                RECT tabs[kTabs], db, cb;
                 HeaderRects(dc, tabs, db, cb);
                 ReleaseDC(container_, dc);
-                for (int i = 0; i < 5; ++i)
+                for (int i = 0; i < kTabs; ++i)
                     if (PtInRect(&tabs[i], POINT{x, y})) ht = i;
                 hd = PtInRect(&db, POINT{x, y});
                 hc = PtInRect(&cb, POINT{x, y});
-            } else if (activeTab_ == 2 && !collapsed_ && y < headerH_ + actionH_) {
+            } else if (actionStripHeight() > 0 && y < band + actionH_) {
                 HDC dc = GetDC(container_);
                 RECT acts[BA_COUNT];
                 int n = ActionRects(dc, acts);
@@ -499,20 +512,21 @@ void ResultsView::CopyList(HWND lb, bool selectedOnly) const {
 }
 
 int ResultsView::actionStripHeight() const {
-    return (activeTab_ == 2 && !collapsed_) ? actionH_ : 0;
+    return ((activeTab_ == 2 || activeTab_ == 5) && !collapsed_) ? actionH_ : 0;
 }
 
 void ResultsView::Layout() {
     RECT rc;
     GetClientRect(container_, &rc);
     int W = rc.right, H = rc.bottom;
-    int top = headerH_;
+    int top = bandHeight();
     int lh = (H > top) ? H - top : 0;
     MoveWindow(filesLB_, 0, top, W, lh, TRUE);
     MoveWindow(linesLB_, 0, top, W, lh, TRUE);
-    int bmTop = headerH_ + actionH_;
+    int bmTop = top + actionH_;
     int bmH = (H > bmTop) ? H - bmTop : 0;
     MoveWindow(bmLB_, 0, bmTop, W, bmH, TRUE);
+    MoveWindow(extractLB_, 0, bmTop, W, bmH, TRUE);  // extract also sits under its strip
     MoveWindow(notesLB_, 0, top, W, lh, TRUE);
     MoveWindow(detailRE_, 0, top, W, lh, TRUE);
     bool showFiles = !collapsed_ && activeTab_ == 0;
@@ -520,62 +534,108 @@ void ResultsView::Layout() {
     bool showBm = !collapsed_ && activeTab_ == 2;
     bool showDetail = !collapsed_ && activeTab_ == 3;
     bool showNotes = !collapsed_ && activeTab_ == 4;
+    bool showExtract = !collapsed_ && activeTab_ == 5;
     ShowWindow(filesLB_, showFiles ? SW_SHOW : SW_HIDE);
     ShowWindow(linesLB_, showLines ? SW_SHOW : SW_HIDE);
     ShowWindow(bmLB_, showBm ? SW_SHOW : SW_HIDE);
     ShowWindow(detailRE_, showDetail ? SW_SHOW : SW_HIDE);
     ShowWindow(notesLB_, showNotes ? SW_SHOW : SW_HIDE);
+    ShowWindow(extractLB_, showExtract ? SW_SHOW : SW_HIDE);
 }
 
-void ResultsView::HeaderRects(HDC hdc, RECT tabs[5], RECT& dock, RECT& collapse) const {
+void ResultsView::TabLabels(std::wstring labels[kTabs]) const {
     int fcount = (int)SendMessageW(filesLB_, LB_GETCOUNT, 0, 0);
     int lcount = (int)SendMessageW(linesLB_, LB_GETCOUNT, 0, 0);
     int bcount = (int)SendMessageW(bmLB_, LB_GETCOUNT, 0, 0);
     int ncount = (int)SendMessageW(notesLB_, LB_GETCOUNT, 0, 0);
-    std::wstring labels[5] = {
-        L"Files  " + std::to_wstring(fcount),
-        L"Line matches  " + std::to_wstring(lcount),
-        L"Bookmarks  " + std::to_wstring(bcount),
-        L"Detail",
-        L"Notes  " + std::to_wstring(ncount),
-    };
+    int xcount = (int)SendMessageW(extractLB_, LB_GETCOUNT, 0, 0);
+    labels[0] = L"Files  " + std::to_wstring(fcount);
+    labels[1] = L"Line matches  " + std::to_wstring(lcount);
+    labels[2] = L"Bookmarks  " + std::to_wstring(bcount);
+    labels[3] = L"Detail";
+    labels[4] = L"Notes  " + std::to_wstring(ncount);
+    labels[5] = L"Extract  " + std::to_wstring(xcount);
+}
+
+// Whether the tab row would overflow the panel width (only possible in the
+// right dock, whose width the user can drag quite narrow). The tabs then stack
+// vertically so every tab stays reachable instead of being clipped.
+bool ResultsView::tabsVertical() const {
+    if (!dockRight_ || collapsed_) return false;
+    RECT rc;
+    GetClientRect(container_, &rc);
+    std::wstring labels[kTabs];
+    TabLabels(labels);
+    HDC dc = GetDC(container_);
+    HGDIOBJ of = SelectObject(dc, tabFont_);
+    int pad = S(12), gap = S(6), x = S(4);
+    for (int i = 0; i < kTabs; ++i) {
+        SIZE sz{};
+        GetTextExtentPoint32W(dc, labels[i].c_str(), (int)labels[i].size(), &sz);
+        x += pad + sz.cx + pad + gap;
+    }
+    SelectObject(dc, of);
+    ReleaseDC(container_, dc);
+    return x + 2 * S(28) + S(8) > rc.right;  // + the dock/collapse buttons
+}
+
+int ResultsView::bandHeight() const {
+    return headerH_ + (tabsVertical() ? kTabs * S(26) : 0);
+}
+
+void ResultsView::HeaderRects(HDC hdc, RECT tabs[kTabs], RECT& dock, RECT& collapse) const {
+    std::wstring labels[kTabs];
+    TabLabels(labels);
+    RECT rc;
+    GetClientRect(container_, &rc);
+    int cb = S(28);
+    collapse = RECT{rc.right - cb - S(4), 0, rc.right - S(4), headerH_};
+    dock = RECT{collapse.left - cb, 0, collapse.left, headerH_};  // sits just left of the chevron
+    if (tabsVertical()) {
+        // Stacked rows under the (buttons-only) header line.
+        int rh = S(26);
+        for (int i = 0; i < kTabs; ++i)
+            tabs[i] = RECT{0, headerH_ + i * rh, rc.right, headerH_ + (i + 1) * rh};
+        return;
+    }
     HGDIOBJ of = SelectObject(hdc, tabFont_);
     int pad = S(12), gap = S(6);
     int x = S(4);
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < kTabs; ++i) {
         SIZE sz{};
         GetTextExtentPoint32W(hdc, labels[i].c_str(), (int)labels[i].size(), &sz);
         tabs[i] = RECT{x, 0, x + pad + sz.cx + pad, headerH_};
         x = tabs[i].right + gap;
     }
     SelectObject(hdc, of);
-    RECT rc;
-    GetClientRect(container_, &rc);
-    int cb = S(28);
-    collapse = RECT{rc.right - cb - S(4), 0, rc.right - S(4), headerH_};
-    dock = RECT{collapse.left - cb, 0, collapse.left, headerH_};  // sits just left of the chevron
 }
 
 int ResultsView::ActionRects(HDC hdc, RECT out[BA_COUNT]) const {
+    // Which strip is active: bookmark actions (tab 2) or extract actions (tab 5).
+    const wchar_t* const* labels = (activeTab_ == 5) ? kExtractLabels : kActionLabels;
+    int count = (activeTab_ == 5) ? (int)EA_COUNT : (int)BA_COUNT;
     HGDIOBJ of = SelectObject(hdc, tabFont_);
     int pad = S(9), gap = S(4);
     int x = S(8);
-    int y0 = headerH_ + S(3), y1 = headerH_ + actionH_ - S(3);
-    for (int i = 0; i < BA_COUNT; ++i) {
+    int band = bandHeight();
+    int y0 = band + S(3), y1 = band + actionH_ - S(3);
+    for (int i = 0; i < count; ++i) {
         SIZE sz{};
-        GetTextExtentPoint32W(hdc, kActionLabels[i], lstrlenW(kActionLabels[i]), &sz);
+        GetTextExtentPoint32W(hdc, labels[i], lstrlenW(labels[i]), &sz);
         out[i] = RECT{x, y0, x + pad + sz.cx + pad, y1};
         x = out[i].right + gap;
     }
     SelectObject(hdc, of);
-    return BA_COUNT;
+    return count;
 }
 
 void ResultsView::Paint(HDC hdc) {
     RECT rc;
     GetClientRect(container_, &rc);
     int W = rc.right;
-    RECT hb{0, 0, W, headerH_};
+    bool vert = tabsVertical();
+    int bandH = bandHeight();
+    RECT hb{0, 0, W, bandH};
     HBRUSH bg = CreateSolidBrush(CR(theme_.chromeSoft));
     FillRect(hdc, &hb, bg);
     DeleteObject(bg);
@@ -584,33 +644,47 @@ void ResultsView::Paint(HDC hdc) {
     HGDIOBJ op = SelectObject(hdc, border);
     MoveToEx(hdc, 0, 0, nullptr);
     LineTo(hdc, W, 0);
-    MoveToEx(hdc, 0, headerH_ - 1, nullptr);
-    LineTo(hdc, W, headerH_ - 1);
+    MoveToEx(hdc, 0, bandH - 1, nullptr);
+    LineTo(hdc, W, bandH - 1);
     SelectObject(hdc, op);
     DeleteObject(border);
 
     SetBkMode(hdc, TRANSPARENT);
-    RECT tabs[5], db, cb;
+    RECT tabs[kTabs], db, cb;
     HeaderRects(hdc, tabs, db, cb);
 
-    static const wchar_t* kNames[5] = {L"Files  ", L"Line matches  ", L"Bookmarks  ", L"Detail",
-                                       L"Notes  "};
-    int counts[5] = {
-        (int)SendMessageW(filesLB_, LB_GETCOUNT, 0, 0),
-        (int)SendMessageW(linesLB_, LB_GETCOUNT, 0, 0),
-        (int)SendMessageW(bmLB_, LB_GETCOUNT, 0, 0),
-        -1,  // Detail has no count
-        (int)SendMessageW(notesLB_, LB_GETCOUNT, 0, 0),
-    };
-    for (int i = 0; i < 5; ++i) {
+    std::wstring labels[kTabs];
+    TabLabels(labels);
+    for (int i = 0; i < kTabs; ++i) {
         bool active = (activeTab_ == i) && !collapsed_;
         bool hov = (hoverTab_ == i);
         SelectObject(hdc, tabFont_);
+        if (vert) {
+            // Stacked row: hover fill, an accent bar at the left edge when
+            // active, label left-aligned.
+            if (hov && !active) {
+                HBRUSH hb2 = CreateSolidBrush(CR(theme_.hover));
+                RECT hr = tabs[i];
+                FillRect(hdc, &hr, hb2);
+                DeleteObject(hb2);
+            }
+            if (active) {
+                RECT bar{tabs[i].left, tabs[i].top + S(3), tabs[i].left + S(3),
+                         tabs[i].bottom - S(3)};
+                HBRUSH ab = CreateSolidBrush(CR(theme_.accent));
+                FillRect(hdc, &bar, ab);
+                DeleteObject(ab);
+            }
+            SetTextColor(hdc, active ? CR(theme_.chromeText) : CR(theme_.muted));
+            RECT rr = tabs[i];
+            rr.left += S(12);
+            DrawTextW(hdc, labels[i].c_str(), -1, &rr,
+                      DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+            continue;
+        }
         SetTextColor(hdc, active ? CR(theme_.chromeText) : CR(theme_.muted));
-        std::wstring label = std::wstring(kNames[i]);
-        if (counts[i] >= 0) label += std::to_wstring(counts[i]);
         RECT rr = tabs[i];
-        DrawTextW(hdc, label.c_str(), -1, &rr,
+        DrawTextW(hdc, labels[i].c_str(), -1, &rr,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         if (active || hov) {
             RECT u{tabs[i].left + S(8), headerH_ - S(2), tabs[i].right - S(8), headerH_};
@@ -640,12 +714,13 @@ void ResultsView::Paint(HDC hdc) {
 
     // Bookmarks action strip.
     if (actionStripHeight() > 0) {
-        RECT ab{0, headerH_, W, headerH_ + actionH_};
+        RECT ab{0, bandH, W, bandH + actionH_};
         HBRUSH abg = CreateSolidBrush(CR(theme_.chromeBg));
         FillRect(hdc, &ab, abg);
         DeleteObject(abg);
         RECT acts[BA_COUNT];
         int n = ActionRects(hdc, acts);
+        const wchar_t* const* labels = (activeTab_ == 5) ? kExtractLabels : kActionLabels;
         SelectObject(hdc, tabFont_);
         for (int i = 0; i < n; ++i) {
             bool hov = (hoverAction_ == i);
@@ -653,7 +728,7 @@ void ResultsView::Paint(HDC hdc) {
             else draw::FrameRound(hdc, acts[i], S(6), CR(theme_.borderStrong), 1);
             SetTextColor(hdc, CR(theme_.chromeText));
             RECT tr = acts[i];
-            DrawTextW(hdc, kActionLabels[i], -1, &tr,
+            DrawTextW(hdc, labels[i], -1, &tr,
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         }
     }
@@ -803,9 +878,9 @@ void ResultsView::DrawLineMatch(HDC hdc, const RECT& rc, int idx) {
 }
 
 void ResultsView::OnHeaderClick(int x, int y) {
-    if (y >= headerH_) return;
+    if (y >= bandHeight()) return;
     HDC dc = GetDC(container_);
-    RECT tabs[5], db, cb;
+    RECT tabs[kTabs], db, cb;
     HeaderRects(dc, tabs, db, cb);
     ReleaseDC(container_, dc);
     if (PtInRect(&db, POINT{x, y})) {
@@ -819,7 +894,7 @@ void ResultsView::OnHeaderClick(int x, int y) {
         if (onToggleCollapse) onToggleCollapse();  // host re-lays out (shrinks our band)
         return;
     }
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < kTabs; ++i)
         if (PtInRect(&tabs[i], POINT{x, y})) {
             setActiveTab(i);
             return;
@@ -833,7 +908,18 @@ void ResultsView::OnActionClick(int x, int y) {
     ReleaseDC(container_, dc);
     for (int i = 0; i < n; ++i)
         if (PtInRect(&acts[i], POINT{x, y})) {
-            FireAction(i);
+            if (activeTab_ == 5) {
+                // Preset menu wants a screen anchor under its button.
+                if (i == EA_PRESETS && onExtractPresetMenu) {
+                    POINT p{acts[i].left, acts[i].bottom + S(2)};
+                    ClientToScreen(container_, &p);
+                    onExtractPresetMenu(p.x, p.y);
+                } else {
+                    FireExtractAction(i);
+                }
+            } else {
+                FireAction(i);
+            }
             return;
         }
 }
@@ -863,6 +949,30 @@ void ResultsView::FireAction(int action) {
     }
 }
 
+int ResultsView::selectedExtractData() const {
+    int sel = (int)SendMessageW(extractLB_, LB_GETCURSEL, 0, 0);
+    if (sel == LB_ERR) return -1;
+    return itemData(extractLB_, sel);
+}
+
+void ResultsView::FireExtractAction(int action) {
+    switch (action) {
+        case EA_ADD:    if (onAddExtract) onAddExtract(); break;
+        case EA_EDIT: {
+            int d = selectedExtractData();
+            if (d >= 0 && onEditExtract) onEditExtract(d);
+            break;
+        }
+        case EA_REMOVE: {
+            int d = selectedExtractData();
+            if (d >= 0 && onRemoveExtract) onRemoveExtract(d);
+            break;
+        }
+        case EA_SAVE:   if (onSaveExtractPreset) onSaveExtractPreset(); break;
+        case EA_CLEAR:  if (onClearExtract) onClearExtract(); break;
+    }
+}
+
 void ResultsView::SetBounds(int x, int y, int w, int h) { MoveWindow(container_, x, y, w, h, TRUE); }
 
 void ResultsView::ApplyTheme(bool dark) {
@@ -872,6 +982,7 @@ void ResultsView::ApplyTheme(bool dark) {
     SetWindowTheme(linesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SetWindowTheme(bmLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SetWindowTheme(notesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    SetWindowTheme(extractLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SendMessageW(detailRE_, EM_SETBKGNDCOLOR, 0, (LPARAM)CR(theme_.chromeBg));
     InvalidateRect(detailRE_, nullptr, TRUE);
     InvalidateRect(container_, nullptr, TRUE);
@@ -879,6 +990,7 @@ void ResultsView::ApplyTheme(bool dark) {
     InvalidateRect(linesLB_, nullptr, TRUE);
     InvalidateRect(bmLB_, nullptr, TRUE);
     InvalidateRect(notesLB_, nullptr, TRUE);
+    InvalidateRect(extractLB_, nullptr, TRUE);
 }
 
 void ResultsView::clearFiles() {
@@ -920,6 +1032,17 @@ void ResultsView::clearNotes() {
 void ResultsView::addNote(const std::wstring& text, int data) {
     int idx = (int)SendMessageW(notesLB_, LB_ADDSTRING, 0, (LPARAM)text.c_str());
     SendMessageW(notesLB_, LB_SETITEMDATA, idx, (LPARAM)data);
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::clearExtract() {
+    SendMessageW(extractLB_, LB_RESETCONTENT, 0, 0);
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void ResultsView::addExtract(const std::wstring& text, int data) {
+    int idx = (int)SendMessageW(extractLB_, LB_ADDSTRING, 0, (LPARAM)text.c_str());
+    SendMessageW(extractLB_, LB_SETITEMDATA, idx, (LPARAM)data);
     InvalidateRect(container_, nullptr, FALSE);
 }
 

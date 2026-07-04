@@ -125,6 +125,7 @@ bool LogModel::passesFilter(const LogLine& l, bool tagFilterActive) const {
         }
         if (!anyVisible) return false;
     }
+    if (textFilter_ && !textFilter_(msg(l))) return false;
     return true;
 }
 

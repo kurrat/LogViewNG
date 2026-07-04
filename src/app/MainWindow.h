@@ -16,8 +16,10 @@
 
 #include "app/Annotations.h"
 #include "app/Bookmarks.h"
+#include "app/Extract.h"
 #include "app/FilterPanel.h"
 #include "app/GoToBar.h"
+#include "app/QueryBar.h"
 #include "app/ResultsView.h"
 #include "app/SourcePicker.h"
 #include "app/StatusBar.h"
@@ -91,6 +93,15 @@ private:
     void BuildSearcher();
     void OnFind(bool forward);
     void OnFindAll();
+    // Toolbar filter button: restrict the visible set to lines matching the
+    // current search (works with follow-tail — new matching lines keep
+    // appearing). Click again to show everything. ApplySearchFilter (re)applies
+    // unconditionally (the query builder's "Filter view" uses it directly).
+    void OnToggleSearchFilter();
+    void ApplySearchFilter();
+    void ClearSearchFilter();
+    // Advanced query builder band under the toolbar (toolbar button toggles it).
+    void ToggleQueryBuilder();
     std::wstring PlainPreview(std::string_view msg) const;
 
     // Find-all runs on a worker thread (see FindAllWorker) so a slow scan over
@@ -107,14 +118,14 @@ private:
         bool aborted = false;
     };
     void FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
-                       std::string query, SearchMode mode, bool cs, uint64_t gen);
+                       Searcher s, uint64_t gen);
 
     void OnDropFiles(HDROP hdrop);
     void OnFindInFiles();    // scans the current file's folder (or prompts if none)
     void OnFindInFolder();   // always prompts for a folder
     void StartScan(const std::wstring& folder);
     std::wstring PickFolder();
-    void ScanWorker(std::wstring root, std::string query, SearchMode mode, bool cs);
+    void ScanWorker(std::wstring root, Searcher s);
 
     // Multi-source merge.
     bool ReadSource(const std::wstring& path, std::string& data, bool& fromZip);
@@ -206,6 +217,18 @@ private:
     void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
     const Annotation* AnnotationForRow(int visRow) const;  // note on this line, or null
 
+    // Data extraction (Extract tab): named fields pulled from each line's inner
+    // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
+    void ApplyExtractFields(bool save);  // recompile rules + push columns + refresh tab
+    void RefreshExtractTab();
+    void SaveExtractFields();
+    void LoadExtractFields();
+    void AddExtractField();
+    void EditExtractField(int index);
+    void ShowExtractPresetMenu(int screenX, int screenY);
+    void SaveExtractPreset();
+    std::wstring ExtractCell(uint32_t lineIdx, size_t field);  // cached per line/field
+
     HWND hwnd_ = nullptr;
     HINSTANCE hinst_ = nullptr;
     HACCEL accel_ = nullptr;
@@ -218,6 +241,8 @@ private:
     std::unique_ptr<LogView> view_;
     std::unique_ptr<FilterPanel> panel_;
     std::unique_ptr<Toolbar> toolbar_;
+    std::unique_ptr<QueryBar> queryBar_;
+    bool queryVisible_ = false;  // query-builder band shown under the toolbar
     std::unique_ptr<GoToBar> goto_;
     std::unique_ptr<SourcePicker> picker_;
     std::unique_ptr<ResultsView> results_;
@@ -243,6 +268,7 @@ private:
     // Filter-panel width (drag-resizable via the vertical splitter; persisted).
     HWND vsplitter_ = nullptr;
     int panelW_ = 0;              // current width in px (0 = use the DPI default)
+    bool panelCollapsed_ = false; // panel folded to a narrow rail (persisted)
     bool vsplitDragging_ = false;
     int vsplitDragX_ = 0;         // screen X at drag start
     int vsplitDragW_ = 0;         // panelW_ at drag start
@@ -250,6 +276,13 @@ private:
     Searcher searcher_;
     std::string lastQuery_;
     int lastMatchRow_ = -1;
+
+    // Filter-by-search (toolbar funnel button). filterSearcher_ is a stable copy
+    // of the searcher at the moment the filter was applied, referenced by the
+    // model's text-filter lambda, so later edits to the search box don't
+    // silently change what is filtered.
+    bool searchFilterOn_ = false;
+    Searcher filterSearcher_;
 
     // Loaded sources. The first is the primary (single-file) source; "Merge
     // logs…" appends more. Each keeps its own resumable parser + byte offset so
@@ -307,6 +340,13 @@ private:
     // lines (key = uint64_t(srcFileId)<<32 | srcLineNo) handed to the canvas.
     AnnotationStore annStore_;
     std::unordered_set<uint64_t> annotatedKeys_;
+
+    // Data extraction: the defined fields, their compiled rules, and a lazy
+    // per-(line, field) value cache the canvas provider reads through.
+    std::vector<ExtractField> extractFields_;
+    std::vector<FieldExtractor> extractors_;
+    std::vector<std::wstring> extractCache_;
+    std::vector<uint8_t> extractCacheOk_;
 };
 
 }  // namespace lv

@@ -52,10 +52,12 @@ target_sources(LogView PRIVATE
   src/app/GoToBar.cpp
   src/app/SourcePicker.cpp
   src/app/Toolbar.cpp
+  src/app/QueryBar.cpp
   src/app/ResultsView.cpp
   src/app/DetailRender.cpp
   src/app/BookmarkDialog.cpp
   src/app/Annotations.cpp
+  src/app/Extract.cpp
   src/app/StatusBar.cpp
   src/view/LogView.cpp
   src/logview.rc

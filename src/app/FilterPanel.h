@@ -37,8 +37,17 @@ public:
     void Refresh();              // follow-tail: pick up new threads/tags + counts
     void ApplyTheme(bool dark);  // recolor (just repaints; colors come from Theme)
 
+    // Whole-panel collapse: the host lays the panel out as a narrow rail and the
+    // panel paints just an expand chevron (+ vertical FILTERS label). The host
+    // owns/persists the state; the chevron raises onToggleCollapse.
+    void setPanelCollapsed(bool c);
+    bool panelCollapsed() const { return panelCollapsed_; }
+    // Width of the collapsed rail in px at the current DPI (for the host layout).
+    int railWidth() const { return S(26); }
+
     std::function<void()> onChanged;     // visibility flags changed -> host refilters
     std::function<void()> onAddSources;  // SOURCES "+ Add" -> host discovers & merges
+    std::function<void()> onToggleCollapse;  // collapse chevron / rail clicked
 
 private:
     // Three sections, indexed: 0 = SOURCES, 1 = THREADS, 2 = TAGS. SOURCES is
@@ -46,7 +55,7 @@ private:
     enum { SEC_SOURCES = 0, SEC_THREADS = 1, SEC_TAGS = 2, SEC_COUNT = 3 };
 
     struct Hit {
-        enum Type { None, Header, Row, Action, ScrollThumb } type = None;
+        enum Type { None, Header, Row, Action, ScrollThumb, Collapse } type = None;
         int section = 0;  // 0 = sources, 1 = threads, 2 = tags
         int index = -1;   // row index, or action index (0=All,1=None,2=Invert)
     };
@@ -58,6 +67,8 @@ private:
     // pinned to the bottom. Each section has its own header + independently
     // scrolling body (+ scrollbar); dividers separate consecutive sections.
     struct Geom {
+        RECT topStrip{};    // FILTERS title + panel-collapse chevron
+        RECT collapseBtn{}; // the chevron's hit zone (right end of the strip)
         RECT header[SEC_COUNT] = {};
         RECT body[SEC_COUNT] = {};
         RECT dividerTh{};   // hairline above THREADS (only when SOURCES shown)
@@ -110,6 +121,7 @@ private:
     HFONT iconFont_ = nullptr;
 
     bool collapsed_[SEC_COUNT] = {false, false, false};
+    bool panelCollapsed_ = false;  // whole panel folded to a narrow rail
     std::vector<Color> swatch_;        // parallel to model.styleList(): tag swatch color
     std::vector<int> order_[SEC_COUNT];  // sorted display row -> model index, per section
 
@@ -125,7 +137,7 @@ private:
     bool tipUp_ = false;   // tooltip currently visible
 
     // Metrics (DPI-scaled), set in BuildFonts.
-    int rowH_ = 22, headerH_ = 28, dividerH_ = 16, cbSize_ = 15, swSize_ = 9;
+    int rowH_ = 22, headerH_ = 28, dividerH_ = 16, cbSize_ = 15, swSize_ = 9, topH_ = 26;
 };
 
 }  // namespace lv
