@@ -52,6 +52,8 @@ public:
     void setFindAllAborting(bool on);    // amber the find-all button while stopping
     void setFindFilesActive(bool on);    // accent the find-in-files button while scanning
     void setFindFilesAborting(bool on);  // amber the find-in-files button while stopping
+    void setFilterActive(bool on);       // accent the filter button while the view is filtered
+    void setBuilderActive(bool on);      // accent the query-builder button while its panel is open
     void setDark(bool dark);
     void setZoom(int percent);   // update the zoom pill label
 
@@ -59,6 +61,8 @@ public:
     std::function<void(bool forward)> onFind;  // Enter / Find Next
     std::function<void()> onFindAll;           // (kept for parity; Ctrl+Enter)
     std::function<void()> onFindInFiles;
+    std::function<void()> onToggleFilter;      // filter the view by the search term
+    std::function<void()> onToggleBuilder;     // open/close the advanced query builder
     std::function<void()> onToggleFollow;
     std::function<void()> onToggleCondense;
     std::function<void()> onToggleTheme;
@@ -69,8 +73,8 @@ public:
 
 private:
     enum Hit {
-        H_NONE, H_FAV, H_REGEX, H_CASE, H_ZOOM, H_FINDALL, H_FINDFILES, H_GOTIME, H_FOLLOW,
-        H_CONDENSE, H_THEME, H_OVERFLOW
+        H_NONE, H_FAV, H_REGEX, H_CASE, H_ZOOM, H_BUILDER, H_FINDALL, H_FILTER, H_FINDFILES,
+        H_GOTIME, H_FOLLOW, H_CONDENSE, H_THEME, H_OVERFLOW
     };
 
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
@@ -110,6 +114,8 @@ private:
     bool findAllAborting_ = false;
     bool findFilesActive_ = false;
     bool findFilesAborting_ = false;
+    bool filterOn_ = false;
+    bool builderOn_ = false;
     bool dark_ = false;
     int zoomPct_ = 100;
 
@@ -121,8 +127,8 @@ private:
     RECT rcFav_{};            // magnifier + chevron dropdown zone (search favourites)
     RECT rcZoom_{};           // zoom pill ("100% ▾"), left of the search field
     RECT rcRegex_{}, rcCase_{};
-    RECT rcFindAll_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{}, rcCondense_{}, rcTheme_{},
-        rcOverflow_{};
+    RECT rcBuilder_{}, rcFindAll_{}, rcFilter_{}, rcFindFiles_{}, rcGoTime_{}, rcFollow_{},
+        rcCondense_{}, rcTheme_{}, rcOverflow_{};
 };
 
 }  // namespace lv

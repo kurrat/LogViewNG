@@ -23,6 +23,8 @@ constexpr wchar_t GL_MORE = L'';    // overflow
 
 constexpr wchar_t GL_CLOCK = L'';  // go to time (Clock)
 constexpr wchar_t GL_CONDENSE = L'';  // condense repeated (CollapseContent)
+constexpr wchar_t GL_FILTER = L'';   // filter view by the search term (Filter)
+constexpr wchar_t GL_BUILDER = L'';  // advanced query builder (MultiSelect)
 
 COLORREF CR(const Color& c) { return RGB(c.r, c.g, c.b); }
 
@@ -122,6 +124,8 @@ void Toolbar::CreateTips() {
     add(9, L"Search favourites — pick a saved term, or add/remove the current one");
     add(10, L"Condense repeated lines — fold runs of similar messages");
     add(11, L"Zoom the log text  (Ctrl+mouse wheel)");
+    add(12, L"Filter — show only lines matching the search (click again to show all)");
+    add(13, L"Advanced search — build a query with several conditions");
     UpdateTipRects();
 }
 
@@ -146,6 +150,8 @@ void Toolbar::UpdateTipRects() {
     setr(9, rcFav_);
     setr(10, rcCondense_);
     setr(11, rcZoom_);
+    setr(12, rcFilter_);
+    setr(13, rcBuilder_);
 }
 
 void Toolbar::OnDpiChanged(int dpi) {
@@ -310,14 +316,16 @@ void Toolbar::Layout() {
     rcTheme_ = btnRect(1);
     rcCondense_ = btnRect(2);
     rcFollow_ = btnRect(3);
-    rcFindFiles_ = btnRect(4);
-    rcFindAll_ = btnRect(5);
-    rcGoTime_ = btnRect(6);
+    rcGoTime_ = btnRect(4);
+    rcFindFiles_ = btnRect(5);
+    rcFilter_ = btnRect(6);
+    rcFindAll_ = btnRect(7);
+    rcBuilder_ = btnRect(8);
 
     int searchW = S(440);
     if (searchW > W * 42 / 100) searchW = W * 42 / 100;
     int searchH = S(28);
-    int searchRight = rcGoTime_.left - S(8);
+    int searchRight = rcBuilder_.left - S(8);
     int searchLeft = searchRight - searchW;
     int minLeft = S(220);  // keep room for logo + file name
     if (searchLeft < minLeft) searchLeft = minLeft;
@@ -520,6 +528,8 @@ void Toolbar::Paint(HDC hdc) {
         DrawGlyph(hdc, iconFont_, rcFindFiles_, GL_FOLDER, fg);
     }
     icon(rcGoTime_, GL_CLOCK, hover_ == H_GOTIME, false);
+    icon(rcFilter_, GL_FILTER, hover_ == H_FILTER, filterOn_);
+    icon(rcBuilder_, GL_BUILDER, hover_ == H_BUILDER, builderOn_);
     // Follow has three states: off, live (accent), and paused — still armed for
     // tailing but the user scrolled away from the tail, so a distinct amber fill
     // tells the user "follow is on, just not auto-scrolling right now".
@@ -548,7 +558,9 @@ Toolbar::Hit Toolbar::HitTest(int x, int y) const {
     if (PtInRect(&rcRegex_, p)) return H_REGEX;
     if (PtInRect(&rcCase_, p)) return H_CASE;
     if (PtInRect(&rcZoom_, p)) return H_ZOOM;
+    if (PtInRect(&rcBuilder_, p)) return H_BUILDER;
     if (PtInRect(&rcFindAll_, p)) return H_FINDALL;
+    if (PtInRect(&rcFilter_, p)) return H_FILTER;
     if (PtInRect(&rcFindFiles_, p)) return H_FINDFILES;
     if (PtInRect(&rcGoTime_, p)) return H_GOTIME;
     if (PtInRect(&rcFollow_, p)) return H_FOLLOW;
@@ -574,7 +586,9 @@ void Toolbar::OnClick(Hit h, int x, int y) {
         }
         case H_REGEX: regexOn_ = !regexOn_; InvalidateRect(container_, nullptr, FALSE); break;
         case H_CASE: caseOn_ = !caseOn_; InvalidateRect(container_, nullptr, FALSE); break;
+        case H_BUILDER: if (onToggleBuilder) onToggleBuilder(); break;
         case H_FINDALL: if (onFindAll) onFindAll(); break;
+        case H_FILTER: if (onToggleFilter) onToggleFilter(); break;
         case H_FINDFILES: if (onFindInFiles) onFindInFiles(); break;
         case H_GOTIME: {
             POINT p{rcGoTime_.right, rcGoTime_.bottom + 2};
@@ -655,6 +669,16 @@ void Toolbar::setFindFilesActive(bool on) {
 
 void Toolbar::setFindFilesAborting(bool on) {
     findFilesAborting_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setFilterActive(bool on) {
+    filterOn_ = on;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void Toolbar::setBuilderActive(bool on) {
+    builderOn_ = on;
     InvalidateRect(container_, nullptr, FALSE);
 }
 

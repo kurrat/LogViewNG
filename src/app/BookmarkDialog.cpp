@@ -133,6 +133,13 @@ LRESULT CALLBACK DlgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 bool PromptBookmark(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
                     std::wstring& name, std::wstring& description) {
+    return PromptTwoFields(hinst, owner, theme, title, L"Name", L"Description", nullptr, name,
+                           description);
+}
+
+bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
+                     const wchar_t* label1, const wchar_t* label2, const wchar_t* hint,
+                     std::wstring& name, std::wstring& description) {
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc = {};
@@ -193,19 +200,28 @@ bool PromptBookmark(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar
     // unthemed 3D frame is bright white) and gets a subtle border in WM_ERASEBKGND.
     const DWORD editEx = theme.dark ? 0u : WS_EX_CLIENTEDGE;
 
-    mkStatic(L"Name", S(10));
+    mkStatic(label1, S(10));
     st.nameEdit = CreateWindowExW(editEx, L"EDIT", name.c_str(),
                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12), S(28),
                                   S(336), S(24), dlg, (HMENU)(INT_PTR)IDC_NAME, hinst, nullptr);
     SendMessageW(st.nameEdit, WM_SETFONT, (WPARAM)uiFont, TRUE);
 
-    mkStatic(L"Description", S(62));
+    mkStatic(label2, S(62));
+    // With a hint the second field shrinks to a single line and the hint text
+    // wraps in the freed space (the extraction-rule editor); without one the
+    // field keeps its multi-line height (bookmark/note descriptions).
+    int descH = hint ? S(24) : S(110);
     st.descEdit = CreateWindowExW(
         editEx, L"EDIT", description.c_str(),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL |
             ES_WANTRETURN,
-        S(12), S(80), S(336), S(110), dlg, (HMENU)(INT_PTR)IDC_DESC, hinst, nullptr);
+        S(12), S(80), S(336), descH, dlg, (HMENU)(INT_PTR)IDC_DESC, hinst, nullptr);
     SendMessageW(st.descEdit, WM_SETFONT, (WPARAM)uiFont, TRUE);
+    if (hint) {
+        HWND hs = CreateWindowExW(0, L"STATIC", hint, WS_CHILD | WS_VISIBLE, S(12), S(110),
+                                  S(336), S(84), dlg, nullptr, hinst, nullptr);
+        SendMessageW(hs, WM_SETFONT, (WPARAM)uiFont, TRUE);
+    }
 
     st.font = uiFont;  // used by the dark owner-drawn buttons
     // Dark mode owner-draws the buttons (flat, theme colors); light keeps standard.
@@ -237,9 +253,11 @@ bool PromptBookmark(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar
             st.done = true;
             break;
         }
-        // Enter in the single-line name field accepts; the multiline desc keeps it.
+        // Enter in the single-line name field accepts; the multiline desc keeps
+        // it (unless a hint shrank the field to a single line — then Enter
+        // accepts from anywhere).
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
-            GetFocus() != st.descEdit) {
+            (hint != nullptr || GetFocus() != st.descEdit)) {
             SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDOK, 0), 0);
             continue;
         }

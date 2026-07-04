@@ -16,13 +16,36 @@ class LogModel;
 
 enum class SearchMode { Regex, Glob };
 
+// ---- Advanced (multi-condition) queries -------------------------------------
+// Built by the visual query builder. Each condition tests the raw message text;
+// conditions combine as ALL (AND) or ANY (OR), each optionally negated.
+enum class QueryOp { Contains, Regex, Glob };
+
+struct QueryCond {
+    QueryOp op = QueryOp::Contains;
+    bool negate = false;         // true = the line must NOT match this condition
+    bool caseSensitive = false;
+    std::string text;
+};
+
+struct QuerySpec {
+    bool anyMode = false;  // false = all conditions must hold; true = any suffices
+    std::vector<QueryCond> conds;
+};
+
 class Searcher {
 public:
     // Compile the query. After this, ok() reports whether it is usable.
     void setQuery(const std::string& text, SearchMode mode, bool caseSensitive);
 
+    // Compile an advanced multi-condition query (replaces any simple query).
+    // Conditions with empty text are skipped. ok()/error() report the first
+    // regex compile failure; empty() is true when no usable condition remains.
+    void setAdvanced(const QuerySpec& spec);
+    bool advanced() const { return advanced_; }
+
     bool ok() const { return ok_; }
-    bool empty() const { return text_.empty(); }
+    bool empty() const { return advanced_ ? conds_.empty() : text_.empty(); }
     const std::string& error() const { return error_; }
 
     // Test a single (raw, tag-bearing) message.
@@ -54,6 +77,15 @@ public:
                           std::vector<std::pair<int, int>>& out) const;
 
 private:
+    struct CompiledCond {
+        QueryOp op = QueryOp::Contains;
+        bool negate = false;
+        bool cs = false;
+        std::string needle;   // as typed (Contains/Glob; uppercased when !cs)
+        std::regex re;        // compiled pattern (Regex only)
+    };
+    bool condMatches(const CompiledCond& c, std::string_view msg) const;
+
     SearchMode mode_ = SearchMode::Regex;
     bool cs_ = false;
     bool ok_ = false;
@@ -61,6 +93,10 @@ private:
     std::string error_;
     std::regex re_;
     std::string glob_;  // uppercased when case-insensitive
+
+    bool advanced_ = false;
+    bool anyMode_ = false;
+    std::vector<CompiledCond> conds_;
 };
 
 }  // namespace lv

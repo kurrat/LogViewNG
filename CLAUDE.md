@@ -59,17 +59,36 @@ legacy collection lib) — just the STL. Layout under `src/`:
   dropdown on the left of the search field** (`onSearchMenu`) opens the **search favourites** menu
   (default *warning/error/exception*, stored in `HKCU…\SearchFavourites`): picking one runs
   find-all; Add/Remove curate the list from the current term.
+- **`app/QueryBar.*`** — the **advanced-search builder**: a band docked under the toolbar
+  (toolbar button toggles it). Rows of conditions (op chip *contains/regex/glob* + NOT + text +
+  Aa), combined ALL/ANY; runs through the same `Searcher` (see `setAdvanced`) so Find /
+  Find-all / Find-in-files / **Filter view** all honor it; named presets in `HKCU…\QueryPresets`.
+  The toolbar also gained a **funnel (filter) button**: `MainWindow::ApplySearchFilter` snapshots
+  the searcher into `LogModel::setTextFilter`, so the visible set shows only matching lines and
+  follow-tail keeps appending matches live (`filterNewLines` applies the predicate too).
+- **`app/Extract.*`** — **data-extraction** rules (Extract tab in the results panel): named
+  fields (`Element`, `Element@attr`, `@attr`, `re:pattern` — first capture group) compiled by
+  `FieldExtractor` and rendered by the canvas as **right-pinned, drag-resizable columns** with a
+  header band (`LogView::SetExtractColumns` + the `extractValue` provider; MainWindow caches
+  values per line/field). Current fields persist in `HKCU…\ExtractFields`, named presets in
+  `ExtractPresets`.
 - **`app/GoToBar.*`** — owner-drawn *go to time* popup (clock button / Ctrl+G): time field +
   now/-5m/-1h/start/end chips + a ± window; `onGo` scrolls the view to a time, `onLoad` pulls a
   ± window of logs from the configured folders. **`app/SourcePicker.*`** — owner-drawn checklist
   popup behind the SOURCES `＋ Add` action (overlapping candidate logs to merge).
-- **`app/FilterPanel.*`** — owner-drawn side panel. Three indexed sections (`SEC_SOURCES`,
+- **`app/FilterPanel.*`** — owner-drawn side panel, **collapsible to a narrow rail** (chevron in
+  its FILTERS top strip; state persists as `PanelCollapsed`, layout in `MainWindow`
+  `LayoutChildren`). The canvas right-click menu offers *Hide thread / Show only thread / Hide
+  source* for the clicked line (`MainWindow::ShowLineMenu`), mirroring the panel checkboxes.
+  Three indexed sections (`SEC_SOURCES`,
   `SEC_THREADS`, `SEC_TAGS`): **SOURCES** sits compact at the top (shown whenever ≥1 log is open
   so its **＋ Add** action is reachable; hidden only when nothing is loaded), **THREADS** scrolls
   in the middle, **TAGS** is pinned to the bottom; each has its own
   scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
   header actions.
-- **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks tabs over
+- **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks / Detail /
+  Notes / Extract tabs. When docked **right** and too narrow for the tab row, the tabs stack
+  **vertically** under the buttons-only header (`tabsVertical()`/`bandHeight()`). Tabs sit over
   owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
   **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
   `LBS_HASSTRINGS` or `LB_GETTEXT` returns garbage and rows draw blank. Double-clicking a line in

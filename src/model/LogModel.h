@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -99,6 +100,13 @@ public:
     void setThreadVisible(uint32_t id, bool v) { threads_[id].visible = v; }
     void setStyleVisible(uint16_t id, bool v) { styleInfo_[id].visible = v; }
 
+    // Optional message-text predicate ANDed into the filter (the toolbar's
+    // "filter by search"). Applies to applyFilter() *and* filterNewLines(), so a
+    // follow-tail view keeps extending live with matching lines only. Pass an
+    // empty function to clear. Survives clear()/reloads — the host owns it.
+    void setTextFilter(std::function<bool(std::string_view)> f) { textFilter_ = std::move(f); }
+    bool hasTextFilter() const { return (bool)textFilter_; }
+
     // Bumped by clear() and applyFilter() (i.e. any load/reload/re-filter that
     // rebuilds visible_ from scratch) but not by filterNewLines() (ordinary
     // follow-tail growth). Lets a caller that captured row indices from
@@ -128,6 +136,7 @@ private:
     std::vector<uint16_t> styleSetPool_;
 
     std::vector<uint32_t> visible_;
+    std::function<bool(std::string_view)> textFilter_;  // see setTextFilter
     uint32_t maxLineLen_ = 0;
     uint32_t maxSrcLineNo_ = 1;
     uint64_t gen_ = 0;

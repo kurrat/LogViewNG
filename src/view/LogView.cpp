@@ -150,11 +150,16 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_SIZE:         OnSize(LOWORD(lParam), HIWORD(lParam)); return 0;
         case WM_MOUSEWHEEL:   OnMouseWheel(GET_WHEEL_DELTA_WPARAM(wParam)); return 0;
         case WM_SETCURSOR:
-            // Arrow over the owner-drawn scrollbars; the class I-beam elsewhere.
+            // Arrow over the owner-drawn scrollbars; ↔ over a draggable
+            // extraction-column edge; the class I-beam elsewhere.
             if (LOWORD(lParam) == HTCLIENT) {
                 POINT p;
                 GetCursorPos(&p);
                 ScreenToClient(hwnd_, &p);
+                if (ExtractBoundaryAt(p.x, p.y) >= 0) {
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                    return TRUE;
+                }
                 if ((vbarOn_ && PtInRect(&vTrack_, p)) || (hbarOn_ && PtInRect(&hTrack_, p))) {
                     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
                     return TRUE;
@@ -301,7 +306,7 @@ ID2D1SolidColorBrush* LogView::Brush(const Color& c) {
 }
 
 int LogView::visibleRows() const {
-    int h = contentH_ > 0 ? contentH_ : clientH_;
+    int h = (contentH_ > 0 ? contentH_ : clientH_) - (int)hdrH_;
     return std::max(1, (int)std::floor(h / lineH_));
 }
 
@@ -614,9 +619,19 @@ void LogView::ScrollToTopRow(int row) {
 void LogView::UpdateScrollBars() {
     int total = displayCount();
     int cols = (int)model_.maxLineLength();
-    auto rowsFit = [&](int h) { return std::max(1, (int)std::floor(h / lineH_)); };
+
+    // Extraction panel metrics first: they shrink both the rows viewport (the
+    // header band) and the message viewport (the panel width).
+    hdrH_ = extCols_.empty() ? 0.0f : lineH_ + 2.0f;
+    extW_ = 0;
+    for (const ExtractCol& c : extCols_) extW_ += c.widthChars * cellW_ + cellW_;
+    // Keep at least a slice of message visible however wide the columns get.
+    float maxExt = std::max(0.0f, clientW_ - xMsg_ - 12 * cellW_);
+    if (extW_ > maxExt) extW_ = maxExt;
+
+    auto rowsFit = [&](int h) { return std::max(1, (int)std::floor((h - hdrH_) / lineH_)); };
     auto colsFit = [&](int w) {
-        return std::max(1, (int)std::floor((w - xMsg_) / cellW_));
+        return std::max(1, (int)std::floor((w - extW_ - xMsg_) / cellW_));
     };
 
     // Bar geometry is in physical px, so scale the 96-dpi constants by the DPI.
@@ -635,10 +650,10 @@ void LogView::UpdateScrollBars() {
     contentW_ = std::max(1, clientW_ - rightW(vbarOn_));
     contentH_ = std::max(1, clientH_ - (hbarOn_ ? sbW : 0));
 
-    int rows = std::max(1, (int)std::floor(contentH_ / lineH_));
+    int rows = std::max(1, (int)std::floor((contentH_ - hdrH_) / lineH_));
     int maxTop = std::max(0, total - rows);
     topRow_ = std::clamp(topRow_, 0, maxTop);
-    int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+    int pageCols = std::max(1, (int)std::floor((contentW_ - extW_ - xMsg_) / cellW_));
     int maxCol = std::max(0, cols - pageCols);
     hScrollCols_ = std::clamp(hScrollCols_, 0, maxCol);
 
@@ -674,6 +689,16 @@ void LogView::OnSize(int w, int h) {
 
 bool LogView::OnScrollbarDown(int x, int y) {
     POINT p{x, y};
+    // Extraction-column edge: start a width drag.
+    int b = ExtractBoundaryAt(x, y);
+    if (b >= 0) {
+        sbDrag_ = 4;
+        extDragCol_ = b;
+        extDragX_ = x;
+        extDragW_ = extCols_[(size_t)b].widthChars;
+        SetCapture(hwnd_);
+        return true;
+    }
     if (mmOn_ && PtInRect(&mmTrack_, p)) {  // severity ruler: jump + scrub
         sbDrag_ = 3;
         SetCapture(hwnd_);
@@ -702,7 +727,7 @@ bool LogView::OnScrollbarDown(int x, int y) {
             SetCapture(hwnd_);
         } else {
             int cols = (int)model_.maxLineLength();
-            int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+            int pageCols = std::max(1, (int)std::floor((contentW_ - extW_ - xMsg_) / cellW_));
             int maxCol = std::max(0, cols - pageCols);
             hScrollCols_ =
                 std::clamp(x < hThumb_.left ? hScrollCols_ - pageCols : hScrollCols_ + pageCols,
@@ -716,6 +741,18 @@ bool LogView::OnScrollbarDown(int x, int y) {
 }
 
 bool LogView::OnScrollbarDrag(int x, int y) {
+    if (sbDrag_ == 4) {  // extraction-column width drag (left edge: left = wider)
+        if (extDragCol_ >= 0 && extDragCol_ < (int)extCols_.size() && cellW_ > 0) {
+            int w = extDragW_ + (int)std::lround((extDragX_ - x) / cellW_);
+            w = std::clamp(w, 4, 120);
+            if (w != extCols_[(size_t)extDragCol_].widthChars) {
+                extCols_[(size_t)extDragCol_].widthChars = w;
+                UpdateScrollBars();
+                Invalidate();
+            }
+        }
+        return true;
+    }
     if (sbDrag_ == 3) { MinimapJumpTo(y); return true; }
     if (sbDrag_ == 1) {
         int total = displayCount(), rows = visibleRows();
@@ -732,7 +769,7 @@ bool LogView::OnScrollbarDrag(int x, int y) {
     }
     if (sbDrag_ == 2) {
         int cols = (int)model_.maxLineLength();
-        int pageCols = std::max(1, (int)std::floor((contentW_ - xMsg_) / cellW_));
+        int pageCols = std::max(1, (int)std::floor((contentW_ - extW_ - xMsg_) / cellW_));
         int maxCol = std::max(0, cols - pageCols);
         int thumbW = hThumb_.right - hThumb_.left;
         int span = contentW_ - thumbW;
@@ -832,9 +869,10 @@ void LogView::OnPaint() {
         uint32_t vStart, vCount; bool folded; uint32_t runHeadLen, period;
         displayRowInfo(dr, vStart, vCount, folded, runHeadLen, period);
         const LogLine& l = model_.line(vis[vStart]);
-        float y = r * lineH_;
+        float y = hdrH_ + r * lineH_;
         int absRow = dr;
         float xBand = xMsg_ - cellW_ * 0.5f;
+        float msgRight = contentW_ - extW_;  // message viewport ends at the panel
 
         // Subtle zebra striping on alternate rows (message band only).
         if (absRow & 1)
@@ -940,7 +978,7 @@ void LogView::OnPaint() {
         }
 
         // Message area: tokenized, colored runs, horizontally scrolled + clipped.
-        rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, (float)contentW_, y + lineH_),
+        rt_->PushAxisAlignedClip(D2D1::RectF(xMsg_, y, msgRight, y + lineH_),
                                  D2D1_ANTIALIAS_MODE_ALIASED);
         runs.clear();
         tok_.tokenize(model_.msg(l), runs);
@@ -996,7 +1034,7 @@ void LogView::OnPaint() {
                 int from = (vr == r0) ? c0 : 0;
                 int to = (vr == r1) ? c1 : plainCells;
                 float sx0 = std::max(xMsg_, xMsg_ + (from - hScrollCols_) * cellW_);
-                float sx1 = std::min((float)contentW_, xMsg_ + (to - hScrollCols_) * cellW_);
+                float sx1 = std::min(msgRight, xMsg_ + (to - hScrollCols_) * cellW_);
                 if (sx1 > sx0) {
                     const Color& s = theme_.selectionBg;
                     scratchBrush_->SetColor(
@@ -1016,7 +1054,7 @@ void LogView::OnPaint() {
             const Color& a = theme_.accent;
             for (auto [c0, c1] : matchRanges) {
                 float mx0 = std::max(xMsg_, xMsg_ + (c0 - hScrollCols_) * cellW_);
-                float mx1 = std::min((float)contentW_, xMsg_ + (c1 - hScrollCols_) * cellW_);
+                float mx1 = std::min(msgRight, xMsg_ + (c1 - hScrollCols_) * cellW_);
                 if (mx1 <= mx0) continue;  // scrolled out of the message viewport
                 scratchBrush_->SetColor(
                     D2D1::ColorF(a.r / 255.0f, a.g / 255.0f, a.b / 255.0f, 0.22f));
@@ -1031,6 +1069,7 @@ void LogView::OnPaint() {
 
     }
 
+    DrawExtractPanel();
     DrawMinimap();
     DrawScrollbars();
 
@@ -1068,6 +1107,107 @@ void LogView::DrawScrollbars() {
         Color thumb = (sbHover_ == 2 || sbDrag_ == 2) ? Shade(theme_.accent, 1.15f) : theme_.accent;
         float rad = (hThumb_.bottom - hThumb_.top) * 0.5f;
         rt_->FillRoundedRectangle(D2D1::RoundedRect(rf(hThumb_), rad, rad), Brush(thumb));
+    }
+}
+
+// ---- Data-extraction columns -------------------------------------------------
+
+void LogView::SetExtractColumns(std::vector<ExtractCol> cols) {
+    extCols_ = std::move(cols);
+    UpdateScrollBars();  // recomputes extW_/hdrH_ and re-clamps scroll positions
+    Invalidate();
+}
+
+float LogView::extColX(size_t i) const {
+    float x = contentW_ - extW_;
+    for (size_t k = 0; k < i && k < extCols_.size(); ++k)
+        x += extCols_[k].widthChars * cellW_ + cellW_;
+    return x;
+}
+
+// Column left edge within grab distance of x (anywhere down the panel), or -1.
+int LogView::ExtractBoundaryAt(int x, int y) const {
+    if (extCols_.empty() || y < 0 || y >= contentH_ || x >= contentW_) return -1;
+    const float grab = std::max(4.0f, cellW_ * 0.5f);
+    for (size_t i = 0; i < extCols_.size(); ++i) {
+        float bx = extColX(i);
+        if (std::abs(x - bx) <= grab) return (int)i;
+    }
+    return -1;
+}
+
+// The right-pinned extraction panel: an opaque column block (so it covers any
+// message text that ran under it), one value per visible row, plus the header
+// band with the field labels across the top.
+void LogView::DrawExtractPanel() {
+    if (!rt_ || extCols_.empty() || extW_ <= 0) return;
+    float x0 = contentW_ - extW_;
+
+    // Panel background + left separator (opaque: hides overhanging message text).
+    rt_->FillRectangle(D2D1::RectF(x0, 0, (float)contentW_, (float)contentH_),
+                       Brush(theme_.gutterBg));
+    rt_->DrawLine(D2D1::Point2F(x0, 0), D2D1::Point2F(x0, (float)contentH_),
+                  Brush(theme_.gridLine), 1.0f);
+
+    const auto& vis = model_.visible();
+    int rows = visibleRows();
+    int total = displayCount();
+
+    // Per-row values (clipped per column, zebra kept in sync with the rows).
+    for (int r = 0; r <= rows && topRow_ + r < total; ++r) {
+        int dr = topRow_ + r;
+        uint32_t vStart, vCount;
+        bool folded;
+        uint32_t runHeadLen, period;
+        displayRowInfo(dr, vStart, vCount, folded, runHeadLen, period);
+        float y = hdrH_ + r * lineH_;
+        if (dr & 1)
+            rt_->FillRectangle(D2D1::RectF(x0 + 1.0f, y, (float)contentW_, y + lineH_),
+                               Brush(theme_.rowAlt));
+        if (dr == currentMatch_)
+            rt_->FillRectangle(D2D1::RectF(x0 + 1.0f, y, (float)contentW_, y + lineH_),
+                               Brush(theme_.accentWeak));
+        if (!extractValue) continue;
+        uint32_t lineIdx = vis[vStart];
+        for (size_t c = 0; c < extCols_.size(); ++c) {
+            float cx = extColX(c);
+            float cw = extCols_[c].widthChars * cellW_ + cellW_;
+            std::wstring v = extractValue(lineIdx, c);
+            if (v.empty()) continue;
+            rt_->PushAxisAlignedClip(
+                D2D1::RectF(cx, y, std::min(cx + cw, (float)contentW_), y + lineH_),
+                D2D1_ANTIALIAS_MODE_ALIASED);
+            rt_->DrawText(v.data(), (UINT32)v.size(), fmt_[0],
+                          D2D1::RectF(cx + cellW_ * 0.5f, y, cx + cw, y + lineH_),
+                          Brush(theme_.text), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            rt_->PopAxisAlignedClip();
+        }
+    }
+
+    // Column separators over the rows.
+    for (size_t c = 1; c < extCols_.size(); ++c) {
+        float cx = extColX(c);
+        rt_->DrawLine(D2D1::Point2F(cx, 0), D2D1::Point2F(cx, (float)contentH_),
+                      Brush(theme_.gridLine), 1.0f);
+    }
+
+    // Header band across the whole content width, labels over their columns.
+    rt_->FillRectangle(D2D1::RectF(0, 0, (float)contentW_, hdrH_), Brush(theme_.gutterBg));
+    rt_->DrawLine(D2D1::Point2F(0, hdrH_ - 0.5f), D2D1::Point2F((float)contentW_, hdrH_ - 0.5f),
+                  Brush(theme_.gridLine), 1.0f);
+    for (size_t c = 0; c < extCols_.size(); ++c) {
+        float cx = extColX(c);
+        float cw = extCols_[c].widthChars * cellW_ + cellW_;
+        rt_->DrawLine(D2D1::Point2F(cx, 0), D2D1::Point2F(cx, hdrH_), Brush(theme_.gridLine),
+                      1.0f);
+        const std::wstring& lb = extCols_[c].label;
+        rt_->PushAxisAlignedClip(
+            D2D1::RectF(cx, 0, std::min(cx + cw, (float)contentW_), hdrH_),
+            D2D1_ANTIALIAS_MODE_ALIASED);
+        rt_->DrawText(lb.data(), (UINT32)lb.size(), fmt_[1],  // bold
+                      D2D1::RectF(cx + cellW_ * 0.5f, 0, cx + cw, hdrH_), Brush(theme_.meta),
+                      D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        rt_->PopAxisAlignedClip();
     }
 }
 
@@ -1185,8 +1325,8 @@ void LogView::hitTest(int x, int y, int& row, int& col) const {
     if (total == 0) { row = 0; col = 0; return; }
     // Clamp y into the client area so a drag that leaves the window selects to
     // the last *visible* row, not the last row of the whole file. `row` is a
-    // display-row index.
-    int cy = std::clamp(y, 0, std::max(0, contentH_ - 1));
+    // display-row index. Rows start under the extraction header band (hdrH_).
+    int cy = std::clamp(y - (int)hdrH_, 0, std::max(0, contentH_ - (int)hdrH_ - 1));
     row = std::clamp(topRow_ + (int)std::floor(cy / lineH_), 0, total - 1);
     int c = 0;
     if (x >= xMsg_)
@@ -1264,8 +1404,12 @@ void LogView::OnMouseMove(int x, int y) {
 }
 
 void LogView::OnLButtonUp(int x, int y) {
-    if (sbDrag_) {  // finished dragging a scrollbar thumb
+    if (sbDrag_) {  // finished dragging a scrollbar thumb / column edge
+        if (sbDrag_ == 4 && extDragCol_ >= 0 && extDragCol_ < (int)extCols_.size() &&
+            onExtractColResized)
+            onExtractColResized((size_t)extDragCol_, extCols_[(size_t)extDragCol_].widthChars);
         sbDrag_ = 0;
+        extDragCol_ = -1;
         ReleaseCapture();
         return;
     }
@@ -1310,8 +1454,8 @@ void LogView::UpdateHoverTip(int x, int y) {
     // `row` is a display-row index; convert to a visible row for the annotation
     // lookup and the host callback.
     int total = displayCount();
-    int row = (x >= 0 && x < contentW_ && y >= 0 && y < contentH_)
-                  ? topRow_ + (int)std::floor(y / lineH_)
+    int row = (x >= 0 && x < contentW_ && y >= (int)hdrH_ && y < contentH_)
+                  ? topRow_ + (int)std::floor((y - hdrH_) / lineH_)
                   : -1;
     if (row < 0 || row >= total) { HideTip(); return; }
     int visRow = displayToVisible(row);
