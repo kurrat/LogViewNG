@@ -33,6 +33,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/ZedParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
+  src/model/Drain.cpp
   src/search/PatMatch.cpp
   src/search/Search.cpp
   src/search/FileScan.cpp
@@ -56,6 +57,7 @@ target_sources(LogView PRIVATE
   src/app/ResultsView.cpp
   src/app/ActivityView.cpp
   src/app/TagChartView.cpp
+  src/app/TopView.cpp
   src/app/DetailRender.cpp
   src/app/BookmarkDialog.cpp
   src/app/Annotations.cpp

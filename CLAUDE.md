@@ -87,7 +87,7 @@ legacy collection lib) — just the STL. Layout under `src/`:
   scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
   header actions.
 - **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks / Detail /
-  Notes / Extract / Log Activity / Tags tabs. When docked **right** and too narrow for the tab row, the tabs stack
+  Notes / Extract / Log Activity / Tags / Top-messages tabs. When docked **right** and too narrow for the tab row, the tabs stack
   **vertically** under the buttons-only header (`tabsVertical()`/`bandHeight()`). Tabs sit over
   owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
   **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
@@ -127,6 +127,16 @@ legacy collection lib) — just the STL. Layout under `src/`:
   bars instead); `MarkAnalyticsChanged` shares the dirty-flag deferral with the activity tab.
   Clicking a bar solos that tag (`OnTagChartClick`: only it checked + `applyFilter`), clicking
   the soloed bar restores all tags; wheel scrolls when the tag list overflows.
+- **`app/TopView.*`** — the **Top messages** tab: message templates mined by **`model/Drain.*`**
+  (classic Drain parse tree — token count → 2 masked prefix tokens → similarity-matched leaf
+  clusters, ≥50% equal tokens to join, differing positions become `<*>`; digit-bearing tokens
+  are pre-masked via `model/Signature.h`, the condense fold's rule). Ranked rows show the
+  template (markup stripped via `PlainPreview`) over a subtle accent data bar (log/lin chip)
+  with count + %. Drain is **online**: `MainWindow::RebuildTopList` keeps a per-line cluster-id
+  vector (`lineTpl_`) and feeds only lines added since the last pass, so follow-tail stays
+  cheap; `LoadFile` resets the miner with the model. Clicking a row fills the Line-matches tab
+  with that template's visible lines (same line#+timestamp prefix as find-all) and jumps the
+  canvas. All three analytics tabs share `MarkAnalyticsChanged`'s dirty-flag deferral.
 - **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
   GDI helpers.
 - **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid

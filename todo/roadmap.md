@@ -13,7 +13,7 @@ priority below; the per-feature reasoning follows. (#9 added later — see notes
 | 3 | Time visualization (activity/bursts) | M–L | Med | **Done** ("Log Activity" tab, 2026-07: per-source lines/time chart, log/lin y, hover readout, click-to-jump; severity strip on the x axis 2026-07-14) |
 | 7 | Heatmap (time-of-day) | M | Low | Planned |
 | 9 | Condense repeated (collapse noise runs) | S–M | Low | **Done** (Tier A single-line + Tier B blocks) |
-| 4 | Top-N analysis | S→L | Low→Med | Planned |
+| 4 | Top-N analysis | S→L | Low→Med | **Done** ("Top messages" tab + `model/Drain.*` template miner, 2026-07-14; "find similar" line action still open) |
 | 6 | Log diff (good vs failed run) | L–XL | Med–High | Planned |
 | 5 | Anomaly detection | L–XL | High | Planned (scope first) |
 
@@ -28,8 +28,10 @@ Decisions made:
 ## Suggested build order (updated 2026-07-14)
 1. ~~Annotations (#8)~~ ✅ · ~~Multi-filter (#1)~~ ✅ (QueryBar) · ~~Condense-repeated (#9)~~ ✅ · ~~Time-viz (#3)~~ ✅ (Log Activity tab)
 2. ~~Diagrams (#2)~~ ✅ ("Tags" tab)
-3. **Next: Drain templating engine** (grows out of `model/Signature.h`) → **Top-N (#4)** → "find similar" → better #9 signatures
-4. Heatmap (#7) — only pays off on multi-day spans; fold into the Activity tab as a view mode
+3. ~~Drain templating engine → Top-N (#4)~~ ✅ (`model/Drain.*` + "Top messages" tab)
+4. **Next candidates:** "find similar lines" context action (per-line cluster ids in
+   `MainWindow::lineTpl_` make this nearly free) · Drain templates as #9 Tier-B signature
+   source ("mute this pattern") · heatmap (#7) as an Activity-tab view mode
 5. Log-diff (#6), then anomaly detection (#5) scoped to one concrete heuristic that reuses the above
 
 (#9 is the cheapest, highest-payoff consumer of the normalization layer — a thin
@@ -89,9 +91,16 @@ readout adds the bucket's warning/error counts.
 `UnpackTsKey` → (weekday, hour) buckets → intensity grid; click a cell → jump/load that
 window. Caveat: only meaningful over long spans; a single short run is sparse.
 
-### 4 — Top-N analysis
-Exact top-N by message/thread/tag is trivial. The valuable version needs message templating
-(shared block) so near-duplicate messages group. Ranked list; click → filter/search.
+### 4 — Top-N analysis (done)
+Shipped as the **"Top messages" ResultsView tab** (`app/TopView.*` + `model/Drain.*`,
+2026-07-14). The Drain miner (Tier 1 of the addendum below) is STL-only and streaming: fixed
+parse tree keyed by token count → 2 masked prefix tokens (overflow → `<*>` branch), leaf join
+at ≥50% position-equal tokens, merges wildcard differing positions; digit tokens pre-masked by
+`Signature.h`. Validated: volatile-tail GIO lines group to one cluster, 200k lines ≈ 0.15 s.
+`MainWindow::lineTpl_` holds each line's cluster id (fed incrementally on follow-tail; reset on
+LoadFile). Rows ranked by count over checked sources, click → that template's lines fill the
+Line-matches tab. **Still open:** per-line "find similar" context action (cluster ids make it
+nearly free) and feeding Drain templates into condense (#9) as the Tier-B signature source.
 
 ### 6 — Log diff (good vs failed run)
 Load run B as a second source set; normalize both message streams (shared templating), then
