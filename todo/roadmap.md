@@ -14,8 +14,8 @@ priority below; the per-feature reasoning follows. (#9 added later — see notes
 | 7 | Heatmap (time-of-day) | M | Low | Planned |
 | 9 | Condense repeated (collapse noise runs) | S–M | Low | **Done** (Tier A single-line + Tier B blocks) |
 | 4 | Top-N analysis | S→L | Low→Med | **Done** ("Top messages" tab + `model/Drain.*` template miner, 2026-07-14; "find similar" line action still open) |
-| 6 | Log diff (good vs failed run) | L–XL | Med–High | Planned |
-| 5 | Anomaly detection | L–XL | High | Planned (scope first) |
+| 6 | Log diff (good vs failed run) | M (Tier D1) → L | Med | **Designed** — see `anomaly-and-diff-design.md` (bag-of-templates diff first, alignment later) |
+| 5 | Anomaly detection | S–M | Low (scoped) | **Designed** — see `anomaly-and-diff-design.md` (3 explainable self-baseline detectors, findings tab) |
 
 Decisions made:
 - **"Multi filter" = compound AND/OR** filter expressions (not just a text axis).
@@ -32,9 +32,11 @@ Decisions made:
 4. ~~"Find similar lines" context action~~ ✅ · ~~"Mute this pattern" (Drain → #9 folds)~~ ✅
    (both 2026-07-14: canvas right-click + Top-messages right-click; muted-template runs fold
    as `▸ [muted] ×N` even with condense off, session-scoped)
-5. **Next candidates:** heatmap (#7) as an Activity-tab view mode · persist mutes by template
-   *text* so they survive reloads · log-diff (#6)
-6. Log-diff (#6), then anomaly detection (#5) scoped to one concrete heuristic that reuses the above
+5. **Next: Anomalies tab (#5 Phase A), then Compare-with-reference (#6 Phase B/D1)** — both
+   designed in `anomaly-and-diff-design.md`; they share one findings pipeline + tab
+6. Later small wins: heatmap (#7) as an Activity-tab view mode · persist mutes by template
+   *text* so they survive reloads
+7. Alignment-based diff (#6 Tier D2/D3) only if the bag diff proves insufficient
 
 (#9 is the cheapest, highest-payoff consumer of the normalization layer — a thin
 adjacency collapse can even ship before the full templating engine. See addendum.)
@@ -109,17 +111,20 @@ run of ≥2 muted lines into `▸ [muted] ×N` even while the condense toggle is
 session-scoped (cluster ids reset with the model); persisting them by template *text* is a
 possible later increment.
 
-### 6 — Log diff (good vs failed run)
-Load run B as a second source set; normalize both message streams (shared templating), then
-LCS/sequence-diff. Hard parts: alignment (differing length/timing) and normalization (ignore
-timestamps, thread ids, counters, hex/GUIDs — the "ignore minor differences" knob). Render
-add/remove/changed with green/red gutter marks or a two-pane view.
+### 6 — Log diff (good vs failed run) — designed 2026-07-14
+Full design in **`anomaly-and-diff-design.md`**. The original hard parts are gone or deferred:
+normalization is solved (Drain, shipped), and v1 (Tier D1) **skips alignment entirely** — a
+bag-of-templates count diff (reference parsed headlessly through the *same* Drain instance, so
+cluster ids align by construction) already answers "new in failed / missing / count changed".
+Anchor-based phase alignment with duration deltas is Tier D2; a two-pane aligned canvas is
+Tier D3, explicitly deferred.
 
-### 5 — Anomaly detection
-Highest risk; "anomaly" is undefined and false positives erode trust. Do **not** attempt
-general/ML detection. Pick one concrete heuristic that rides on the others: error-rate spikes
-(#3), rare templated events (#4), silence/gaps (#3), or new-in-this-run vs a reference good
-run (#6).
+### 5 — Anomaly detection — designed 2026-07-14
+Full design in **`anomaly-and-diff-design.md`**. Scoped exactly as this section demanded: no
+ML, three explainable self-baseline detectors (rare templates / silence gaps / late first
+appearance), each finding stating *why* it was flagged, in a findings tab that the #6 bag diff
+later feeds too ("new vs reference" is the fourth detector). All O(n) over existing data
+(`lineTpl_`, tsKeys).
 
 ### 9 — Condense repeated (collapse noise runs)
 **Problem (real, from a customer log):** a single template can dominate a file — e.g.
