@@ -692,6 +692,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     };
     results_->tagChart()->onTagClick = [this](int styleId) { OnTagChartClick(styleId); };
     results_->topView()->onPick = [this](int32_t cluster) { OnTopPick(cluster); };
+    results_->topView()->onContextMenu = [this](int32_t cluster, int x, int y) {
+        ShowTopMenu(cluster, x, y);
+    };
+    // Muted-template predicate for the canvas fold layer. EnsureTemplates keeps
+    // lineTpl_ covering tail-appended lines; the set is only non-empty (and the
+    // fold layer only active) after the user muted something.
+    view_->lineMuted = [this](uint32_t lineIdx) {
+        if (lineIdx >= lineTpl_.size()) EnsureTemplates();
+        return lineIdx < lineTpl_.size() && mutedTpl_.count(lineTpl_[lineIdx]) != 0;
+    };
     results_->activity()->onJumpToTime = [this](uint64_t key) {
         if (!view_) return;
         const auto& vis = model_.visible();
@@ -1508,8 +1518,10 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     lastMatchRow_ = -1;
     lastQuery_.clear();
     if (results_) results_->clearLines();  // line matches belong to the old file
-    drain_.clear();      // template ids belong to the old model too
+    drain_.clear();      // template ids (and thus mutes) belong to the old model too
     lineTpl_.clear();
+    mutedTpl_.clear();
+    if (view_) view_->MutesChanged(false);
     if (!keepFileList) {
         resultFiles_.clear();
         resultCounts_.clear();
@@ -1772,9 +1784,9 @@ void MainWindow::OnTagChartClick(int styleId) {
 // since the last pass are fed — a follow-tail rebuild classifies just the new
 // tail. Counts follow the other analytics tabs' convention: checked sources
 // only, thread/tag filters don't shrink them.
-void MainWindow::RebuildTopList() {
-    if (!results_) return;
-    topDirty_ = false;
+// Classify any lines the miner hasn't seen yet (also the "find similar" /
+// mute paths' entry point, so lineTpl_ is usable before the tab ever opened).
+void MainWindow::EnsureTemplates() {
     const size_t n = model_.lineCount();
     if (lineTpl_.size() > n) {  // model shrank without a LoadFile reset — remine
         drain_.clear();
@@ -1783,6 +1795,13 @@ void MainWindow::RebuildTopList() {
     lineTpl_.reserve(n);
     for (size_t i = lineTpl_.size(); i < n; ++i)
         lineTpl_.push_back(drain_.feed(model_.msg(model_.line(i))));
+}
+
+void MainWindow::RebuildTopList() {
+    if (!results_) return;
+    topDirty_ = false;
+    EnsureTemplates();
+    const size_t n = model_.lineCount();
 
     const auto& srcs = model_.sources();
     auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
@@ -1811,8 +1830,44 @@ void MainWindow::RebuildTopList() {
         r.count = counts[(size_t)id];
         r.text = PlainPreview(drain_.templateText(id));  // markup stripped, <*> kept
         if (r.text.empty()) r.text = L"(empty line)";
+        r.muted = mutedTpl_.count(id) != 0;
     }
     results_->topView()->setData(std::move(rows), total);
+}
+
+// Fold (or unfold) every run of this template in the canvas — the "mute this
+// pattern" affordance. Session-scoped: cluster ids reset with the model, so
+// LoadFile clears the muted set too.
+void MainWindow::ToggleMuteTemplate(int32_t cluster) {
+    if (cluster < 0) return;
+    bool muted = mutedTpl_.count(cluster) != 0;
+    if (muted)
+        mutedTpl_.erase(cluster);
+    else
+        mutedTpl_.insert(cluster);
+    if (view_) view_->MutesChanged(!mutedTpl_.empty());
+    if (results_ && !results_->collapsed() && results_->activeTab() == 8)
+        RebuildTopList();  // re-dim the row's muted state
+    if (status_)
+        status_->setText(muted ? L"Template unmuted — its lines show normally again"
+                               : L"Template muted — its runs fold in the view "
+                                 L"(right-click to unmute)");
+}
+
+// Right-click on a Top-messages row: list its lines or toggle its mute.
+void MainWindow::ShowTopMenu(int32_t cluster, int screenX, int screenY) {
+    if (cluster < 0) return;
+    bool muted = mutedTpl_.count(cluster) != 0;
+    enum { T_LIST = 1, T_MUTE };
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, T_LIST, L"List matching lines");
+    AppendMenuW(m, MF_STRING, T_MUTE,
+                muted ? L"Unmute this template" : L"Mute this template (fold its runs)");
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, 0,
+                                  hwnd_, nullptr);
+    DestroyMenu(m);
+    if (cmd == T_LIST) OnTopPick(cluster);
+    if (cmd == T_MUTE) ToggleMuteTemplate(cluster);
 }
 
 // A Top-messages row was clicked: fill the Line-matches tab with that
@@ -3153,13 +3208,27 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
         return s;
     };
 
-    enum { C_ADD = 1, C_EDIT, C_REMOVE, C_HIDE_THREAD, C_ONLY_THREAD, C_HIDE_SOURCE };
+    enum { C_ADD = 1, C_EDIT, C_REMOVE, C_HIDE_THREAD, C_ONLY_THREAD, C_HIDE_SOURCE,
+           C_SIMILAR, C_MUTE };
+    // The clicked line's mined template (for "find similar" / mute).
+    EnsureTemplates();
+    uint32_t lineIdx = model_.visible()[visRow];
+    int32_t cluster = (lineIdx < lineTpl_.size()) ? lineTpl_[lineIdx] : -1;
+    bool tplMuted = cluster >= 0 && mutedTpl_.count(cluster) != 0;
+
     HMENU m = CreatePopupMenu();
     if (ann) {
         AppendMenuW(m, MF_STRING, C_EDIT, L"Edit note…");
         AppendMenuW(m, MF_STRING, C_REMOVE, L"Remove note");
     } else {
         AppendMenuW(m, MF_STRING, C_ADD, L"Add note…");
+    }
+    if (cluster >= 0) {
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(m, MF_STRING, C_SIMILAR, L"Find similar lines");
+        AppendMenuW(m, MF_STRING, C_MUTE,
+                    tplMuted ? L"Unmute this message template"
+                             : L"Mute lines like this (fold repeats)");
     }
     // Quick thread filtering right from the line — no hunting through the
     // THREADS list for the id. "Show only" narrows to just this channel.
@@ -3205,6 +3274,8 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
             model_.setSourceVisible(srcId, false);
             refilter(L"Source hidden");
             break;
+        case C_SIMILAR: OnTopPick(cluster); break;
+        case C_MUTE:    ToggleMuteTemplate(cluster); break;
     }
 }
 

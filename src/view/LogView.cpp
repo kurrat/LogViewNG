@@ -185,7 +185,7 @@ LRESULT LogView::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 // A double-click on a folded summary row just expands it (handled
                 // by OnLButtonDown) — don't also open the Detail tab.
                 bool wasFolded =
-                    condense_ && row >= 0 && row < (int)disp_.size() && disp_[row].folded;
+                    foldActive() && row >= 0 && row < (int)disp_.size() && disp_[row].folded;
                 OnLButtonDown(x, y);  // place the caret/anchor (or expand the run)
                 if (!wasFolded && onShowDetail && !model_.visible().empty())
                     onShowDetail(displayToVisible(row));
@@ -407,15 +407,39 @@ void LogView::detectRepeat(size_t i, size_t n, uint32_t& period, uint32_t& reps)
 // each line gets its own row and the head carries runHeadLen for the collapse caret).
 void LogView::RebuildDisplay() {
     disp_.clear();
-    if (!condense_) return;
+    if (!foldActive()) return;
     const auto& vis = model_.visible();
     size_t n = vis.size();
     if (sigHash_.size() < model_.lineCount()) sigHash_.resize(model_.lineCount(), kNoSig);
 
+    auto isMuted = [&](size_t r) { return muteActive_ && lineMuted && lineMuted(vis[r]); };
     size_t i = 0;
     while (i < n) {
+        // Muted templates fold first: a maximal adjacent run of ≥2 muted lines
+        // collapses into one summary regardless of template equality or the
+        // condense toggle (period 0 marks it for the "muted" label). A single
+        // stray muted line just shows normally.
+        if (isMuted(i)) {
+            size_t j = i + 1;
+            while (j < n && isMuted(j)) ++j;
+            uint32_t len = (uint32_t)(j - i);
+            if (len >= 2) {
+                if (expandedRuns_.count(runKeyOf(vis[i]))) {
+                    disp_.push_back({(uint32_t)i, 1, false, len, 1});  // head + caret
+                    for (uint32_t k = 1; k < len; ++k)
+                        disp_.push_back({(uint32_t)i + k, 1, false, 0, 1});
+                } else {
+                    disp_.push_back({(uint32_t)i, len, true, 0, 0});   // muted summary
+                }
+                i = j;
+                continue;
+            }
+            disp_.push_back({(uint32_t)i, 1, false, 0, 1});
+            ++i;
+            continue;
+        }
         uint32_t period = 1, reps = 1;
-        detectRepeat(i, n, period, reps);
+        if (condense_) detectRepeat(i, n, period, reps);
         uint32_t foldLen = period * reps;
         if (reps >= 2 && foldLen >= kMinRun) {
             bool expanded = expandedRuns_.count(runKeyOf(vis[i])) != 0;
@@ -435,12 +459,12 @@ void LogView::RebuildDisplay() {
 }
 
 int LogView::displayCount() const {
-    return condense_ ? (int)disp_.size() : (int)model_.visible().size();
+    return foldActive() ? (int)disp_.size() : (int)model_.visible().size();
 }
 
 void LogView::displayRowInfo(int dr, uint32_t& visStart, uint32_t& visCount,
                              bool& folded, uint32_t& runHeadLen, uint32_t& period) const {
-    if (!condense_ || dr < 0 || dr >= (int)disp_.size()) {
+    if (!foldActive() || dr < 0 || dr >= (int)disp_.size()) {
         visStart = (uint32_t)std::max(0, dr);
         visCount = 1;
         folded = false;
@@ -457,13 +481,13 @@ void LogView::displayRowInfo(int dr, uint32_t& visStart, uint32_t& visCount,
 }
 
 int LogView::displayToVisible(int dr) const {
-    if (!condense_) return dr;
+    if (!foldActive()) return dr;
     if (dr < 0 || dr >= (int)disp_.size()) return 0;
     return (int)disp_[dr].visStart;
 }
 
 int LogView::visibleToDisplay(int visRow) const {
-    if (!condense_) return visRow;
+    if (!foldActive()) return visRow;
     if (disp_.empty()) return 0;
     // disp_ is sorted by visStart and tiles [0, visible().size()); find the last
     // entry whose visStart <= visRow.
@@ -507,6 +531,19 @@ void LogView::SetCondense(bool on) {
     currentMatch_ = -1;
     RebuildDisplay();
     topRow_ = visibleToDisplay(visTop);  // restore the same top line in the new space
+    UpdateScrollBars();
+    Invalidate();
+}
+
+// The muted-template set changed: refold. Mirrors SetCondense — the display
+// space changes, so remember/restore the top line in visible space.
+void LogView::MutesChanged(bool anyMuted) {
+    int visTop = displayToVisible(topRow_);
+    muteActive_ = anyMuted;
+    anchorRow_ = caretRow_ = -1;  // selection space changes
+    currentMatch_ = -1;
+    RebuildDisplay();
+    topRow_ = visibleToDisplay(visTop);
     UpdateScrollBars();
     Invalidate();
 }
@@ -586,7 +623,7 @@ void LogView::GoToVisibleRow(int row) {
     if (row < 0 || row >= total) return;
     // If the target line sits inside a collapsed run, expand that run so the real
     // line shows and can be highlighted in place.
-    if (condense_) {
+    if (foldActive()) {
         int dr = visibleToDisplay(row);
         if (dr >= 0 && dr < (int)disp_.size() && disp_[dr].folded) {
             expandedRuns_.insert(runKeyOf(model_.visible()[disp_[dr].visStart]));
@@ -904,7 +941,12 @@ void LogView::OnPaint() {
                                 Widen(model_.ts(last)) + L")";
             wchar_t cnt[48];
             std::wstring summary;
-            if (period > 1) {
+            if (period == 0) {
+                // Muted-template fold ("mute this pattern"): the run may mix
+                // several muted templates, so lead with the muted marker.
+                swprintf(cnt, 48, L"[muted] \x00D7%u   ", vCount);
+                summary = L"\x25B8 " + std::wstring(cnt) + sig + L" \x2026" + span;
+            } else if (period > 1) {
                 // Repeated multi-line block: "[P lines] ×R  <first line> …"
                 swprintf(cnt, 48, L"[%u lines] \x00D7%u   ", period, vCount / period);
                 summary = L"\x25B8 " + std::wstring(cnt) + sig + L" \x2026" + span;
@@ -1348,7 +1390,7 @@ void LogView::OnLButtonDown(int x, int y) {
 
     // Condense: a click on a folded summary row expands it; a click in the caret
     // zone of an expanded run head collapses it again. Neither starts a selection.
-    if (condense_ && row >= 0 && row < (int)disp_.size()) {
+    if (foldActive() && row >= 0 && row < (int)disp_.size()) {
         const DisplayRow& d = disp_[row];
         if (d.folded) {
             expandedRuns_.insert(runKeyOf(model_.visible()[d.visStart]));
