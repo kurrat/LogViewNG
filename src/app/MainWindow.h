@@ -228,6 +228,9 @@ private:
     void MarkAnalyticsChanged();
     void OnTagChartClick(int styleId);  // Tags-tab bar clicked: solo/restore the tag filter
     void OnTopPick(int32_t cluster);    // Top-messages row clicked: list its lines
+    void EnsureTemplates();             // classify lines added since the last Drain pass
+    void ToggleMuteTemplate(int32_t cluster);  // (un)fold this template in the canvas
+    void ShowTopMenu(int32_t cluster, int screenX, int screenY);  // Top-messages row right-click
 
     // Data extraction (Extract tab): named fields pulled from each line's inner
     // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
@@ -268,10 +271,12 @@ private:
     bool topDirty_ = true;        // Top-messages list is stale (rebuilt when shown)
 
     // Top messages: Drain template miner + the per-line cluster id it assigned.
-    // Drain is online, so RebuildTopList feeds only lines added since the last
-    // pass (follow-tail stays cheap); LoadFile resets both with the model.
+    // Drain is online, so EnsureTemplates feeds only lines added since the last
+    // pass (follow-tail stays cheap); LoadFile resets all three with the model
+    // (cluster ids — and thus mutes — are only stable within one loaded set).
     Drain drain_;
     std::vector<int32_t> lineTpl_;  // parallel to model_.line(i)
+    std::set<int32_t> mutedTpl_;    // muted templates: the canvas folds their runs
 
     // Results panel: dockable to the bottom (default) or the right edge. The same
     // splitter window resizes it on whichever axis is active; height/width persist

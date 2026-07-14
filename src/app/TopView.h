@@ -23,6 +23,7 @@ class TopView {
         int32_t cluster = -1;  // Drain cluster id
         std::wstring text;     // template text (markup stripped, "<*>" wildcards)
         uint32_t count = 0;    // lines covered (checked sources only)
+        bool muted = false;    // template is muted (its runs fold in the canvas)
     };
 
     explicit TopView(const Theme& theme) : theme_(theme) {}
@@ -40,6 +41,7 @@ class TopView {
     void setData(std::vector<Row> rows, uint64_t total);
 
     std::function<void(int32_t cluster)> onPick;  // row clicked
+    std::function<void(int32_t cluster, int screenX, int screenY)> onContextMenu;  // right-click
 
  private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);

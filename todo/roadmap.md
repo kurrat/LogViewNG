@@ -29,10 +29,12 @@ Decisions made:
 1. ~~Annotations (#8)~~ ✅ · ~~Multi-filter (#1)~~ ✅ (QueryBar) · ~~Condense-repeated (#9)~~ ✅ · ~~Time-viz (#3)~~ ✅ (Log Activity tab)
 2. ~~Diagrams (#2)~~ ✅ ("Tags" tab)
 3. ~~Drain templating engine → Top-N (#4)~~ ✅ (`model/Drain.*` + "Top messages" tab)
-4. **Next candidates:** "find similar lines" context action (per-line cluster ids in
-   `MainWindow::lineTpl_` make this nearly free) · Drain templates as #9 Tier-B signature
-   source ("mute this pattern") · heatmap (#7) as an Activity-tab view mode
-5. Log-diff (#6), then anomaly detection (#5) scoped to one concrete heuristic that reuses the above
+4. ~~"Find similar lines" context action~~ ✅ · ~~"Mute this pattern" (Drain → #9 folds)~~ ✅
+   (both 2026-07-14: canvas right-click + Top-messages right-click; muted-template runs fold
+   as `▸ [muted] ×N` even with condense off, session-scoped)
+5. **Next candidates:** heatmap (#7) as an Activity-tab view mode · persist mutes by template
+   *text* so they survive reloads · log-diff (#6)
+6. Log-diff (#6), then anomaly detection (#5) scoped to one concrete heuristic that reuses the above
 
 (#9 is the cheapest, highest-payoff consumer of the normalization layer — a thin
 adjacency collapse can even ship before the full templating engine. See addendum.)
@@ -99,8 +101,13 @@ at ≥50% position-equal tokens, merges wildcard differing positions; digit toke
 `Signature.h`. Validated: volatile-tail GIO lines group to one cluster, 200k lines ≈ 0.15 s.
 `MainWindow::lineTpl_` holds each line's cluster id (fed incrementally on follow-tail; reset on
 LoadFile). Rows ranked by count over checked sources, click → that template's lines fill the
-Line-matches tab. **Still open:** per-line "find similar" context action (cluster ids make it
-nearly free) and feeding Drain templates into condense (#9) as the Tier-B signature source.
+Line-matches tab. **Follow-ups also shipped (2026-07-14):** *Find similar lines* on the canvas
+right-click menu (lists the clicked line's template siblings), and **mute this pattern** —
+canvas or Top-messages right-click marks a template muted, and the canvas folds every adjacent
+run of ≥2 muted lines into `▸ [muted] ×N` even while the condense toggle is off (the Drain →
+#9 integration; `LogView::lineMuted` + `MutesChanged`, `DisplayRow.period==0`). Mutes are
+session-scoped (cluster ids reset with the model); persisting them by template *text* is a
+possible later increment.
 
 ### 6 — Log diff (good vs failed run)
 Load run B as a second source set; normalize both message streams (shared templating), then

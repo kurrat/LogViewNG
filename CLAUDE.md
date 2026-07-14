@@ -79,7 +79,9 @@ legacy collection lib) — just the STL. Layout under `src/`:
 - **`app/FilterPanel.*`** — owner-drawn side panel, **collapsible to a narrow rail** (chevron in
   its FILTERS top strip; state persists as `PanelCollapsed`, layout in `MainWindow`
   `LayoutChildren`). The canvas right-click menu offers *Hide thread / Show only thread / Hide
-  source* for the clicked line (`MainWindow::ShowLineMenu`), mirroring the panel checkboxes.
+  source* for the clicked line (`MainWindow::ShowLineMenu`), mirroring the panel checkboxes,
+  plus *Find similar lines* (lists the line's Drain-template siblings in Line matches) and
+  *Mute lines like this* (folds the template's runs — see `app/TopView.*`).
   Three indexed sections (`SEC_SOURCES`,
   `SEC_THREADS`, `SEC_TAGS`): **SOURCES** sits compact at the top (shown whenever ≥1 log is open
   so its **＋ Add** action is reachable; hidden only when nothing is loaded), **THREADS** scrolls
@@ -137,6 +139,11 @@ legacy collection lib) — just the STL. Layout under `src/`:
   cheap; `LoadFile` resets the miner with the model. Clicking a row fills the Line-matches tab
   with that template's visible lines (same line#+timestamp prefix as find-all) and jumps the
   canvas. All three analytics tabs share `MarkAnalyticsChanged`'s dirty-flag deferral.
+  **Muting:** right-click a row (or a canvas line) → *Mute this template*: the canvas folds
+  every adjacent run of ≥2 muted-template lines into a `▸ [muted] ×N` summary **even while the
+  condense toggle is off** (`LogView::lineMuted` predicate + `MutesChanged`; `foldActive()` =
+  condense OR mutes; `DisplayRow.period == 0` marks a muted fold). Muted rows read dimmed in
+  the tab. Session-scoped: cluster ids — and thus mutes — reset with `LoadFile`.
 - **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
   GDI helpers.
 - **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid

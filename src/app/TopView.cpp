@@ -160,6 +160,15 @@ LRESULT TopView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             if (row >= 0 && onPick) onPick(rows_[(size_t)row].cluster);
             return 0;
         }
+        case WM_RBUTTONUP: {
+            int row = rowAt(GET_Y_LPARAM(l));
+            if (row >= 0 && onContextMenu) {
+                POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+                ClientToScreen(hwnd_, &p);
+                onContextMenu(rows_[(size_t)row].cluster, p.x, p.y);
+            }
+            return 0;
+        }
         case WM_SETCURSOR: {
             POINT p;
             GetCursorPos(&p);
@@ -256,9 +265,11 @@ void TopView::Paint(HDC hdc, const RECT& rc) {
             draw::FillRound(hdc, RECT{padL, y + S(3), padL + w, y + rowH() - S(3)}, S(3),
                             CR(theme_.accentWeak));
 
-        SetTextColor(hdc, CR(theme_.chromeText));
+        // Muted templates (folded in the canvas) read dimmed here.
+        SetTextColor(hdc, CR(r.muted ? theme_.faint : theme_.chromeText));
         RECT tr{padL + S(4), y, textRight, y + rowH()};
-        DrawTextW(hdc, r.text.c_str(), -1, &tr,
+        std::wstring label = r.muted ? L"[muted]  " + r.text : r.text;
+        DrawTextW(hdc, label.c_str(), -1, &tr,
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 
         SetTextColor(hdc, CR(theme_.muted));

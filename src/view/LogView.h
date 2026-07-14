@@ -126,6 +126,14 @@ public:
     void SetCondense(bool on);
     bool condensing() const { return condense_; }
 
+    // Muted message templates ("mute this pattern"): the host-provided
+    // predicate marks lines whose mined template the user muted; any adjacent
+    // run of ≥2 muted lines folds into one summary row even while the global
+    // condense toggle is off (a single stray muted line just shows normally).
+    // Call MutesChanged whenever the muted set changes.
+    std::function<bool(uint32_t lineIdx)> lineMuted;
+    void MutesChanged(bool anyMuted);
+
     // Bookmark capture/restore. Selection is in (visible-row, message UTF-16
     // column) space — the same space a snapshot is later resolved back into.
     // Internally the selection lives in display-row space; these convert at the
@@ -212,8 +220,10 @@ private:
         uint32_t visCount;    // 1 for a normal row; folded line count (period*reps)
         bool folded;          // true => one summary row standing in for visCount lines
         uint32_t runHeadLen;  // >0 on the first row of an *expanded* run (caret hint)
-        uint32_t period;      // 1 = single-line run; >1 = repeated multi-line block
+        uint32_t period;      // 1 = single-line run; >1 = repeated block; 0 = muted fold
     };
+    // The display-row layer is live when condensing OR any template is muted.
+    bool foldActive() const { return condense_ || muteActive_; }
     void RebuildDisplay();                  // (re)group visible() into disp_
     int displayCount() const;               // # display rows (== visible().size() when off)
     void displayRowInfo(int dr, uint32_t& visStart, uint32_t& visCount,
@@ -286,14 +296,15 @@ private:
 
     // Condense-repeated state (feature #9). topRow_/caretRow_/anchorRow_/
     // currentMatch_ are display-row indices; they equal visible-row indices when
-    // condense_ is off.
+    // foldActive() is off.
     bool condense_ = false;
+    bool muteActive_ = false;  // any muted templates (folds even when !condense_)
     static constexpr uint32_t kMinRun = 3;     // fold runs of at least this many lines
     static constexpr uint32_t kMaxPeriod = 32; // largest repeated-block size we detect
     static constexpr uint64_t kNoSig = ~0ull;  // "uncomputed" sentinel in sigHash_
     std::vector<uint64_t> sigHash_;             // per line index (lazily filled)
     std::unordered_set<uint64_t> expandedRuns_; // runs the user/search has expanded
-    std::vector<DisplayRow> disp_;              // built only while condense_ is on
+    std::vector<DisplayRow> disp_;              // built only while foldActive()
 
     // Scroll state.
     int topRow_ = 0;       // index into the display rows (see condense_)
