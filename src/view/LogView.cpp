@@ -12,6 +12,7 @@
 
 #include "export/ClipboardExport.h"
 #include "model/LogModel.h"
+#include "model/Severity.h"
 #include "model/Signature.h"
 #include "parse/Tokenizer.h"
 #include "search/Search.h"
@@ -80,10 +81,11 @@ constexpr float kSbW = 13.0f;       // scrollbar thickness (px ~ DIP at 96 dpi)
 constexpr float kMinThumb = 28.0f;  // minimum thumb length
 constexpr float kMmW = 7.0f;        // severity minimap width (px ~ DIP at 96 dpi)
 
-// Severity ruler colors (theme-independent so they read in light and dark, like
-// the bookmark availability dots).
-constexpr Color kSevError{0xDC, 0x32, 0x2F};   // error / exception
-constexpr Color kSevWarn{0xE0, 0x9B, 0x16};    // warning
+// Severity ruler colors — shared with the activity chart's x-axis strip
+// (theme-independent so they read in light and dark, like the bookmark
+// availability dots).
+constexpr Color kSevError = kSevErrorColor;
+constexpr Color kSevWarn = kSevWarnColor;
 
 // Multiply a color's channels by f (clamped) — for the two-tone track shades.
 Color Shade(const Color& c, float f) {
@@ -1226,16 +1228,10 @@ void LogView::EnsureSeverity() {
     // EXCEPTION style); Director maps its LEVEL likewise. (Text scanning was worse
     // still — it flagged paths like "class\exception\exception.pts".)
     const auto& styles = model_.styleList();
-    auto sevOfStyle = [&](std::string_view nm) -> uint8_t {
-        if (nm == "ERROR" || nm == "EXCEPTION") return 2;
-        if (nm.size() >= 3 && nm.compare(nm.size() - 3, 3, "NOK") == 0) return 2;  // NOK/RNOK/…
-        if (nm == "WARNING") return 1;
-        return 0;
-    };
     sev_.resize(n);
     for (size_t i = from; i < n; ++i) {
         auto [ids, cnt] = model_.lineStyles(model_.line(i));
-        sev_[i] = cnt ? sevOfStyle(styles[ids[0]].name) : 0;
+        sev_[i] = cnt ? StyleSeverity(styles[ids[0]].name) : 0;
     }
 }
 

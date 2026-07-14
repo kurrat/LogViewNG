@@ -79,6 +79,18 @@ struct Theme {
         return t;
     }
 
+    // Brighten dark log colors for chrome drawn on a dark background (mirrors
+    // the canvas' LogView::adaptFg): tag swatches, chart bars. No-op in light.
+    Color AdaptFg(const Color& c) const {
+        if (!dark || !c.set) return c;
+        int mx = c.r > c.g ? (c.r > c.b ? c.r : c.b) : (c.g > c.b ? c.g : c.b);
+        if (mx >= 150) return c;
+        if (mx == 0) return text;
+        float sc = 170.0f / mx;
+        auto up = [&](uint8_t v) { float s = v * sc; return (uint8_t)(s > 255.0f ? 255.0f : s); };
+        return Color{up(c.r), up(c.g), up(c.b)};
+    }
+
     static Theme Dark() {
         Theme t;
         t.dark = true;

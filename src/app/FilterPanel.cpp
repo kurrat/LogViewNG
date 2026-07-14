@@ -133,16 +133,6 @@ bool NatLess(std::string_view a, std::string_view b) {
     return (a.size() - i) < (b.size() - j);
 }
 
-// Brighten dark log colors on a dark background (mirrors LogView::adaptFg).
-Color AdaptFg(const Color& c, const Theme& t) {
-    if (!t.dark || !c.set) return c;
-    int mx = std::max({c.r, c.g, c.b});
-    if (mx >= 150) return c;
-    if (mx == 0) return t.text;
-    float sc = 170.0f / mx;
-    auto up = [&](uint8_t v) { return (uint8_t)std::min(255.0f, v * sc); };
-    return Color{up(c.r), up(c.g), up(c.b)};
-}
 }  // namespace
 
 void FilterPanel::RegisterClass(HINSTANCE hinst) {
@@ -751,7 +741,7 @@ void FilterPanel::PaintRow(HDC hdc, int section, int displayPos, const RECT& rc)
     int nameX = cb.right + S(8);
     if (section == SEC_SOURCES || section == SEC_TAGS) {
         Color sc = (section == SEC_SOURCES) ? SourceColor((uint32_t)index)
-                                            : AdaptFg(swatch_[index], theme_);
+                                            : theme_.AdaptFg(swatch_[index]);
         RECT sw{nameX, cy - swSize_ / 2, nameX + swSize_, cy - swSize_ / 2 + swSize_};
         FillRound(hdc, sw, S(2), sc.set ? CR(sc) : CR(theme_.faint));
         nameX = sw.right + S(8);

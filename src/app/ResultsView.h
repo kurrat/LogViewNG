@@ -1,5 +1,6 @@
-// Collapsible search-results area: a header with six tabs ("Files" /
-// "Line matches" / "Bookmarks" / "Detail" / "Notes" / "Extract") + a collapse
+// Collapsible search-results area: a header with eight tabs ("Files" /
+// "Line matches" / "Bookmarks" / "Detail" / "Notes" / "Extract" /
+// "Log Activity" / "Tags") + a collapse
 // chevron, over owner-drawn list boxes (only the active tab's list is shown).
 // The header is GDI-drawn from the Theme; the lists are native LISTBOXes with
 // LBS_OWNERDRAWFIXED so we draw their rows in theme colors while keeping native
@@ -12,11 +13,14 @@
 #include <windows.h>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "app/ActivityView.h"
 #include "app/Bookmarks.h"  // BmAvail
+#include "app/TagChartView.h"
 #include "view/Theme.h"
 
 namespace lv {
@@ -64,7 +68,16 @@ class ResultsView {
     // Detail tab: stream RTF bytes (built by BuildRtf) into the RichEdit.
     void setDetail(const std::string& rtf);
 
-    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract
+    // Log Activity tab: the hosted per-source lines-per-time chart (the host
+    // pushes the histogram data and receives click-to-jump callbacks).
+    ActivityView* activity() { return activity_.get(); }
+
+    // Tags tab: the hosted per-tag count bar chart (host pushes counts and
+    // receives click-to-filter callbacks).
+    TagChartView* tagChart() { return tagChart_.get(); }
+
+    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract 6=activity 7=tags
+    int activeTab() const { return activeTab_; }
     void expand();               // un-collapse (host re-lays out via collapsed())
     void setCollapsed(bool c);   // restore persisted collapse state (host lays out via collapsed())
     void setDockRight(bool r);   // reflect the host's dock mode in the header glyph
@@ -77,6 +90,7 @@ class ResultsView {
     std::function<void(int data, int screenX, int screenY)> onNoteContextMenu;  // notes tab, right-click
     std::function<void()> onToggleCollapse;
     std::function<void()> onToggleDock;  // header dock button: bottom <-> right
+    std::function<void(int tab)> onTabChanged;  // fired by setActiveTab (any caller)
 
     // Bookmarks tab. Restore mirrors find-in-files: double-click (or the Restore
     // button) replaces the view; Ctrl+double-click opens a new LogView window.
@@ -120,7 +134,7 @@ class ResultsView {
     void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    static constexpr int kTabs = 6;
+    static constexpr int kTabs = 8;
     void TabLabels(std::wstring labels[kTabs]) const;  // tab captions incl. live counts
     void HeaderRects(HDC hdc, RECT tabs[kTabs], RECT& dock, RECT& collapse) const;
     // Right dock can get too narrow for the tab row; the tabs then stack as
@@ -149,6 +163,8 @@ class ResultsView {
     HWND notesLB_ = nullptr;
     HWND extractLB_ = nullptr;  // Extract tab: defined extraction fields
     HWND detailRE_ = nullptr;  // RichEdit for the Detail tab
+    std::unique_ptr<ActivityView> activity_;  // Log Activity tab: the chart
+    std::unique_ptr<TagChartView> tagChart_;  // Tags tab: per-tag count bars
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;
     HFONT monoBold_ = nullptr;
@@ -162,7 +178,7 @@ class ResultsView {
     std::vector<std::string> lineMsgs_;            // parallel to linesLB_ rows: raw UTF-8
     std::vector<int> linePrefixLen_;               // parallel: dim line# prefix length
 
-    int activeTab_ = 1;  // default to line matches
+    int activeTab_ = 6;  // default to Log Activity at startup (find-all switches to 1)
     bool collapsed_ = false;
     bool dockRight_ = false;  // mirrors the host's dock mode (for the header glyph)
     int headerH_ = 30;

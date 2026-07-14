@@ -160,6 +160,14 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     SendMessageW(notesLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
     SendMessageW(extractLB_, WM_SETFONT, (WPARAM)monoFont_, TRUE);
 
+    // Log Activity tab: the per-source lines-per-time chart.
+    activity_ = std::make_unique<ActivityView>(theme_);
+    activity_->Create(hinst, container_);
+
+    // Tags tab: the per-tag count bar chart.
+    tagChart_ = std::make_unique<TagChartView>(theme_);
+    tagChart_->Create(hinst, container_);
+
     // Detail tab: a read-only RichEdit. No ES_AUTOHSCROLL -> it word-wraps long
     // lines to the control width; colors arrive baked into the streamed RTF.
     detailRE_ = CreateWindowExW(0, MSFTEDIT_CLASS, L"",
@@ -208,6 +216,8 @@ void ResultsView::OnDpiChanged(int dpi) {
     SendMessageW(bmLB_, LB_SETITEMHEIGHT, 0, S(40));
     SendMessageW(notesLB_, LB_SETITEMHEIGHT, 0, S(18));
     SendMessageW(extractLB_, LB_SETITEMHEIGHT, 0, S(18));
+    if (activity_) activity_->OnDpiChanged(dpi);
+    if (tagChart_) tagChart_->OnDpiChanged(dpi);
     Layout();
     InvalidateRect(container_, nullptr, TRUE);
 }
@@ -529,18 +539,24 @@ void ResultsView::Layout() {
     MoveWindow(extractLB_, 0, bmTop, W, bmH, TRUE);  // extract also sits under its strip
     MoveWindow(notesLB_, 0, top, W, lh, TRUE);
     MoveWindow(detailRE_, 0, top, W, lh, TRUE);
+    if (activity_) MoveWindow(activity_->hwnd(), 0, top, W, lh, TRUE);
+    if (tagChart_) MoveWindow(tagChart_->hwnd(), 0, top, W, lh, TRUE);
     bool showFiles = !collapsed_ && activeTab_ == 0;
     bool showLines = !collapsed_ && activeTab_ == 1;
     bool showBm = !collapsed_ && activeTab_ == 2;
     bool showDetail = !collapsed_ && activeTab_ == 3;
     bool showNotes = !collapsed_ && activeTab_ == 4;
     bool showExtract = !collapsed_ && activeTab_ == 5;
+    bool showActivity = !collapsed_ && activeTab_ == 6;
+    bool showTags = !collapsed_ && activeTab_ == 7;
     ShowWindow(filesLB_, showFiles ? SW_SHOW : SW_HIDE);
     ShowWindow(linesLB_, showLines ? SW_SHOW : SW_HIDE);
     ShowWindow(bmLB_, showBm ? SW_SHOW : SW_HIDE);
     ShowWindow(detailRE_, showDetail ? SW_SHOW : SW_HIDE);
     ShowWindow(notesLB_, showNotes ? SW_SHOW : SW_HIDE);
     ShowWindow(extractLB_, showExtract ? SW_SHOW : SW_HIDE);
+    if (activity_) ShowWindow(activity_->hwnd(), showActivity ? SW_SHOW : SW_HIDE);
+    if (tagChart_) ShowWindow(tagChart_->hwnd(), showTags ? SW_SHOW : SW_HIDE);
 }
 
 void ResultsView::TabLabels(std::wstring labels[kTabs]) const {
@@ -555,6 +571,8 @@ void ResultsView::TabLabels(std::wstring labels[kTabs]) const {
     labels[3] = L"Detail";
     labels[4] = L"Notes  " + std::to_wstring(ncount);
     labels[5] = L"Extract  " + std::to_wstring(xcount);
+    labels[6] = L"Log Activity";
+    labels[7] = L"Tags";
 }
 
 // Whether the tab row would overflow the panel width (only possible in the
@@ -984,6 +1002,8 @@ void ResultsView::ApplyTheme(bool dark) {
     SetWindowTheme(notesLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SetWindowTheme(extractLB_, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     SendMessageW(detailRE_, EM_SETBKGNDCOLOR, 0, (LPARAM)CR(theme_.chromeBg));
+    if (activity_) activity_->ApplyTheme();
+    if (tagChart_) tagChart_->ApplyTheme();
     InvalidateRect(detailRE_, nullptr, TRUE);
     InvalidateRect(container_, nullptr, TRUE);
     InvalidateRect(filesLB_, nullptr, TRUE);
@@ -1070,6 +1090,7 @@ void ResultsView::setActiveTab(int tab) {
     activeTab_ = tab;
     Layout();
     InvalidateRect(container_, nullptr, FALSE);
+    if (onTabChanged) onTabChanged(tab);
 }
 
 void ResultsView::setDetail(const std::string& rtf) {

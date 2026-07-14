@@ -87,16 +87,46 @@ legacy collection lib) — just the STL. Layout under `src/`:
   scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
   header actions.
 - **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks / Detail /
-  Notes / Extract tabs. When docked **right** and too narrow for the tab row, the tabs stack
+  Notes / Extract / Log Activity / Tags tabs. When docked **right** and too narrow for the tab row, the tabs stack
   **vertically** under the buttons-only header (`tabsVertical()`/`bandHeight()`). Tabs sit over
   owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
   **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
-  `LBS_HASSTRINGS` or `LB_GETTEXT` returns garbage and rows draw blank. Double-clicking a line in
+  `LBS_HASSTRINGS` or `LB_GETTEXT` returns garbage and rows draw blank. Line-match rows are
+  sorted chronologically (stable sort on the snapshot's `tsKey`s) and their dim prefix carries
+  the per-file line# **and the timestamp** (time-of-day only in compact-columns mode), built in
+  the `WM_APP_FINDALLDONE` handler. Double-clicking a line in
   the canvas (`LogView::onShowDetail`) renders it in the Detail tab via `app/DetailRender.*`:
   `BuildDetailLines` returns styled `ExportLines` (a dim line#/thread/ts/source header + the
   message — XML pretty-printed with tag/attr/value syntax colors, else word-wrapped plain text),
   which `BuildRtf` turns into RTF that's streamed in (`EM_STREAMIN`). Colors come from `Theme`, so
   the dark toggle re-bakes the detail (`MainWindow::RenderDetail`).
+- **`app/ActivityView.*`** — the **Log Activity** tab's GDI chart (the tab shown by default at
+  startup): log lines per time bucket,
+  one 2 px polyline per source in its `SourceColor` swatch hue over a recessive grid; legend on
+  top, rate labels (lines/s or lines/min per the bucket width) left, wall-clock ticks below.
+  A thin **severity strip** under the x-axis baseline mirrors the canvas minimap (amber =
+  warning, red = error/exception in the bucket; classification shared via `model/Severity.h`),
+  and the hover readout appends the bucket's warning/error counts.
+  The **y axis is logarithmic by default** — `log10(1+count)`, so 0 stays on the baseline and a
+  startup burst can't flatten the main run into invisibility — with decade gridlines; a `log`/
+  `lin` chip at the legend row's right edge toggles back to linear (0 / 50% / 100% gridlines).
+  `MainWindow::RebuildActivity` scans the parsed lines' `tsKey`s of the **checked** sources only
+  (unchecked SOURCES drop out and the axis shrinks; thread/tag filters don't apply; keys
+  failing `PlausibleTsKey` are skipped), picks a day-dividing bucket width capping the bucket
+  count, and pushes per-source histograms via `setData`; a dirty flag (`MarkActivityChanged`)
+  defers the rebuild until the tab is actually visible (incl. live follow-tail growth). Hover =
+  crosshair + per-source counts for the bucket; click fires `onJumpToTime`, which scrolls the
+  canvas to the first visible line at/after that time.
+- **`app/TagChartView.*`** — the **Tags** tab's GDI chart: one horizontal count bar per named
+  style/tag in its FILTERS-panel swatch color (resolved by probing the tokenizer, dark-adapted
+  via `Theme::AdaptFg`), with count + % of all counted lines and a trailing muted "(no tag)"
+  context row. Bar length is **log-scaled by default** (lin/log chip, same affordance as the
+  activity chart) so ERROR/WARNING slivers stay visible under a dominant DEBUG tag.
+  `MainWindow::RebuildTagChart` counts lines per tag over the **checked sources** (thread/tag
+  filters don't shrink counts — the current tag-filter state shows as **filled vs outlined**
+  bars instead); `MarkAnalyticsChanged` shares the dirty-flag deferral with the activity tab.
+  Clicking a bar solos that tag (`OnTagChartClick`: only it checked + `applyFilter`), clicking
+  the soloed bar restores all tags; wheel scrolls when the tag list overflows.
 - **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
   GDI helpers.
 - **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid

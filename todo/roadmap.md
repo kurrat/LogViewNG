@@ -8,9 +8,9 @@ priority below; the per-feature reasoning follows. (#9 added later — see notes
 | # | Feature | Effort | Risk | Status |
 |---|---------|--------|------|--------|
 | 8 | Per-line annotations | M | Low | **Done** |
-| 1 | Multi filter (compound AND/OR) | M–L | Med | Planned |
-| 2 | Diagrams (severity/tag counts) | M | Low | Planned |
-| 3 | Time visualization (activity/bursts) | M–L | Med | Planned |
+| 1 | Multi filter (compound AND/OR) | M–L | Med | **Mostly done** (QueryBar: AND/OR text terms + NOT + filter view; thread/tag predicates still ride the FilterPanel checkboxes, not the expression) |
+| 2 | Diagrams (severity/tag counts) | M | Low | **Done** ("Tags" tab, 2026-07-14: per-tag count bars, click-to-solo-filter) |
+| 3 | Time visualization (activity/bursts) | M–L | Med | **Done** ("Log Activity" tab, 2026-07: per-source lines/time chart, log/lin y, hover readout, click-to-jump; severity strip on the x axis 2026-07-14) |
 | 7 | Heatmap (time-of-day) | M | Low | Planned |
 | 9 | Condense repeated (collapse noise runs) | S–M | Low | **Done** (Tier A single-line + Tier B blocks) |
 | 4 | Top-N analysis | S→L | Low→Med | Planned |
@@ -19,14 +19,18 @@ priority below; the per-feature reasoning follows. (#9 added later — see notes
 
 Decisions made:
 - **"Multi filter" = compound AND/OR** filter expressions (not just a text axis).
-- **Analytics views (#2, #3, #4, #5, #7) live in a separate dockable panel**, not a
-  ResultsView tab.
+- ~~Analytics views (#2, #3, #4, #5, #7) live in a separate dockable panel.~~
+  **Revised:** #3 shipped as a ResultsView tab ("Log Activity") and that worked
+  out fine — the results area is itself dockable (bottom/right) and collapsible,
+  so remaining analytics (#2, #4, #7) should follow as tabs too; no separate
+  panel/chart toolkit needed (plain GDI à la ActivityView suffices).
 
-## Suggested build order
-1. ~~Annotations (#8)~~ ✅ · Multi-filter (#1) · Diagrams (#2)
-2. Dockable analytics panel + chart toolkit · Time-viz (#3) · Heatmap (#7)
-3. Message normalization/templating engine → **Condense-repeated (#9)** → Top-N (#4) → Log-diff (#6)
-4. Anomaly detection (#5), scoped to one concrete heuristic that reuses the above
+## Suggested build order (updated 2026-07-14)
+1. ~~Annotations (#8)~~ ✅ · ~~Multi-filter (#1)~~ ✅ (QueryBar) · ~~Condense-repeated (#9)~~ ✅ · ~~Time-viz (#3)~~ ✅ (Log Activity tab)
+2. ~~Diagrams (#2)~~ ✅ ("Tags" tab)
+3. **Next: Drain templating engine** (grows out of `model/Signature.h`) → **Top-N (#4)** → "find similar" → better #9 signatures
+4. Heatmap (#7) — only pays off on multi-day spans; fold into the Activity tab as a view mode
+5. Log-diff (#6), then anomaly detection (#5) scoped to one concrete heuristic that reuses the above
 
 (#9 is the cheapest, highest-payoff consumer of the normalization layer — a thin
 adjacency collapse can even ship before the full templating engine. See addendum.)
@@ -65,15 +69,21 @@ the existing `passesFilter` pipeline with a parsed predicate tree (and a text/re
 one predicate type). The UI is the hard part — a chip/expression builder. Re-filter rides on
 the existing `applyFilter()`.
 
-### 2 — Diagrams (severity/tag counts)
-Iterate `visible()`, bucket by style id, draw horizontal bars in each style's own color with
-count + %. Click a bar → apply that tag filter. Data is essentially free.
+### 2 — Diagrams (severity/tag counts) (done)
+Shipped as the **"Tags" ResultsView tab** (`app/TagChartView.*`, 2026-07-14): one count bar
+per named style in its FILTERS-swatch color, count + % of counted lines, "(no tag)" context
+row, log-length bars by default (lin/log chip). Counts run over checked sources (tag/thread
+filters don't shrink them); the tag-filter state reads as filled vs outlined bars. Click a
+bar → show only that tag; click the soloed bar → restore all (mirrors the panel checkboxes).
 
-### 3 — Time visualization
-Bucket `visible()` by tsKey into a density histogram with a red error-rate overlay; gaps =
-idle, spikes = bursts. Click/drag to navigate (reuse the tsKey binary-search from
-`ResolveAnchor`). Best answers "when was action vs only repeated stuff." Doubles as a nav
-minimap.
+### 3 — Time visualization (done)
+Shipped as the **"Log Activity" ResultsView tab** (`app/ActivityView.*`, 2026-07): per-source
+lines-per-bucket polylines in the SOURCES swatch hues, log/lin y toggle, wall-clock ticks,
+hover crosshair with per-source counts, click-to-jump (`onJumpToTime`). Checked sources only;
+`MainWindow::RebuildActivity` + a dirty flag defer rebuilds until the tab is visible.
+2026-07-14: a **severity strip** along the x axis (mirroring the canvas minimap, shared
+classification in `model/Severity.h`) marks warning (amber) / error (red) buckets; the hover
+readout adds the bucket's warning/error counts.
 
 ### 7 — Heatmap
 `UnpackTsKey` → (weekday, hour) buckets → intensity grid; click a cell → jump/load that
