@@ -24,6 +24,7 @@
 #include "app/SourcePicker.h"
 #include "app/StatusBar.h"
 #include "app/Toolbar.h"
+#include "model/Drain.h"
 #include "model/LogModel.h"
 #include "parse/ILogParser.h"
 #include "parse/Tokenizer.h"
@@ -218,13 +219,15 @@ private:
     void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
     const Annotation* AnnotationForRow(int visRow) const;  // note on this line, or null
 
-    // Analytics tabs (Log Activity + Tags): each Rebuild* scans every parsed
-    // line, so MarkAnalyticsChanged defers both via dirty flags and rebuilds
-    // only the tab that's actually showing (the other catches up when opened).
+    // Analytics tabs (Log Activity + Tags + Top messages): each Rebuild* scans
+    // every parsed line, so MarkAnalyticsChanged defers them via dirty flags and
+    // rebuilds only the tab that's actually showing (others catch up when opened).
     void RebuildActivity();
     void RebuildTagChart();
+    void RebuildTopList();
     void MarkAnalyticsChanged();
     void OnTagChartClick(int styleId);  // Tags-tab bar clicked: solo/restore the tag filter
+    void OnTopPick(int32_t cluster);    // Top-messages row clicked: list its lines
 
     // Data extraction (Extract tab): named fields pulled from each line's inner
     // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
@@ -262,6 +265,13 @@ private:
     int detailRow_ = -1;          // visible row currently shown in the Detail tab (-1 = none)
     bool activityDirty_ = true;   // Log Activity chart is stale (rebuilt when shown)
     bool tagChartDirty_ = true;   // Tags chart is stale (rebuilt when shown)
+    bool topDirty_ = true;        // Top-messages list is stale (rebuilt when shown)
+
+    // Top messages: Drain template miner + the per-line cluster id it assigned.
+    // Drain is online, so RebuildTopList feeds only lines added since the last
+    // pass (follow-tail stays cheap); LoadFile resets both with the model.
+    Drain drain_;
+    std::vector<int32_t> lineTpl_;  // parallel to model_.line(i)
 
     // Results panel: dockable to the bottom (default) or the right edge. The same
     // splitter window resizes it on whichever axis is active; height/width persist

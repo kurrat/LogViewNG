@@ -24,6 +24,7 @@
 #include "app/DetailRender.h"
 #include "app/DrawUtil.h"
 #include "app/TagChartView.h"
+#include "app/TopView.h"
 #include "export/ClipboardExport.h"
 #include "io/LogTimeRange.h"
 #include "io/Zip.h"
@@ -452,6 +453,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     ResultsView::RegisterClass(hinst);
     ActivityView::RegisterClass(hinst);
     TagChartView::RegisterClass(hinst);
+    TopView::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
 
     // No menu bar: the toolbar carries everything (less-common actions live in
@@ -617,6 +619,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         // Expanding onto a stale analytics tab: bring its chart up to date.
         if (!resultsCollapsed_ && results_->activeTab() == 6 && activityDirty_) RebuildActivity();
         if (!resultsCollapsed_ && results_->activeTab() == 7 && tagChartDirty_) RebuildTagChart();
+        if (!resultsCollapsed_ && results_->activeTab() == 8 && topDirty_) RebuildTopList();
     };
     results_->onToggleDock = [this] {
         resultsDockRight_ = !resultsDockRight_;
@@ -685,8 +688,10 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     results_->onTabChanged = [this](int tab) {
         if (tab == 6 && activityDirty_) RebuildActivity();
         if (tab == 7 && tagChartDirty_) RebuildTagChart();
+        if (tab == 8 && topDirty_) RebuildTopList();
     };
     results_->tagChart()->onTagClick = [this](int styleId) { OnTagChartClick(styleId); };
+    results_->topView()->onPick = [this](int32_t cluster) { OnTopPick(cluster); };
     results_->activity()->onJumpToTime = [this](uint64_t key) {
         if (!view_) return;
         const auto& vis = model_.visible();
@@ -1503,6 +1508,8 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     lastMatchRow_ = -1;
     lastQuery_.clear();
     if (results_) results_->clearLines();  // line matches belong to the old file
+    drain_.clear();      // template ids belong to the old model too
+    lineTpl_.clear();
     if (!keepFileList) {
         resultFiles_.clear();
         resultCounts_.clear();
@@ -1606,9 +1613,11 @@ void MainWindow::RefreshAfterModelChange() {
 void MainWindow::MarkAnalyticsChanged() {
     activityDirty_ = true;
     tagChartDirty_ = true;
+    topDirty_ = true;
     if (!results_ || results_->collapsed()) return;
     if (results_->activeTab() == 6) RebuildActivity();
     if (results_->activeTab() == 7) RebuildTagChart();
+    if (results_->activeTab() == 8) RebuildTopList();
 }
 
 // Count lines per (source, time bucket) and hand the series to the chart. Only
@@ -1756,6 +1765,90 @@ void MainWindow::OnTagChartClick(int styleId) {
         status_->setText(solo ? L"Tag filter cleared — all tags shown"
                               : L"Showing only lines tagged " +
                                     draw::Widen(styles[(size_t)styleId].name));
+}
+
+// Mine message templates (Drain) and hand the ranked list to the Top-messages
+// tab. Drain is online and cluster ids are stable, so only lines that appeared
+// since the last pass are fed — a follow-tail rebuild classifies just the new
+// tail. Counts follow the other analytics tabs' convention: checked sources
+// only, thread/tag filters don't shrink them.
+void MainWindow::RebuildTopList() {
+    if (!results_) return;
+    topDirty_ = false;
+    const size_t n = model_.lineCount();
+    if (lineTpl_.size() > n) {  // model shrank without a LoadFile reset — remine
+        drain_.clear();
+        lineTpl_.clear();
+    }
+    lineTpl_.reserve(n);
+    for (size_t i = lineTpl_.size(); i < n; ++i)
+        lineTpl_.push_back(drain_.feed(model_.msg(model_.line(i))));
+
+    const auto& srcs = model_.sources();
+    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
+    std::vector<uint32_t> counts(drain_.clusters().size(), 0);
+    uint64_t total = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (!srcOn(model_.line(i).srcFileId)) continue;
+        ++total;
+        counts[(size_t)lineTpl_[i]]++;
+    }
+
+    // Rank ids by count first — template text (tokenizer strip + widen) is only
+    // materialized for the rows that make the cut.
+    std::vector<int32_t> ids;
+    for (size_t c = 0; c < counts.size(); ++c)
+        if (counts[c]) ids.push_back((int32_t)c);
+    std::stable_sort(ids.begin(), ids.end(),
+                     [&](int32_t a, int32_t b) { return counts[(size_t)a] > counts[(size_t)b]; });
+    constexpr size_t kMaxRows = 500;
+    if (ids.size() > kMaxRows) ids.resize(kMaxRows);
+    std::vector<TopView::Row> rows;
+    rows.reserve(ids.size());
+    for (int32_t id : ids) {
+        TopView::Row& r = rows.emplace_back();
+        r.cluster = id;
+        r.count = counts[(size_t)id];
+        r.text = PlainPreview(drain_.templateText(id));  // markup stripped, <*> kept
+        if (r.text.empty()) r.text = L"(empty line)";
+    }
+    results_->topView()->setData(std::move(rows), total);
+}
+
+// A Top-messages row was clicked: fill the Line-matches tab with that
+// template's lines from the current visible set (already chronological), the
+// same dim line#+timestamp prefix as find-all results, and switch to it.
+void MainWindow::OnTopPick(int32_t cluster) {
+    if (!results_) return;
+    results_->clearLines();
+    const auto& vis = model_.visible();
+    size_t shown = 0;
+    int firstRow = -1;
+    for (uint32_t row = 0; row < (uint32_t)vis.size(); ++row) {
+        uint32_t idx = vis[row];
+        if (idx >= lineTpl_.size() || lineTpl_[idx] != cluster) continue;
+        const LogLine& l = model_.line(idx);
+        std::string_view tsv = model_.ts(l);
+        if (compactCols_) {
+            size_t c = tsv.find(':');
+            if (c != std::string_view::npos && c >= 2) tsv.remove_prefix(c - 2);
+        }
+        std::wstring prefix = std::to_wstring(l.srcLineNo) + L":  ";
+        if (!tsv.empty()) prefix += draw::Widen(tsv) + L"  ";
+        std::string msg(model_.msg(l));
+        std::wstring item = prefix + PlainPreview(msg);
+        results_->addLine(item, msg, (int)prefix.size(), (int)row);
+        if (firstRow < 0) firstRow = (int)row;
+        ++shown;
+    }
+    results_->setActiveTab(1);
+    if (firstRow >= 0 && view_) {  // jump the canvas to the first listed line
+        view_->GoToVisibleRow(firstRow);
+        lastMatchRow_ = firstRow;
+    }
+    if (status_)
+        status_->setText(std::to_wstring(shown) +
+                         L" visible line(s) match this message template");
 }
 
 void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
