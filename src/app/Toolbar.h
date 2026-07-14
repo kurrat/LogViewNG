@@ -54,6 +54,10 @@ public:
     void setFindFilesAborting(bool on);  // amber the find-in-files button while stopping
     void setFilterActive(bool on);       // accent the filter button while the view is filtered
     void setBuilderActive(bool on);      // accent the query-builder button while its panel is open
+    // Enable/disable the simple search field. When advanced search takes over the
+    // simple box no longer works, so we clear it, make it read-only, grey it out,
+    // and freeze its chips + favourites dropdown to make that unmistakable.
+    void setSearchEnabled(bool on);
     void setDark(bool dark);
     void setZoom(int percent);   // update the zoom pill label
 
@@ -116,6 +120,7 @@ private:
     bool findFilesAborting_ = false;
     bool filterOn_ = false;
     bool builderOn_ = false;
+    bool searchEnabled_ = true;  // false while advanced search overrides the simple box
     bool dark_ = false;
     int zoomPct_ = 100;
 

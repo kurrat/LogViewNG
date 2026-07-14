@@ -223,7 +223,7 @@ LRESULT Toolbar::WndProc(UINT msg, WPARAM w, LPARAM l) {
             Hit h = HitTest(x, y);
             if (h != H_NONE) {
                 OnClick(h, x, y);
-            } else if (PtInRect(&rcSearch_, POINT{x, y})) {
+            } else if (searchEnabled_ && PtInRect(&rcSearch_, POINT{x, y})) {
                 SetFocus(edit_);
             }
             return 0;
@@ -260,10 +260,11 @@ LRESULT Toolbar::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 }
             }
             return DefWindowProcW(container_, msg, w, l);
-        case WM_CTLCOLOREDIT: {
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORSTATIC: {  // a read-only EDIT reports via WM_CTLCOLORSTATIC
             HDC dc = (HDC)w;
-            SetBkColor(dc, CR(theme_.chromeSoft));
-            SetTextColor(dc, CR(theme_.chromeText));
+            SetBkColor(dc, CR(searchEnabled_ ? theme_.chromeSoft : theme_.chromeBg));
+            SetTextColor(dc, CR(searchEnabled_ ? theme_.chromeText : theme_.faint));
             return (LRESULT)editBg_;
         }
         default:
@@ -276,6 +277,7 @@ LRESULT CALLBACK Toolbar::EditSubclass(HWND hwnd, UINT msg, WPARAM w, LPARAM l,
     auto* self = reinterpret_cast<Toolbar*>(ref);
     switch (msg) {
         case WM_CHAR:
+            if (!self->searchEnabled_) return 0;  // advanced search owns it; box is inert
             if (w == VK_RETURN) {  // Enter -> find next
                 if (self->onFind) self->onFind(true);
                 return 0;
@@ -420,20 +422,25 @@ void Toolbar::Paint(HDC hdc) {
     }
 
     // ---- Search field ----
-    FillRound(hdc, rcSearch_, S(8), CR(theme_.chromeSoft));
-    bool focused = (GetFocus() == edit_);
-    FrameRound(hdc, rcSearch_, S(8), focused ? CR(theme_.accent) : CR(theme_.borderStrong),
+    // While advanced search is active the simple box is inert: greyed fill, no
+    // focus ring, faint glyphs, and the favourites dropdown does not respond.
+    bool searchEn = searchEnabled_;
+    FillRound(hdc, rcSearch_, S(8), CR(searchEn ? theme_.chromeSoft : theme_.chromeBg));
+    bool focused = searchEn && (GetFocus() == edit_);
+    FrameRound(hdc, rcSearch_, S(8),
+               focused ? CR(theme_.accent) : CR(searchEn ? theme_.borderStrong : theme_.border),
                focused ? S(2) : 1);
-    bool favHot = (hover_ == H_FAV);
+    bool favHot = searchEn && (hover_ == H_FAV);
+    COLORREF favFg = CR(searchEn ? (favHot ? theme_.chromeText : theme_.muted) : theme_.faint);
     if (favHot) FillRound(hdc, RECT{rcFav_.left + S(2), rcFav_.top + S(3), rcFav_.right,
                                     rcFav_.bottom - S(3)}, S(5), CR(theme_.hover));
     RECT mg{rcSearch_.left + S(8), rcSearch_.top, rcSearch_.left + S(8) + S(16), rcSearch_.bottom};
-    DrawGlyph(hdc, iconFont_, mg, GL_SEARCH, CR(favHot ? theme_.chromeText : theme_.muted));
+    DrawGlyph(hdc, iconFont_, mg, GL_SEARCH, favFg);
     // Small downward triangle = the favourites dropdown indicator.
     {
         int cx = mg.right + S(4), cy = (rcSearch_.top + rcSearch_.bottom) / 2;
         POINT tri[3] = {{cx, cy - S(1)}, {cx + S(7), cy - S(1)}, {cx + S(3), cy + S(3)}};
-        HBRUSH br = CreateSolidBrush(CR(favHot ? theme_.chromeText : theme_.muted));
+        HBRUSH br = CreateSolidBrush(favFg);
         HGDIOBJ ob = SelectObject(hdc, br);
         HGDIOBJ op = SelectObject(hdc, GetStockObject(NULL_PEN));
         Polygon(hdc, tri, 3);
@@ -467,6 +474,15 @@ void Toolbar::Paint(HDC hdc) {
 
     // ---- Chips ----
     auto chip = [&](const RECT& r, const wchar_t* txt, bool on, bool hov) {
+        if (!searchEn) {  // inert while advanced search owns the field
+            FrameRound(hdc, r, S(5), CR(theme_.border), 1);
+            HGDIOBJ of = SelectObject(hdc, chipFont_);
+            SetTextColor(hdc, CR(theme_.faint));
+            RECT t = r;
+            DrawTextW(hdc, txt, -1, &t, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            SelectObject(hdc, of);
+            return;
+        }
         if (on) {
             FillRound(hdc, r, S(5), CR(theme_.accent));
         } else if (hov) {
@@ -554,9 +570,11 @@ void Toolbar::Paint(HDC hdc) {
 
 Toolbar::Hit Toolbar::HitTest(int x, int y) const {
     POINT p{x, y};
-    if (PtInRect(&rcFav_, p)) return H_FAV;
-    if (PtInRect(&rcRegex_, p)) return H_REGEX;
-    if (PtInRect(&rcCase_, p)) return H_CASE;
+    if (searchEnabled_) {  // simple-search zones are frozen while advanced search owns them
+        if (PtInRect(&rcFav_, p)) return H_FAV;
+        if (PtInRect(&rcRegex_, p)) return H_REGEX;
+        if (PtInRect(&rcCase_, p)) return H_CASE;
+    }
     if (PtInRect(&rcZoom_, p)) return H_ZOOM;
     if (PtInRect(&rcBuilder_, p)) return H_BUILDER;
     if (PtInRect(&rcFindAll_, p)) return H_FINDALL;
@@ -618,7 +636,24 @@ void Toolbar::SetBounds(int x, int y, int w, int h) {
 void Toolbar::ApplyTheme(bool dark) {
     dark_ = dark;
     if (editBg_) DeleteObject(editBg_);
-    editBg_ = CreateSolidBrush(CR(theme_.chromeSoft));
+    editBg_ = CreateSolidBrush(CR(searchEnabled_ ? theme_.chromeSoft : theme_.chromeBg));
+    InvalidateRect(container_, nullptr, FALSE);
+    InvalidateRect(edit_, nullptr, TRUE);
+}
+
+void Toolbar::setSearchEnabled(bool on) {
+    if (searchEnabled_ == on) return;
+    searchEnabled_ = on;
+    if (!on) {
+        SetWindowTextW(edit_, L"");  // advanced search takes over; the box is cleared
+        SendMessageW(edit_, EM_SETCUEBANNER, TRUE, (LPARAM)L"Using advanced search…");
+    } else {
+        SendMessageW(edit_, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search  (Enter, F3 for next)");
+    }
+    SendMessageW(edit_, EM_SETREADONLY, on ? FALSE : TRUE, 0);
+    // Keep the edit's own background brush in step with the greyed field fill.
+    if (editBg_) DeleteObject(editBg_);
+    editBg_ = CreateSolidBrush(CR(on ? theme_.chromeSoft : theme_.chromeBg));
     InvalidateRect(container_, nullptr, FALSE);
     InvalidateRect(edit_, nullptr, TRUE);
 }

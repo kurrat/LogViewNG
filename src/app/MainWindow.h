@@ -114,11 +114,12 @@ private:
         std::vector<uint32_t> rows;      // matched indices into msgs/lineNos
         std::vector<std::string> msgs;   // snapshot of every visible row's raw message
         std::vector<uint32_t> lineNos;   // parallel: each row's source line number
+        std::vector<std::string> tss;    // parallel: display timestamp text
+        std::vector<uint64_t> keys;      // parallel: tsKey (chronological result order)
         uint64_t gen = 0;                // model_.generation() when the snapshot was taken
         bool aborted = false;
     };
-    void FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
-                       Searcher s, uint64_t gen);
+    void FindAllWorker(FindAllResult snap, Searcher s);
 
     void OnDropFiles(HDROP hdrop);
     void OnFindInFiles();    // scans the current file's folder (or prompts if none)
@@ -217,6 +218,14 @@ private:
     void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
     const Annotation* AnnotationForRow(int visRow) const;  // note on this line, or null
 
+    // Analytics tabs (Log Activity + Tags): each Rebuild* scans every parsed
+    // line, so MarkAnalyticsChanged defers both via dirty flags and rebuilds
+    // only the tab that's actually showing (the other catches up when opened).
+    void RebuildActivity();
+    void RebuildTagChart();
+    void MarkAnalyticsChanged();
+    void OnTagChartClick(int styleId);  // Tags-tab bar clicked: solo/restore the tag filter
+
     // Data extraction (Extract tab): named fields pulled from each line's inner
     // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
     void ApplyExtractFields(bool save);  // recompile rules + push columns + refresh tab
@@ -251,6 +260,8 @@ private:
     bool compactCols_ = false;    // shrink thread column + show time-of-day only
     bool resultsCollapsed_ = false;
     int detailRow_ = -1;          // visible row currently shown in the Detail tab (-1 = none)
+    bool activityDirty_ = true;   // Log Activity chart is stale (rebuilt when shown)
+    bool tagChartDirty_ = true;   // Tags chart is stale (rebuilt when shown)
 
     // Results panel: dockable to the bottom (default) or the right edge. The same
     // splitter window resizes it on whichever axis is active; height/width persist

@@ -19,16 +19,20 @@
 #include <thread>
 #include <vector>
 
+#include "app/ActivityView.h"
 #include "app/BookmarkDialog.h"
 #include "app/DetailRender.h"
 #include "app/DrawUtil.h"
+#include "app/TagChartView.h"
 #include "export/ClipboardExport.h"
 #include "io/LogTimeRange.h"
 #include "io/Zip.h"
+#include "model/Severity.h"
 #include "model/TimeKey.h"
 #include "parse/Detect.h"
 #include "resource.h"
 #include "search/FileScan.h"
+#include "view/SourceColors.h"
 
 namespace lv {
 
@@ -446,6 +450,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     GoToBar::RegisterClass(hinst);
     SourcePicker::RegisterClass(hinst);
     ResultsView::RegisterClass(hinst);
+    ActivityView::RegisterClass(hinst);
+    TagChartView::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
 
     // No menu bar: the toolbar carries everything (less-common actions live in
@@ -473,6 +479,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     panel_->onChanged = [this] {
         if (view_) view_->OnVisibleChanged();
         lastMatchRow_ = -1;  // visible set changed; restart search position
+        MarkAnalyticsChanged();  // source checks gate both charts; tag checks restyle the bars
     };
     panel_->onAddSources = [this] { OnAddSources(); };
     panel_->onToggleCollapse = [this] {
@@ -607,6 +614,9 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         resultsCollapsed_ = results_->collapsed();  // mirror; LayoutChildren reads collapsed()
         SaveResultsCollapsed();
         LayoutChildren();
+        // Expanding onto a stale analytics tab: bring its chart up to date.
+        if (!resultsCollapsed_ && results_->activeTab() == 6 && activityDirty_) RebuildActivity();
+        if (!resultsCollapsed_ && results_->activeTab() == 7 && tagChartDirty_) RebuildTagChart();
     };
     results_->onToggleDock = [this] {
         resultsDockRight_ = !resultsDockRight_;
@@ -668,6 +678,26 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (extractFields_.empty()) return;
         extractFields_.clear();
         ApplyExtractFields(/*save=*/true);
+    };
+    // Analytics tabs: build the charts lazily when their tab is opened;
+    // clicking the activity chart jumps the canvas to the first line at/after
+    // that time, clicking a Tags bar solos/restores that tag filter.
+    results_->onTabChanged = [this](int tab) {
+        if (tab == 6 && activityDirty_) RebuildActivity();
+        if (tab == 7 && tagChartDirty_) RebuildTagChart();
+    };
+    results_->tagChart()->onTagClick = [this](int styleId) { OnTagChartClick(styleId); };
+    results_->activity()->onJumpToTime = [this](uint64_t key) {
+        if (!view_) return;
+        const auto& vis = model_.visible();
+        int target = -1;
+        for (int i = 0; i < (int)vis.size(); ++i)
+            if (model_.line(vis[i]).tsKey >= key) { target = i; break; }
+        if (target < 0) target = (int)vis.size() - 1;  // past the end -> last line
+        if (target >= 0) {
+            view_->GoToVisibleRow(target);
+            lastMatchRow_ = target;
+        }
     };
 
     // Canvas provider for the extraction columns (values cached per line/field).
@@ -895,8 +925,22 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             // model — drop the results rather than show matches for a different file.
             bool stale = r->gen != model_.generation();
             if (!r->aborted && !stale) {
+                // Chronological result order: a merged visible[] is already
+                // (tsKey, append-index) sorted, but a single file's parse order
+                // may hold out-of-order stamps — a stable sort covers both.
+                std::stable_sort(r->rows.begin(), r->rows.end(), [&](uint32_t a, uint32_t b) {
+                    return r->keys[a] < r->keys[b];
+                });
                 for (uint32_t row : r->rows) {
+                    // Dim prefix: per-file line# + the timestamp (time-of-day
+                    // only when the canvas is in compact-columns mode).
+                    std::string_view tsv = r->tss[row];
+                    if (compactCols_) {
+                        size_t c = tsv.find(':');
+                        if (c != std::string_view::npos && c >= 2) tsv.remove_prefix(c - 2);
+                    }
                     std::wstring prefix = std::to_wstring(r->lineNos[row]) + L":  ";
+                    if (!tsv.empty()) prefix += draw::Widen(tsv) + L"  ";
                     std::wstring item = prefix + PlainPreview(r->msgs[row]);
                     results_->addLine(item, r->msgs[row], (int)prefix.size(), (int)row);
                 }
@@ -1549,8 +1593,169 @@ void MainWindow::RefreshAfterModelChange() {
     }
     if (view_) view_->OnModelChanged();
     RebuildAnnotationIndex();  // source set changed -> re-resolve note line ids
+    MarkAnalyticsChanged();
     if (status_) status_->setText(L"Ready");
     UpdateChromeCounts();
+}
+
+// ---- Log Activity chart ------------------------------------------------------
+
+// Both analytics charts are one-pass scans over every parsed line, so a rebuild
+// is cheap but pointless while its tab is hidden: defer behind dirty flags and
+// rebuild only the tab that's showing (the other catches up when opened).
+void MainWindow::MarkAnalyticsChanged() {
+    activityDirty_ = true;
+    tagChartDirty_ = true;
+    if (!results_ || results_->collapsed()) return;
+    if (results_->activeTab() == 6) RebuildActivity();
+    if (results_->activeTab() == 7) RebuildTagChart();
+}
+
+// Count lines per (source, time bucket) and hand the series to the chart. Only
+// the *checked* sources chart (unchecked logs are omitted and the time axis
+// shrinks to the remainder); thread/tag filters don't apply — the chart shows
+// each file's raw activity. Lines without a plausible timestamp (no date
+// header yet, digit-run mis-parses) are skipped.
+void MainWindow::RebuildActivity() {
+    if (!results_) return;
+    activityDirty_ = false;
+    const auto& srcs = model_.sources();
+    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
+    const size_t n = model_.lineCount();
+    uint64_t lo = 0, hi = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const LogLine& l = model_.line(i);
+        uint64_t k = l.tsKey;
+        if (!k || !PlausibleTsKey(k) || !srcOn(l.srcFileId)) continue;
+        if (!lo || k < lo) lo = k;
+        if (k > hi) hi = k;
+    }
+    if (!lo || srcs.empty()) {
+        results_->activity()->setData({}, 0, 1000);
+        return;
+    }
+    // Bucket width: the smallest "nice" step keeping the bucket count bounded
+    // (tsKey deltas are linear in ms). Each step divides a day, so buckets sit
+    // on wall-clock boundaries; very long spans fall back to doubling days.
+    static const uint64_t kSteps[] = {1000,     2000,     5000,     10000,    15000,
+                                      30000,    60000,    120000,   300000,   600000,
+                                      900000,   1800000,  3600000,  7200000,  10800000,
+                                      21600000, 43200000, 86400000};
+    constexpr uint64_t kMaxBuckets = 1000;
+    uint64_t span = hi - lo;
+    uint64_t bucket = kSteps[std::size(kSteps) - 1];
+    for (uint64_t s : kSteps)
+        if (span / s < kMaxBuckets) { bucket = s; break; }
+    while (span / bucket >= kMaxBuckets) bucket *= 2;
+    uint64_t first = lo - lo % bucket;
+    size_t buckets = (size_t)((hi - first) / bucket) + 1;
+    std::vector<int> seriesOf(srcs.size(), -1);  // source id -> series index (-1 = unchecked)
+    std::vector<ActivityView::Series> series;
+    for (size_t i = 0; i < srcs.size(); ++i) {
+        if (!srcs[i].visible) continue;
+        seriesOf[i] = (int)series.size();
+        ActivityView::Series& s = series.emplace_back();
+        s.name = draw::Widen(srcs[i].name);
+        s.color = SourceColor((uint32_t)i);  // same hue as the SOURCES swatch
+        s.counts.assign(buckets, 0);
+    }
+    // Per-bucket warning/error totals (all charted sources) drive the severity
+    // strip along the chart's x axis. Same classification as the canvas minimap:
+    // the line's primary (first) named style only.
+    std::vector<uint32_t> warn(buckets, 0), err(buckets, 0);
+    const auto& styles = model_.styleList();
+    for (size_t i = 0; i < n; ++i) {
+        const LogLine& l = model_.line(i);
+        if (!l.tsKey || !PlausibleTsKey(l.tsKey) || l.tsKey < first) continue;
+        int si = (l.srcFileId < seriesOf.size()) ? seriesOf[l.srcFileId] : -1;
+        if (si < 0) continue;
+        size_t b = (size_t)((l.tsKey - first) / bucket);
+        if (b >= buckets) continue;
+        series[si].counts[b]++;
+        auto [ids, cnt] = model_.lineStyles(l);
+        uint8_t sv = cnt ? StyleSeverity(styles[ids[0]].name) : 0;
+        if (sv == 2) err[b]++;
+        else if (sv == 1) warn[b]++;
+    }
+    results_->activity()->setData(std::move(series), first, bucket, std::move(warn),
+                                  std::move(err));
+}
+
+// Count lines per named style/tag and hand the bars to the Tags chart. Like
+// the activity chart: checked sources only, thread/tag filters don't shrink
+// the counts (the chart is an overview of what's *in* the logs — the current
+// tag-filter state shows as filled vs outlined bars instead). A line carrying
+// several tags counts once per tag, matching the tag filter's "≥1 checked
+// tag" semantics, so percentages can sum past 100.
+void MainWindow::RebuildTagChart() {
+    if (!results_) return;
+    tagChartDirty_ = false;
+    const auto& srcs = model_.sources();
+    const auto& styles = model_.styleList();
+    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
+    std::vector<uint32_t> counts(styles.size(), 0);
+    uint64_t total = 0, untagged = 0;
+    const size_t n = model_.lineCount();
+    for (size_t i = 0; i < n; ++i) {
+        const LogLine& l = model_.line(i);
+        if (!srcOn(l.srcFileId)) continue;
+        ++total;
+        auto [ids, cnt] = model_.lineStyles(l);
+        if (!cnt) { ++untagged; continue; }
+        for (uint16_t k = 0; k < cnt; ++k)
+            if (ids[k] < counts.size()) counts[ids[k]]++;
+    }
+    std::vector<TagChartView::Bar> bars;
+    for (size_t i = 0; i < styles.size(); ++i) {
+        if (!counts[i]) continue;  // tag only occurs in unchecked sources
+        TagChartView::Bar& b = bars.emplace_back();
+        b.styleId = (int)i;
+        b.name = draw::Widen(styles[i].name);
+        b.count = counts[i];
+        b.checked = styles[i].visible;
+        // Same swatch resolution as the FILTERS panel: probe the tokenizer
+        // with "<NAME>x" and take the run's background (highlight tags) or
+        // foreground color.
+        std::vector<Run> runs;
+        tok_.tokenize("<" + styles[i].name + ">x", runs);
+        for (const Run& r : runs) {
+            if (r.bg.set) { b.color = r.bg; break; }
+            if (r.fg.set) { b.color = r.fg; break; }
+        }
+    }
+    std::stable_sort(bars.begin(), bars.end(),
+                     [](const TagChartView::Bar& a, const TagChartView::Bar& b) {
+                         return a.count > b.count;
+                     });
+    if (untagged) {  // context row so the percentages have a visible base
+        TagChartView::Bar& b = bars.emplace_back();
+        b.styleId = -1;
+        b.name = L"(no tag)";
+        b.count = (uint32_t)std::min<uint64_t>(untagged, UINT32_MAX);
+    }
+    results_->tagChart()->setData(std::move(bars), total);
+}
+
+// A Tags-tab bar was clicked: show only that tag; clicking the already-soloed
+// tag restores all tags. Mirrors the panel's TAGS checkboxes (Refresh syncs
+// them) and rides the same refilter path as a checkbox toggle.
+void MainWindow::OnTagChartClick(int styleId) {
+    const auto& styles = model_.styleList();
+    if (styleId < 0 || styleId >= (int)styles.size()) return;
+    bool solo = styles[(size_t)styleId].visible;
+    for (size_t i = 0; solo && i < styles.size(); ++i)
+        if ((int)i != styleId && styles[i].visible) solo = false;
+    for (size_t i = 0; i < styles.size(); ++i)
+        model_.setStyleVisible((uint16_t)i, solo || (int)i == styleId);
+    model_.applyFilter();
+    if (panel_) panel_->Refresh();
+    if (view_) view_->OnVisibleChanged();
+    lastMatchRow_ = -1;
+    RebuildTagChart();  // repaint filled/outlined bar states
+    if (status_)
+        status_->setText(solo ? L"Tag filter cleared — all tags shown"
+                              : L"Showing only lines tagged " +
+                                    draw::Widen(styles[(size_t)styleId].name));
 }
 
 void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
@@ -2117,8 +2322,12 @@ void MainWindow::ToggleQueryBuilder() {
     queryVisible_ = !queryVisible_;
     toolbar_->setBuilderActive(queryVisible_);
     if (queryVisible_) {
-        // Start from what's already in the simple search box (once).
+        // Start from what's already in the simple search box (once) — seed before
+        // clearing it below.
         queryBar_->seedIfEmpty(toolbar_->text(), toolbar_->mode(), toolbar_->caseSensitive());
+        // The simple box no longer drives searches while advanced is open, so
+        // clear + grey it out to make that unmistakable.
+        toolbar_->setSearchEnabled(false);
         ShowWindow(queryBar_->hwnd(), SW_SHOW);
         LayoutChildren();
         queryBar_->FocusFirst();
@@ -2126,6 +2335,7 @@ void MainWindow::ToggleQueryBuilder() {
             status_->setText(L"Advanced search: add conditions, then Find / Filter — "
                              L"save the query as a preset to reuse it");
     } else {
+        toolbar_->setSearchEnabled(true);  // simple search is editable again
         ShowWindow(queryBar_->hwnd(), SW_HIDE);
         LayoutChildren();
         BuildSearcher();  // canvas highlight falls back to the simple search
@@ -2154,16 +2364,19 @@ void MainWindow::StartFindAll() {
     // the model is guaranteed stable — so the worker thread never touches the
     // live LogModel, which follow-tail can mutate (and reallocate) concurrently.
     const auto& vis = model_.visible();
-    std::vector<std::string> msgs;
-    std::vector<uint32_t> lineNos;
-    msgs.reserve(vis.size());
-    lineNos.reserve(vis.size());
+    FindAllResult snap;
+    snap.msgs.reserve(vis.size());
+    snap.lineNos.reserve(vis.size());
+    snap.tss.reserve(vis.size());
+    snap.keys.reserve(vis.size());
     for (uint32_t idx : vis) {
         const LogLine& l = model_.line(idx);
-        msgs.emplace_back(model_.msg(l));
-        lineNos.push_back(l.srcLineNo);
+        snap.msgs.emplace_back(model_.msg(l));
+        snap.lineNos.push_back(l.srcLineNo);
+        snap.tss.emplace_back(model_.ts(l));
+        snap.keys.push_back(l.tsKey);
     }
-    uint64_t gen = model_.generation();
+    snap.gen = model_.generation();
 
     findAllAbort_ = false;
     findAllScanning_ = true;
@@ -2175,20 +2388,15 @@ void MainWindow::StartFindAll() {
     // query being displayed — including an advanced multi-condition query the
     // (query, mode, cs) triple can't express.
     if (findAllThread_.joinable()) findAllThread_.join();
-    findAllThread_ = std::thread([this, msgs = std::move(msgs), lineNos = std::move(lineNos),
-                                  s = searcher_, gen]() mutable {
-        FindAllWorker(std::move(msgs), std::move(lineNos), std::move(s), gen);
+    findAllThread_ = std::thread([this, snap = std::move(snap), s = searcher_]() mutable {
+        FindAllWorker(std::move(snap), std::move(s));
     });
 }
 
-void MainWindow::FindAllWorker(std::vector<std::string> msgs, std::vector<uint32_t> lineNos,
-                               Searcher s, uint64_t gen) {
-    auto* r = new FindAllResult;
-    r->rows = s.findAllIn(msgs, findAllAbort_);
+void MainWindow::FindAllWorker(FindAllResult snap, Searcher s) {
+    auto* r = new FindAllResult(std::move(snap));
+    r->rows = s.findAllIn(r->msgs, findAllAbort_);
     r->aborted = findAllAbort_.load(std::memory_order_relaxed);
-    r->msgs = std::move(msgs);
-    r->lineNos = std::move(lineNos);
-    r->gen = gen;
     PostMessageW(hwnd_, WM_APP_FINDALLDONE, 0, (LPARAM)r);
 }
 
@@ -2407,6 +2615,7 @@ void MainWindow::PollTail() {
         // New lines may carry threads/tags not seen before; pick them up (and
         // refresh the live counts) so the filter panel stays in sync.
         if (panel_) panel_->Refresh();
+        MarkAnalyticsChanged();  // keep a visible Log Activity chart growing live
         if (status_)
             status_->setText(L"Following (live) — " + std::to_wstring(model_.lineCount()) +
                              L" lines");
@@ -2881,6 +3090,7 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
         if (panel_) panel_->Refresh();
         if (view_) view_->OnVisibleChanged();
         lastMatchRow_ = -1;
+        MarkAnalyticsChanged();  // "Hide source" also drops it from the activity chart
         if (status_)
             status_->setText(what + L" — " + std::to_wstring(model_.visible().size()) +
                              L" lines visible (re-check it in the panel to undo)");
@@ -3106,6 +3316,7 @@ void MainWindow::RestoreBookmark(const Bookmark& bIn, bool newInstance) {
     model_.applyFilter();
     if (panel_) panel_->Refresh();
     if (view_) view_->OnVisibleChanged();
+    MarkAnalyticsChanged();  // restored source visibility gates the chart too
 
     // Search (also repopulates the line-matches tab).
     if (!b.searchTerm.empty())
