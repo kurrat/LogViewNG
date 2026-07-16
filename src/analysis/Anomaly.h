@@ -1,0 +1,56 @@
+// Self-baseline anomaly detection (roadmap #5, Phase A of
+// todo/anomaly-and-diff-design.md): pure O(n) heuristics that compare a log
+// against its *own* distributions — no ML, no thresholds UI. Every finding
+// carries the numbers that justify it ("seen 1×, most repeat ≥ 50×") so the
+// UI can always explain why a line was flagged. Three detectors:
+//   Rare  — templates whose count is far below the log's median template count,
+//   Gap   — inter-line silences far above the log's own gap distribution,
+//   Late  — templates whose first occurrence lands in the tail of the run.
+// STL-only (plus the header-only model/TimeKey.h) so lv_probe can drive it
+// headlessly on the log-samples files.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace lv {
+
+// Chronologically-ordered lines to analyze, as parallel arrays. The caller
+// picks the scope — the app passes the model's *visible* set, so the existing
+// source/thread/tag/text filters scope the analysis (e.g. one thread only).
+struct AnomalyInput {
+    std::vector<uint32_t> line;    // caller's line ids (model indices), for jumping
+    std::vector<uint64_t> tsKey;   // packed keys; 0/implausible skipped by time detectors
+    std::vector<int32_t> cluster;  // Drain cluster id per line (-1 = none)
+    size_t clusterCount = 0;       // cluster ids are < clusterCount
+};
+
+struct AnomalyFinding {
+    enum class Kind : uint8_t { Rare, Gap, Late };
+    Kind kind = Kind::Rare;
+    int32_t cluster = -1;    // Rare/Late: the template; -1 for Gap
+    uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence)
+    uint32_t count = 0;      // Rare/Late: template occurrences in the analyzed set
+    uint32_t medianCount = 0;  // Rare: the log's median template count (the "most repeat ≥N×")
+    uint64_t gapMs = 0;      // Gap: silence length in ms
+    uint64_t typicalMs = 0;  // Gap: the log's median inter-line gap in ms
+    double posPct = 0.0;     // Late: first occurrence position, % into the run's time span
+    uint64_t atKey = 0;      // anchor line's tsKey (0 if none plausible)
+    double score = 0.0;      // cross-type ranking weight (bigger = more anomalous)
+};
+
+// Run all detectors and return the findings sorted by score, descending.
+// `tplText` (optional, may be empty) fetches a cluster's template text; it is
+// used only to dedupe near-identical templates (Drain over-splitting would
+// otherwise inflate the Rare list with variants of the same message).
+std::vector<AnomalyFinding> DetectAnomalies(
+    const AnomalyInput& in, const std::function<std::string(int32_t)>& tplText);
+
+// "80 ms" / "4.2 s" / "3.1 min" / "1.5 h" — for gap explanations.
+std::string FormatMs(uint64_t ms);
+// "02:14:03" from a packed tsKey; empty for implausible keys.
+std::string FormatTimeOfDay(uint64_t tsKey);
+
+}  // namespace lv

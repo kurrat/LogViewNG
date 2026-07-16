@@ -89,7 +89,7 @@ legacy collection lib) — just the STL. Layout under `src/`:
   scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
   header actions.
 - **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks / Detail /
-  Notes / Extract / Log Activity / Tags / Top-messages tabs. When docked **right** and too narrow for the tab row, the tabs stack
+  Notes / Extract / Log Activity / Tags / Top-messages / Anomalies tabs. When docked **right** and too narrow for the tab row, the tabs stack
   **vertically** under the buttons-only header (`tabsVertical()`/`bandHeight()`). Tabs sit over
   owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
   **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
@@ -144,6 +144,18 @@ legacy collection lib) — just the STL. Layout under `src/`:
   condense toggle is off** (`LogView::lineMuted` predicate + `MutesChanged`; `foldActive()` =
   condense OR mutes; `DisplayRow.period == 0` marks a muted fold). Muted rows read dimmed in
   the tab. Session-scoped: cluster ids — and thus mutes — reset with `LoadFile`.
+- **`app/AnomalyView.*`** — the **Anomalies** tab: ranked findings from
+  **`analysis/Anomaly.*`** (roadmap #5 Phase A, self-baseline heuristics — see
+  `todo/anomaly-and-diff-design.md`): **rare** templates (count ≪ the log's median template
+  count), **silence gaps** (≫ the log's own gap distribution), and **late first appearances**
+  (template born in the last 10% of the run). Each row = typed chip + description + dim reason +
+  time column; click jumps the canvas (status bar explains why it was flagged), right-click on a
+  template finding reuses the Top-messages menu (list lines / mute). Detectors are STL-only
+  pure functions over `(visible lines, tsKeys, Drain cluster ids)` — unlike the other analytics
+  tabs the scope is the **visible set**, so the existing filters scope the analysis
+  (`MarkAnomaliesChanged` re-marks on text-filter/tag-solo changes that bypass
+  `MarkAnalyticsChanged`); findings anchor model line ids and re-detect if the view changed
+  under them. lv_probe runs the detectors on every file (`== anomaly check ==`).
 - **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
   GDI helpers.
 - **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid

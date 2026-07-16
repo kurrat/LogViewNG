@@ -454,6 +454,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     ActivityView::RegisterClass(hinst);
     TagChartView::RegisterClass(hinst);
     TopView::RegisterClass(hinst);
+    AnomalyView::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
 
     // No menu bar: the toolbar carries everything (less-common actions live in
@@ -620,6 +621,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (!resultsCollapsed_ && results_->activeTab() == 6 && activityDirty_) RebuildActivity();
         if (!resultsCollapsed_ && results_->activeTab() == 7 && tagChartDirty_) RebuildTagChart();
         if (!resultsCollapsed_ && results_->activeTab() == 8 && topDirty_) RebuildTopList();
+        if (!resultsCollapsed_ && results_->activeTab() == 9 && anomaliesDirty_) RebuildAnomalies();
     };
     results_->onToggleDock = [this] {
         resultsDockRight_ = !resultsDockRight_;
@@ -689,11 +691,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (tab == 6 && activityDirty_) RebuildActivity();
         if (tab == 7 && tagChartDirty_) RebuildTagChart();
         if (tab == 8 && topDirty_) RebuildTopList();
+        if (tab == 9 && anomaliesDirty_) RebuildAnomalies();
     };
     results_->tagChart()->onTagClick = [this](int styleId) { OnTagChartClick(styleId); };
     results_->topView()->onPick = [this](int32_t cluster) { OnTopPick(cluster); };
     results_->topView()->onContextMenu = [this](int32_t cluster, int x, int y) {
         ShowTopMenu(cluster, x, y);
+    };
+    results_->anomalies()->onPick = [this](int index) { OnAnomalyPick(index); };
+    results_->anomalies()->onContextMenu = [this](int index, int x, int y) {
+        ShowAnomalyMenu(index, x, y);
     };
     // Muted-template predicate for the canvas fold layer. EnsureTemplates keeps
     // lineTpl_ covering tail-appended lines; the set is only non-empty (and the
@@ -1521,6 +1528,7 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     drain_.clear();      // template ids (and thus mutes) belong to the old model too
     lineTpl_.clear();
     mutedTpl_.clear();
+    anomFindings_.clear();  // findings reference the old model's line ids/clusters
     if (view_) view_->MutesChanged(false);
     if (!keepFileList) {
         resultFiles_.clear();
@@ -1626,10 +1634,20 @@ void MainWindow::MarkAnalyticsChanged() {
     activityDirty_ = true;
     tagChartDirty_ = true;
     topDirty_ = true;
+    anomaliesDirty_ = true;
     if (!results_ || results_->collapsed()) return;
     if (results_->activeTab() == 6) RebuildActivity();
     if (results_->activeTab() == 7) RebuildTagChart();
     if (results_->activeTab() == 8) RebuildTopList();
+    if (results_->activeTab() == 9) RebuildAnomalies();
+}
+
+// The anomaly detectors run over the visible set, so they also go stale on
+// visible-set changes the other analytics tabs don't care about (text filter,
+// tag solo) — those paths call this narrower hook instead.
+void MainWindow::MarkAnomaliesChanged() {
+    anomaliesDirty_ = true;
+    if (results_ && !results_->collapsed() && results_->activeTab() == 9) RebuildAnomalies();
 }
 
 // Count lines per (source, time bucket) and hand the series to the chart. Only
@@ -1772,6 +1790,7 @@ void MainWindow::OnTagChartClick(int styleId) {
     if (panel_) panel_->Refresh();
     if (view_) view_->OnVisibleChanged();
     lastMatchRow_ = -1;
+    MarkAnomaliesChanged();  // the anomaly scope follows the visible set
     RebuildTagChart();  // repaint filled/outlined bar states
     if (status_)
         status_->setText(solo ? L"Tag filter cleared — all tags shown"
@@ -1848,6 +1867,8 @@ void MainWindow::ToggleMuteTemplate(int32_t cluster) {
     if (view_) view_->MutesChanged(!mutedTpl_.empty());
     if (results_ && !results_->collapsed() && results_->activeTab() == 8)
         RebuildTopList();  // re-dim the row's muted state
+    if (results_ && !results_->collapsed() && results_->activeTab() == 9)
+        RebuildAnomalies();  // the Anomalies tab dims muted templates too
     if (status_)
         status_->setText(muted ? L"Template unmuted — its lines show normally again"
                                : L"Template muted — its runs fold in the view "
@@ -1904,6 +1925,111 @@ void MainWindow::OnTopPick(int32_t cluster) {
     if (status_)
         status_->setText(std::to_wstring(shown) +
                          L" visible line(s) match this message template");
+}
+
+// ---- Anomalies tab -------------------------------------------------------------
+
+// Run the self-baseline detectors (analysis/Anomaly.h) over the *visible* set.
+// Unlike the other analytics tabs this honors every filter on purpose: hiding
+// threads/sources or applying a text filter scopes the analysis, per the
+// design ("runs over visible() so the user can scope it").
+void MainWindow::RebuildAnomalies() {
+    if (!results_) return;
+    anomaliesDirty_ = false;
+    EnsureTemplates();
+    const auto& vis = model_.visible();
+    AnomalyInput in;
+    in.line.reserve(vis.size());
+    in.tsKey.reserve(vis.size());
+    in.cluster.reserve(vis.size());
+    for (uint32_t idx : vis) {
+        in.line.push_back(idx);
+        in.tsKey.push_back(model_.line(idx).tsKey);
+        in.cluster.push_back(idx < lineTpl_.size() ? lineTpl_[idx] : -1);
+    }
+    in.clusterCount = drain_.clusters().size();
+    anomFindings_ =
+        DetectAnomalies(in, [this](int32_t id) { return drain_.templateText(id); });
+    anomGen_ = model_.generation();
+
+    std::vector<AnomalyView::Row> rows;
+    rows.reserve(anomFindings_.size());
+    for (const AnomalyFinding& f : anomFindings_) {
+        AnomalyView::Row& r = rows.emplace_back();
+        r.cluster = f.cluster;
+        r.value = draw::Widen(FormatTimeOfDay(f.atKey));
+        switch (f.kind) {
+            case AnomalyFinding::Kind::Rare:
+                r.kind = 0;
+                r.text = PlainPreview(drain_.templateText(f.cluster));
+                if (r.text.empty()) r.text = L"(empty line)";
+                r.note = L"seen " + std::to_wstring(f.count) +
+                         L"× · most messages repeat ≥ " +
+                         std::to_wstring(f.medianCount) + L"×";
+                break;
+            case AnomalyFinding::Kind::Gap:
+                r.kind = 1;
+                r.text = draw::Widen(FormatMs(f.gapMs)) + L" of silence";
+                r.note = L"typical gap " + draw::Widen(FormatMs(f.typicalMs));
+                break;
+            case AnomalyFinding::Kind::Late:
+                r.kind = 2;
+                r.text = PlainPreview(drain_.templateText(f.cluster));
+                if (r.text.empty()) r.text = L"(empty line)";
+                r.note = L"first seen " + std::to_wstring((int)(f.posPct + 0.5)) +
+                         L"% into the run · " + std::to_wstring(f.count) + L"×";
+                break;
+        }
+        r.muted = f.cluster >= 0 && mutedTpl_.count(f.cluster) != 0;
+    }
+    results_->anomalies()->setData(std::move(rows), vis.size());
+}
+
+// A findings row was clicked: jump the canvas to the anchor line (for a gap,
+// the line *after* the silence) and put the full explanation on the status bar.
+void MainWindow::OnAnomalyPick(int index) {
+    if (index < 0 || index >= (int)anomFindings_.size() || !view_) return;
+    const AnomalyFinding f = anomFindings_[(size_t)index];  // copy — rebuild below invalidates refs
+    const auto& vis = model_.visible();
+    int row = -1;
+    for (size_t i = 0; i < vis.size(); ++i)
+        if (vis[i] == f.line) { row = (int)i; break; }
+    if (row < 0) {
+        // The anchor left the visible set (filters changed since the list was
+        // built). Recompute so the tab matches the view again.
+        RebuildAnomalies();
+        if (status_) status_->setText(L"View changed — anomalies recomputed");
+        return;
+    }
+    view_->GoToVisibleRow(row);
+    lastMatchRow_ = row;
+    if (!status_) return;
+    switch (f.kind) {
+        case AnomalyFinding::Kind::Rare:
+            status_->setText(L"Rare message: seen " + std::to_wstring(f.count) +
+                             L"× while most message templates here repeat ≥ " +
+                             std::to_wstring(f.medianCount) + L"×");
+            break;
+        case AnomalyFinding::Kind::Gap:
+            status_->setText(draw::Widen(FormatMs(f.gapMs)) +
+                             L" of silence before this line (typical gap " +
+                             draw::Widen(FormatMs(f.typicalMs)) + L")");
+            break;
+        case AnomalyFinding::Kind::Late:
+            status_->setText(L"Late first appearance: this message first shows up " +
+                             std::to_wstring((int)(f.posPct + 0.5)) +
+                             L"% into the run (" + std::to_wstring(f.count) +
+                             L"× total)");
+            break;
+    }
+}
+
+// Right-click on a findings row: template findings reuse the Top-messages menu
+// (list matching lines / mute); gap findings have no template to act on.
+void MainWindow::ShowAnomalyMenu(int index, int screenX, int screenY) {
+    if (index < 0 || index >= (int)anomFindings_.size()) return;
+    int32_t cluster = anomFindings_[(size_t)index].cluster;
+    if (cluster >= 0) ShowTopMenu(cluster, screenX, screenY);
 }
 
 void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
@@ -2437,6 +2563,7 @@ void MainWindow::ClearSearchFilter() {
     if (panel_) panel_->Refresh();
     if (view_) view_->OnVisibleChanged();
     lastMatchRow_ = -1;
+    MarkAnomaliesChanged();  // the anomaly scope follows the visible set
     if (toolbar_) toolbar_->setFilterActive(false);
     if (status_)
         status_->setText(L"Filter cleared — " + std::to_wstring(model_.visible().size()) +
@@ -2457,6 +2584,7 @@ void MainWindow::ApplySearchFilter() {
     if (panel_) panel_->Refresh();
     if (view_) view_->OnVisibleChanged();
     lastMatchRow_ = -1;
+    MarkAnomaliesChanged();  // the anomaly scope follows the visible set
     searchFilterOn_ = true;
     toolbar_->setFilterActive(true);
     if (status_)

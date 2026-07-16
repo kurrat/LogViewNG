@@ -172,6 +172,10 @@ HWND ResultsView::Create(HINSTANCE hinst, HWND parent) {
     topView_ = std::make_unique<TopView>(theme_);
     topView_->Create(hinst, container_);
 
+    // Anomalies tab: the ranked findings list.
+    anomView_ = std::make_unique<AnomalyView>(theme_);
+    anomView_->Create(hinst, container_);
+
     // Detail tab: a read-only RichEdit. No ES_AUTOHSCROLL -> it word-wraps long
     // lines to the control width; colors arrive baked into the streamed RTF.
     detailRE_ = CreateWindowExW(0, MSFTEDIT_CLASS, L"",
@@ -223,6 +227,7 @@ void ResultsView::OnDpiChanged(int dpi) {
     if (activity_) activity_->OnDpiChanged(dpi);
     if (tagChart_) tagChart_->OnDpiChanged(dpi);
     if (topView_) topView_->OnDpiChanged(dpi);
+    if (anomView_) anomView_->OnDpiChanged(dpi);
     Layout();
     InvalidateRect(container_, nullptr, TRUE);
 }
@@ -547,6 +552,7 @@ void ResultsView::Layout() {
     if (activity_) MoveWindow(activity_->hwnd(), 0, top, W, lh, TRUE);
     if (tagChart_) MoveWindow(tagChart_->hwnd(), 0, top, W, lh, TRUE);
     if (topView_) MoveWindow(topView_->hwnd(), 0, top, W, lh, TRUE);
+    if (anomView_) MoveWindow(anomView_->hwnd(), 0, top, W, lh, TRUE);
     bool showFiles = !collapsed_ && activeTab_ == 0;
     bool showLines = !collapsed_ && activeTab_ == 1;
     bool showBm = !collapsed_ && activeTab_ == 2;
@@ -556,6 +562,7 @@ void ResultsView::Layout() {
     bool showActivity = !collapsed_ && activeTab_ == 6;
     bool showTags = !collapsed_ && activeTab_ == 7;
     bool showTop = !collapsed_ && activeTab_ == 8;
+    bool showAnom = !collapsed_ && activeTab_ == 9;
     ShowWindow(filesLB_, showFiles ? SW_SHOW : SW_HIDE);
     ShowWindow(linesLB_, showLines ? SW_SHOW : SW_HIDE);
     ShowWindow(bmLB_, showBm ? SW_SHOW : SW_HIDE);
@@ -565,6 +572,7 @@ void ResultsView::Layout() {
     if (activity_) ShowWindow(activity_->hwnd(), showActivity ? SW_SHOW : SW_HIDE);
     if (tagChart_) ShowWindow(tagChart_->hwnd(), showTags ? SW_SHOW : SW_HIDE);
     if (topView_) ShowWindow(topView_->hwnd(), showTop ? SW_SHOW : SW_HIDE);
+    if (anomView_) ShowWindow(anomView_->hwnd(), showAnom ? SW_SHOW : SW_HIDE);
 }
 
 void ResultsView::TabLabels(std::wstring labels[kTabs]) const {
@@ -582,6 +590,7 @@ void ResultsView::TabLabels(std::wstring labels[kTabs]) const {
     labels[6] = L"Log Activity";
     labels[7] = L"Tags";
     labels[8] = L"Top messages";
+    labels[9] = L"Anomalies";
 }
 
 // Whether the tab row would overflow the panel width (only possible in the
@@ -1014,6 +1023,7 @@ void ResultsView::ApplyTheme(bool dark) {
     if (activity_) activity_->ApplyTheme();
     if (tagChart_) tagChart_->ApplyTheme();
     if (topView_) topView_->ApplyTheme();
+    if (anomView_) anomView_->ApplyTheme();
     InvalidateRect(detailRE_, nullptr, TRUE);
     InvalidateRect(container_, nullptr, TRUE);
     InvalidateRect(filesLB_, nullptr, TRUE);
