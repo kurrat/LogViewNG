@@ -14,6 +14,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "analysis/Anomaly.h"
 #include "app/Annotations.h"
 #include "app/Bookmarks.h"
 #include "app/Extract.h"
@@ -219,9 +220,10 @@ private:
     void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
     const Annotation* AnnotationForRow(int visRow) const;  // note on this line, or null
 
-    // Analytics tabs (Log Activity + Tags + Top messages): each Rebuild* scans
-    // every parsed line, so MarkAnalyticsChanged defers them via dirty flags and
-    // rebuilds only the tab that's actually showing (others catch up when opened).
+    // Analytics tabs (Log Activity + Tags + Top messages + Anomalies): each
+    // Rebuild* scans every parsed line, so MarkAnalyticsChanged defers them via
+    // dirty flags and rebuilds only the tab that's actually showing (others
+    // catch up when opened).
     void RebuildActivity();
     void RebuildTagChart();
     void RebuildTopList();
@@ -231,6 +233,15 @@ private:
     void EnsureTemplates();             // classify lines added since the last Drain pass
     void ToggleMuteTemplate(int32_t cluster);  // (un)fold this template in the canvas
     void ShowTopMenu(int32_t cluster, int screenX, int screenY);  // Top-messages row right-click
+
+    // Anomalies tab (analysis/Anomaly.h detectors over the *visible* set — so
+    // the existing filters scope the analysis, unlike the other analytics tabs).
+    // MarkAnomaliesChanged is the extra dirty hook for visible-set changes that
+    // don't go through MarkAnalyticsChanged (text filter, tag solo).
+    void RebuildAnomalies();
+    void MarkAnomaliesChanged();
+    void OnAnomalyPick(int index);      // findings row clicked: jump the canvas
+    void ShowAnomalyMenu(int index, int screenX, int screenY);  // row right-click
 
     // Data extraction (Extract tab): named fields pulled from each line's inner
     // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
@@ -269,6 +280,13 @@ private:
     bool activityDirty_ = true;   // Log Activity chart is stale (rebuilt when shown)
     bool tagChartDirty_ = true;   // Tags chart is stale (rebuilt when shown)
     bool topDirty_ = true;        // Top-messages list is stale (rebuilt when shown)
+    bool anomaliesDirty_ = true;  // Anomalies list is stale (rebuilt when shown)
+
+    // Anomalies: the findings behind the tab's rows (parallel by index) and the
+    // model generation they were computed against (a changed generation means
+    // the visible set was rebuilt since — re-detect before trusting anchors).
+    std::vector<AnomalyFinding> anomFindings_;
+    uint64_t anomGen_ = 0;
 
     // Top messages: Drain template miner + the per-line cluster id it assigned.
     // Drain is online, so EnsureTemplates feeds only lines added since the last

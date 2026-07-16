@@ -46,27 +46,37 @@ class TopView {
  private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
     LRESULT WndProc(UINT msg, WPARAM w, LPARAM l);
+    static LRESULT CALLBACK EditSubclass(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
     int S(int v) const { return MulDiv(v, dpi_, 96); }
     void RebuildFont();
     void Paint(HDC hdc, const RECT& rc);
     int rowH() const { return S(22); }
-    int listTop() const { return S(24); }  // header row (hint + lin/log chip)
+    int listTop() const { return S(24); }  // header row (hint + filter box + lin/log chip)
     int rowAt(int y) const;
     int maxScroll() const;
     void ScrollBy(int rows);
+    void LayoutHeader(HDC hdc, const RECT& rc);  // computes scaleBtn_ + filterRect_
+    void PositionFilterEdit();
+    void OnFilterChanged();
+    void ApplyFilter();  // recomputes visIdx_ from rows_ + filter_
 
     const Theme& theme_;
     HWND hwnd_ = nullptr;
+    HWND filterEdit_ = nullptr;
     HFONT font_ = nullptr;
+    HBRUSH editBg_ = nullptr;
     int dpi_ = 96;
 
     std::vector<Row> rows_;
+    std::vector<int> visIdx_;  // indices into rows_ passing the current filter
+    std::wstring filterLower_;
     uint64_t total_ = 0;
     uint32_t maxCount_ = 0;
     bool logScale_ = true;
     int scroll_ = 0;
 
     RECT scaleBtn_{};
+    RECT filterRect_{};
     int hoverRow_ = -1;
     bool tracking_ = false;
 };

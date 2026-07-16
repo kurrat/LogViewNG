@@ -1,6 +1,6 @@
-// Collapsible search-results area: a header with nine tabs ("Files" /
+// Collapsible search-results area: a header with ten tabs ("Files" /
 // "Line matches" / "Bookmarks" / "Detail" / "Notes" / "Extract" /
-// "Log Activity" / "Tags" / "Top messages") + a collapse
+// "Log Activity" / "Tags" / "Top messages" / "Anomalies") + a collapse
 // chevron, over owner-drawn list boxes (only the active tab's list is shown).
 // The header is GDI-drawn from the Theme; the lists are native LISTBOXes with
 // LBS_OWNERDRAWFIXED so we draw their rows in theme colors while keeping native
@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "app/ActivityView.h"
+#include "app/AnomalyView.h"
 #include "app/Bookmarks.h"  // BmAvail
 #include "app/TagChartView.h"
 #include "app/TopView.h"
@@ -81,7 +82,11 @@ class ResultsView {
     // and receives click-to-list callbacks).
     TopView* topView() { return topView_.get(); }
 
-    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract 6=activity 7=tags 8=top
+    // Anomalies tab: the hosted findings list (host runs the detectors and
+    // receives click-to-jump callbacks).
+    AnomalyView* anomalies() { return anomView_.get(); }
+
+    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract 6=activity 7=tags 8=top 9=anomalies
     int activeTab() const { return activeTab_; }
     void expand();               // un-collapse (host re-lays out via collapsed())
     void setCollapsed(bool c);   // restore persisted collapse state (host lays out via collapsed())
@@ -139,7 +144,7 @@ class ResultsView {
     void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    static constexpr int kTabs = 9;
+    static constexpr int kTabs = 10;
     void TabLabels(std::wstring labels[kTabs]) const;  // tab captions incl. live counts
     void HeaderRects(HDC hdc, RECT tabs[kTabs], RECT& dock, RECT& collapse) const;
     // Right dock can get too narrow for the tab row; the tabs then stack as
@@ -171,6 +176,7 @@ class ResultsView {
     std::unique_ptr<ActivityView> activity_;  // Log Activity tab: the chart
     std::unique_ptr<TagChartView> tagChart_;  // Tags tab: per-tag count bars
     std::unique_ptr<TopView> topView_;        // Top messages tab: ranked templates
+    std::unique_ptr<AnomalyView> anomView_;   // Anomalies tab: ranked findings
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;
     HFONT monoBold_ = nullptr;

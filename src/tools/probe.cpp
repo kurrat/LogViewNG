@@ -11,8 +11,10 @@
 #include <string>
 #include <vector>
 
+#include "analysis/Anomaly.h"
 #include "app/Bookmarks.h"
 #include "export/ClipboardExport.h"
+#include "model/Drain.h"
 #include "io/LogTimeRange.h"
 #include "io/Zip.h"
 #include "model/LogModel.h"
@@ -311,6 +313,56 @@ int main(int argc, char** argv) {
         std::printf("\n== bookmark round-trip ==\n");
         std::printf("json bytes=%zu  parsed=%s  fields=%s\n", js.size(), parsed ? "yes" : "NO",
                     ok ? "MATCH" : "MISMATCH");
+    }
+
+    // Anomaly detectors (analysis/Anomaly.h): mine templates with Drain (same
+    // path as the GUI's Top-messages tab), run the detectors over the full line
+    // set, and print the top findings so thresholds can be sanity-checked
+    // against every log-samples file.
+    {
+        lv::Drain drain;
+        lv::AnomalyInput in;
+        const size_t n = model.lineCount();
+        in.line.reserve(n);
+        in.tsKey.reserve(n);
+        in.cluster.reserve(n);
+        for (size_t i = 0; i < n; ++i) {
+            const auto& l = model.line(i);
+            in.line.push_back((uint32_t)i);
+            in.tsKey.push_back(l.tsKey);
+            in.cluster.push_back(drain.feed(model.msg(l)));
+        }
+        in.clusterCount = drain.clusters().size();
+        auto findings = lv::DetectAnomalies(
+            in, [&](int32_t id) { return drain.templateText(id); });
+        size_t nRare = 0, nGap = 0, nLate = 0;
+        for (const auto& f : findings) {
+            if (f.kind == lv::AnomalyFinding::Kind::Rare) ++nRare;
+            else if (f.kind == lv::AnomalyFinding::Kind::Gap) ++nGap;
+            else ++nLate;
+        }
+        std::printf("\n== anomaly check ==\n");
+        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu)\n",
+                    in.clusterCount, findings.size(), nRare, nGap, nLate);
+        for (size_t i = 0; i < findings.size() && i < 8; ++i) {
+            const auto& f = findings[i];
+            std::string at = lv::FormatTimeOfDay(f.atKey);
+            if (f.kind == lv::AnomalyFinding::Kind::Gap) {
+                std::printf("  [gap ] line %u at %s: %s silence (typical %s)\n",
+                            model.line(f.line).srcLineNo, at.c_str(),
+                            lv::FormatMs(f.gapMs).c_str(), lv::FormatMs(f.typicalMs).c_str());
+            } else {
+                bool rare = f.kind == lv::AnomalyFinding::Kind::Rare;
+                std::string tpl = drain.templateText(f.cluster);
+                if (tpl.size() > 60) tpl.resize(60);
+                if (rare)
+                    std::printf("  [rare] %ux (median %ux) at %s: %s\n", f.count,
+                                f.medianCount, at.c_str(), tpl.c_str());
+                else
+                    std::printf("  [late] first at %.0f%% (%ux) at %s: %s\n", f.posPct,
+                                f.count, at.c_str(), tpl.c_str());
+            }
+        }
     }
 
     std::printf("\n== first %d lines ==\n", dumpLines);
