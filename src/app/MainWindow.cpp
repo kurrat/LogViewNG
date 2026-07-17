@@ -542,8 +542,10 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
 
     picker_ = std::make_unique<SourcePicker>(theme_);
     picker_->Create(hinst, hwnd_);
+    // The picker is only populated by a related-logs scan, so its picks must not
+    // widen the RelatedWindow anchor either.
     picker_->onAdd = [this](const std::vector<std::wstring>& paths) {
-        for (const std::wstring& p : paths) MergeFile(p);
+        for (const std::wstring& p : paths) MergeFile(p, /*related=*/true);
         if (status_) status_->setText(L"Added " + std::to_wstring(paths.size()) + L" log(s)");
     };
 
@@ -1536,9 +1538,12 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
         if (results_) results_->clearFiles();
     }
     RefreshAfterModelChange();
+    // Loading while a tail is active replaces the watched (folder, family) set;
+    // re-baseline so the new family's pre-existing rotations aren't "new".
+    if (following_) SnapshotTailFiles();
 }
 
-void MainWindow::MergeFile(const std::wstring& path) {
+void MainWindow::MergeFile(const std::wstring& path, bool related) {
     std::string data;
     bool fromZip = false;
     if (!ReadSource(path, data, fromZip)) return;
@@ -1547,6 +1552,7 @@ void MainWindow::MergeFile(const std::wstring& path) {
         return;
     }
     AddSourceFromData(path, data, fromZip);
+    sources_.back().related = related;
     model_.setMerged(sources_.size() > 1);
     model_.applyFilter();  // re-sorts visible_ chronologically
 
@@ -1554,6 +1560,10 @@ void MainWindow::MergeFile(const std::wstring& path) {
     lastQuery_.clear();
     if (results_) results_->clearLines();
     RefreshAfterModelChange();
+    // A new source may widen the rotation monitor's (folder, family) watch set;
+    // re-baseline so the files already on disk for those families don't all get
+    // slurped in as "newly appeared" on the next monitor tick.
+    if (following_) SnapshotTailFiles();
 }
 
 void MainWindow::OnMergeLogs() {
@@ -2171,14 +2181,22 @@ void MainWindow::OnLoadAroundNow() {
     StartFollowAtBottom();  // live view: tail + scroll to the latest line
 }
 
-// Configured logs whose time span overlaps the currently-loaded view (plus a few
-// minutes' slop so adjacent rotations join cleanly) and that aren't already
-// loaded. Sorted for stable ordering/colors. Empty if nothing is loaded or
-// nothing overlaps.
+// The time window a related-log scan matches against: the span of the loaded
+// view (plus a few minutes' slop so adjacent rotations join cleanly). Sources
+// that were themselves merged in by a related scan are excluded from the span —
+// otherwise each added log widens the window, the next scan matches logs that
+// only overlap *those*, and repeated Complete/Add chains outward (A→B→C→D…)
+// far beyond the originally-opened timeframe.
 bool MainWindow::RelatedWindow(uint64_t& lo, uint64_t& hi, std::set<std::wstring>& loaded) {
+    std::unordered_set<uint32_t> relatedIds;
+    for (const auto& sf : sources_)
+        if (sf.related) relatedIds.insert(sf.sourceId);
+
     uint64_t mn = ~0ull, mx = 0;
     for (size_t i = 0; i < model_.lineCount(); ++i) {
-        uint64_t k = model_.line(i).tsKey;
+        const LogLine& ln = model_.line(i);
+        if (relatedIds.count(ln.srcFileId)) continue;  // anchor to the original logs
+        uint64_t k = ln.tsKey;
         // Ignore keys outside a sane calendar range: one stray mis-parsed key (a
         // bare time, a digit run in a message) would otherwise collapse `lo` to
         // near zero and make the window span months of unrelated logs.
@@ -2246,7 +2264,7 @@ void MainWindow::OnRelatedScanDone(const RelatedScan& r) {
                 if (status_) status_->setText(L"No additional logs overlap the current view");
                 return;
             }
-            for (const std::wstring& f : r.picks) MergeFile(f);
+            for (const std::wstring& f : r.picks) MergeFile(f, /*related=*/true);
             std::wstring names;
             for (const std::wstring& f : r.picks) {
                 if (!names.empty()) names += L", ";

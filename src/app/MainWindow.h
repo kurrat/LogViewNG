@@ -133,7 +133,11 @@ private:
     // Multi-source merge.
     bool ReadSource(const std::wstring& path, std::string& data, bool& fromZip);
     void AddSourceFromData(const std::wstring& path, std::string& data, bool fromZip);
-    void MergeFile(const std::wstring& path);  // append a file as a new source
+    // Append a file as a new source. `related` marks it as merged in by a
+    // related-logs scan: such sources never widen the RelatedWindow anchor, so
+    // repeated Complete/Add can't chain outward (A→B→C…) beyond the span of the
+    // originally-opened logs.
+    void MergeFile(const std::wstring& path, bool related = false);
     void OnMergeLogs();                         // prompt + merge (multi-select)
     void RefreshAfterModelChange();             // panel/view/toolbar/status/title
     void UpdateChromeCounts();                  // toolbar file label + status info + title
@@ -175,7 +179,8 @@ private:
         std::wstring gotoText;
     };
     // Compute the loaded view's [lo,hi] tsKey window (±slop) + the set of already-
-    // loaded paths; false if the model has no plausibly-dated lines.
+    // loaded paths; false if the model has no plausibly-dated lines. Sources merged
+    // in by a related scan don't count toward the window (see MergeFile).
     bool RelatedWindow(uint64_t& lo, uint64_t& hi, std::set<std::wstring>& loaded);
     void StartRelatedScan(RelatedParams p);     // kick off the worker (sets busy)
     void RelatedScanWorker(RelatedParams p);    // worker body: enumerate + overlap
@@ -336,6 +341,7 @@ private:
         std::unique_ptr<ILogParser> parser;
         unsigned long long parsedOffset = 0;  // bytes parsed so far
         bool fromZip = false;                 // can't follow-tail a decompressed zip
+        bool related = false;                 // added by a related-logs scan (no window anchor)
         uint32_t sourceId = 0;
     };
     std::vector<SourceFile> sources_;
