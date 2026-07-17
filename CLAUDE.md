@@ -4,8 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-LogView ("Tecan Log Viewer") is a fast, standalone **Windows desktop log viewer**. It opens
-Tecan log files that carry inline markup tags, renders them with colors/styles on a GPU
+LogView ("LogViewNG") is a fast, standalone **Windows desktop log viewer**. It opens
+instrument log files (Pegasus, EVOware, FluentControl, Director/FlowPilot) that carry
+inline markup tags, renders them with colors/styles on a GPU
 canvas, and provides thread/tag filtering, a regex+glob search engine (incl. find-in-files),
 follow-tail, copy-with-formatting, and a light/dark theme.
 
@@ -232,4 +233,4 @@ changing the tokenizer or search. Sample files for every format live in `log-sam
   style counts, a filter check, search check, clipboard builders, and an incremental-feed
   (follow-tail) check. Run it on each `log-samples/` file when touching parsers/model.
 - **GUI smoke test:** launch `LogView.exe <sample>` and confirm it opens without crashing
-  (light and dark — the theme persists in `HKCU\Software\Tecan\LogView`).
+  (light and dark — the theme persists in `HKCU\Software\LogViewNG`).

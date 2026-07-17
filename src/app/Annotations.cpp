@@ -86,7 +86,7 @@ std::wstring AnnotationStore::FolderPath() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
     std::wstring base = (n > 0 && n < MAX_PATH) ? std::wstring(buf) : std::wstring(L"C:\\");
-    return base + L"\\Tecan\\LogView\\annotations";
+    return base + L"\\LogViewNG\\annotations";
 }
 
 std::wstring AnnotationStore::FilePath(const std::string& id) {

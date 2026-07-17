@@ -1,5 +1,5 @@
-## Pegasus Logfile Viewer
-The LogView program is used to show logfiles with markup tags in a colorful way.
+## LogViewNG
+The LogViewNG program is used to show logfiles with markup tags in a colorful way.
 It also provides extended search capabilities.
 
 ### Tags
@@ -71,7 +71,7 @@ and an **Aa** match-case chip — and the rows combine as **ALL** (AND) or **ANY
 (OR), selectable at the top. The buttons in the band run the whole query as
 **Find next**, **Find all**, **Find in files**, or **Filter view**. **Save
 preset…** stores the query under a name; **Presets ▾** recalls or deletes saved
-queries (kept in `HKCU\Software\Tecan\LogView`, `QueryPresets`). While the
+queries (kept in `HKCU\Software\LogViewNG`, `QueryPresets`). While the
 builder is open (and has at least one filled condition) it takes precedence
 over the simple search box.
 
@@ -106,7 +106,7 @@ The little **▾ dropdown** on the left of the search box (by the magnifier) hol
 *error* / *exception* buttons (which are the defaults on first run). The dropdown
 also offers **Add “…”** / **Remove “…”** for whatever term is currently in the
 search box, so you can curate your own list. Favourites are stored in
-`HKCU\Software\Tecan\LogView` (`SearchFavourites`).
+`HKCU\Software\LogViewNG` (`SearchFavourites`).
 
 ### Command Line
 LogView opens a file passed on the command line (so it also works as an *Open
@@ -174,10 +174,10 @@ folders, picks the **newest file of each log family** (e.g. *Pegasus*, *Audit*,
 a chronological merge, and turns on **follow-tail** scrolled to the latest line.
 
 *	**Log folders** are configured under `⋯ → Log folders`: *Add folder…* picks a
-	folder, *Auto-detect Tecan folders* adds known Tecan paths that exist on the
-	machine (e.g. `C:\ProgramData\Tecan\Pegasus\Log`), and each listed folder is
+	folder, *Auto-detect log folders* adds known instrument-log paths that exist
+	on the machine (e.g. the Pegasus log folder), and each listed folder is
 	clickable to remove it. The list is auto-detected once on first run and stored
-	in `HKCU\Software\Tecan\LogView` (`LogFolders`).
+	in `HKCU\Software\LogViewNG` (`LogFolders`).
 *	**Auto-load latest logs at startup** (a checkbox in `⋯`) makes LogView, when
 	launched **without** a file argument, automatically *Load logs around now* and
 	start tailing. So on a running system you can just start LogView and everything

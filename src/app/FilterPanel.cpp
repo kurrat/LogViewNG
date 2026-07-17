@@ -46,7 +46,7 @@ void FrameRound(HDC hdc, const RECT& rc, int d, COLORREF color, int penW) {
 
 // Draw a label in `rc` with MIDDLE elision instead of end-clipping, so a
 // distinguishing suffix survives. FluentControl channel names are deep paths
-// ("Tecan/Fluent Control/.../DRIVE:G") that share a long prefix and differ only
+// ("Fluent Control/.../DRIVE:G") that share a long prefix and differ only
 // at the tail — DT_END_ELLIPSIS made them indistinguishable. We keep a short
 // context head (snapped to an early separator) plus the longest tail that fits,
 // and snap the tail's start to a separator so segments stay whole. Pixel-

@@ -18,7 +18,7 @@ using draw::Widen;
 
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGQueryBar";
-constexpr wchar_t kRegKey[] = L"Software\\Tecan\\LogView";
+constexpr wchar_t kRegKey[] = L"Software\\LogViewNG";
 constexpr wchar_t kPresetValue[] = L"QueryPresets";
 constexpr int IDC_EDIT_BASE = 3400;
 

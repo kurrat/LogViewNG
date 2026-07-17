@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # ---------------------------------------------------------------------------
-#  LogView NG — modern standalone Tecan log viewer (MinGW-w64 / UCRT64 + GCC).
+#  LogViewNG — modern standalone log viewer (MinGW-w64 / UCRT64 + GCC).
 #  This is a brand-new app that lives alongside the legacy C++Builder project
 #  in this repo. Build it with `build_gcc.bat` (or `cmake --preset mingw-x64`).
 #  Output: build/mingw-x64/bin/LogView.exe

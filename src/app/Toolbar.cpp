@@ -397,7 +397,7 @@ void Toolbar::Paint(HDC hdc) {
     int fx = rl.right + S(8);
     int favail = rcZoom_.left - S(10) - fx;
     if (favail > S(40)) {
-        std::wstring name = file_.empty() ? L"LogView" : file_;
+        std::wstring name = file_.empty() ? L"LogViewNG" : file_;
         RECT ft{fx, 0, fx + favail, rc.bottom};
         HGDIOBJ of = SelectObject(hdc, uiBold_);
         SetTextColor(hdc, CR(theme_.chromeText));
