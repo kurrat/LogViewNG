@@ -239,7 +239,7 @@ Captured from a design discussion on how to power Top-N (#4), Condense-repeated 
 (#6), and a possible "find similar lines" search. **No decision yet — this records the option
 space and the recommended direction.**
 
-**Key insight.** Tecan/instrument log lines are not prose — they're `printf`-style *templates*
+**Key insight.** Instrument log lines are not prose — they're `printf`-style *templates*
 (fixed text + variable parameters). So "similar" almost always means **same template, different
 parameters**, which collapses the problem into *log template mining* — far smaller and more
 robust than general text-retrieval/NLP. Build for that, don't fight it with generic IR.

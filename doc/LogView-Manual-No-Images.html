@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tecan Labwerx LogView — User Manual</title>
+<title>LogViewNG — User Manual</title>
 <style>
   :root{
     --bg:#f6f7fb; --card:#ffffff; --ink:#1f2328; --muted:#6b7280; --faint:#9aa0a8;
@@ -100,8 +100,8 @@
 <body>
 
 <header class="hero">
-  <h1>🪵 Tecan&nbsp;Labwerx&nbsp;LogView</h1>
-  <div class="sub">A fast, standalone viewer for Tecan log files — colorful markup, powerful search, chronological multi-log merge.</div>
+  <h1>🪵 LogViewNG</h1>
+  <div class="sub">A fast, standalone viewer for instrument log files — colorful markup, powerful search, chronological multi-log merge.</div>
   <div class="badges">
     <span class="badge">Pegasus</span>
     <span class="badge">Gemini</span>
@@ -117,7 +117,7 @@
 <!-- =================== OVERVIEW =================== -->
 <section id="overview">
   <h2><span class="ic">🧭</span> Overview</h2>
-  <p class="lead">LogView opens Tecan log files that carry inline markup tags, renders them with
+  <p class="lead">LogView opens instrument log files (Pegasus, EVOware, FluentControl, Director/FlowPilot) that carry inline markup tags, renders them with
   colors and styles on a GPU canvas, and adds thread/tag/source filtering, a regex&nbsp;+&nbsp;glob
   search engine (including find-in-files), live follow-tail, chronological multi-log merge,
   bookmarks, and copy-with-formatting — all in light or dark.</p>
@@ -222,7 +222,7 @@ LogView.exe --now</pre>
 
   <p>Toggle it from the <b>Condense</b> button on the toolbar (the collapse icon, beside follow /
   theme). It is <b>off by default</b>, and the choice persists in
-  <code>HKCU\Software\Tecan\LogView</code>.</p>
+  <code>HKCU\Software\LogViewNG</code>.</p>
 
   <h3>What gets folded</h3>
   <ul class="tight">
@@ -369,7 +369,7 @@ LogView.exe --now</pre>
   turns on follow-tail scrolled to the latest line.</p>
   <ul class="tight">
     <li><b>Log folders</b> live under <code>⋯ → Log folders</code>: <i>Add folder…</i>,
-        <i>Auto-detect Tecan folders</i>, and click any listed folder to remove it. Auto-detected
+        <i>Auto-detect log folders</i>, and click any listed folder to remove it. Auto-detected
         once on first run (see <a href="#config">Configuration</a>).</li>
     <li><b>Auto-load latest logs at startup</b> (checkbox in <code>⋯</code>): launched with no file
         argument, LogView does <i>Load logs around now</i> automatically — so you just start it and
@@ -458,7 +458,7 @@ LogView.exe --now</pre>
         something to show.</li>
   </ul>
   <p>The dock side, both sizes, and the collapsed state all persist in
-  <code>HKCU\Software\Tecan\LogView</code>, so the panel comes back exactly as you left it.</p>
+  <code>HKCU\Software\LogViewNG</code>, so the panel comes back exactly as you left it.</p>
 
   <h3>Remember window position</h3>
   <p>Turn on <code>⋯ → Remember window position</code> to have LogView <b>save its window position,
@@ -528,7 +528,7 @@ LogView.exe --now</pre>
   </ul>
 
   <div class="note"><b>ℹ️ Note</b> Notes persist as one JSON file each under
-  <code>%LOCALAPPDATA%\Tecan\LogView\annotations</code>. A note whose source log has been gone from
+  <code>%LOCALAPPDATA%\LogViewNG\annotations</code>. A note whose source log has been gone from
   disk for more than two weeks is garbage-collected automatically at startup.</div>
 </section>
 
@@ -537,7 +537,7 @@ LogView.exe --now</pre>
   <h2><span class="ic">🌗</span> Theme</h2>
   <p>Toggle <b>light / dark</b> from the toolbar (or <code>⋯ → Light / Dark</code>). The entire UI
   recolors cohesively — canvas, toolbar, panels, results, status bar, dialogs and the title bar — and
-  the choice persists in <code>HKCU\Software\Tecan\LogView</code>.</p>
+  the choice persists in <code>HKCU\Software\LogViewNG</code>.</p>
   <figure>
     <img src="" alt="darklight">
     <figcaption>The whole UI recolors cohesively — light and dark.</figcaption>
@@ -641,7 +641,7 @@ LogView.exe --now</pre>
 <!-- =================== CONFIG =================== -->
 <section id="config">
   <h2><span class="ic">⚙️</span> Configuration</h2>
-  <p>Settings persist under <code>HKEY_CURRENT_USER\Software\Tecan\LogView</code>:</p>
+  <p>Settings persist under <code>HKEY_CURRENT_USER\Software\LogViewNG</code>:</p>
   <table>
     <tr><th>Value</th><th>Holds</th></tr>
     <tr><td><code>LogFolders</code></td><td>Folders scanned by <i>Load around now</i> / <i>Complete</i> (REG_MULTI_SZ)</td></tr>
@@ -655,8 +655,8 @@ LogView.exe --now</pre>
     <tr><td>theme</td><td>Light / dark choice</td></tr>
   </table>
   <h3>First-run folder auto-detection</h3>
-  <p>On first run (or via <code>⋯ → Log folders → Auto-detect Tecan folders</code>) LogView seeds the
-  list with the Tecan folders that exist on the machine, in this order:</p>
+  <p>On first run (or via <code>⋯ → Log folders → Auto-detect log folders</code>) LogView seeds the
+  list with the known log folders that exist on the machine, in this order:</p>
   <ul class="tight">
     <li><b>Pegasus</b> — read from <code>HKCU\Software\Tecan\Pegasus\LogPath</code> if present,
         otherwise the default <code>C:\ProgramData\Tecan\Pegasus\Log</code>. (Primary use case, so
@@ -671,7 +671,7 @@ LogView.exe --now</pre>
 </div>
 
 <footer>
-  Tecan Labwerx LogView — “LogView NG”. Native Win32 + Direct2D/DirectWrite, statically linked, no runtime
+  LogViewNG. Native Win32 + Direct2D/DirectWrite, statically linked, no runtime
   dependencies.
 </footer>
 

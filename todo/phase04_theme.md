@@ -4,7 +4,7 @@
 
 ## Outcome
 `Theme::Light()/Dark()` palettes; View menu toggle; choice persisted to
-`HKCU\Software\Tecan\LogView\Theme` (read at startup). DWM dark title bar via
+`HKCU\Software\LogViewNG\Theme` (read at startup). DWM dark title bar via
 `DWMWA_USE_IMMERSIVE_DARK_MODE`. `LogView::adaptFg` brightens dark legacy colors
 (black→light text, navy/maroon scaled up) so they stay readable on the dark
 canvas. A ComCtl32 v6 manifest (`src/logview.manifest` + `logview.rc`) enables
@@ -23,7 +23,7 @@ Modern look with white (light) and black (dark) themes.
 - `view/Theme` holds two palettes: chrome (bg, text, gridlines, selection) +
   named log-style colors tuned per theme for contrast.
 - Runtime switch via menu; rebuild Direct2D brushes on change; repaint.
-- Persist choice in `HKCU\Software\Tecan\LogView` (or INI next to the exe).
+- Persist choice in `HKCU\Software\LogViewNG` (or INI next to the exe).
 - Consider DWM dark title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
 
 ## Done criteria

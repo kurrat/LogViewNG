@@ -3,7 +3,7 @@
 // metadata. It reuses the bookmark *anchor* (source path + source line number +
 // packed timestamp) so a note re-attaches to the same line after the log grows,
 // rotates, or is re-merged. Persisted as one JSON file per note under
-//   %LOCALAPPDATA%\Tecan\LogView\annotations\<id>.json
+//   %LOCALAPPDATA%\LogViewNG\annotations\<id>.json
 // (one file each so a single corrupt note never takes down the rest).
 #pragma once
 
@@ -44,7 +44,7 @@ public:
     // the UI thread at startup (touches disk + items_); fast for local paths.
     int SweepOrphans(int graceDays);
 
-    static std::wstring FolderPath();  // %LOCALAPPDATA%\Tecan\LogView\annotations
+    static std::wstring FolderPath();  // %LOCALAPPDATA%\LogViewNG\annotations
     static std::wstring FilePath(const std::string& id);
 
 private:

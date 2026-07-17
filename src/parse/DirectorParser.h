@@ -1,4 +1,4 @@
-// Parser for Tecan "Director" / "FlowPilot" logs (a .NET-style logger).
+// Parser for "Director" / "FlowPilot" logs (a .NET-style logger).
 //
 // Line format:  YYYY-MM-DD HH:MM:SS.mmm [LEVEL] message
 // e.g.          2026-05-08 08:19:02.460 [INFORMATION] Base Directory is C:\...

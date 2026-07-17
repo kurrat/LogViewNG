@@ -46,7 +46,7 @@ D2D1_COLOR_F ToD2D(const Color& c) {
 
 // Elide a label (here: a thread name) in the MIDDLE rather than at the end so a
 // distinguishing suffix survives. FluentControl channel names are deep paths
-// ("Tecan/Fluent Control/.../DRIVE:G") that share a long prefix and differ only
+// ("Fluent Control/.../DRIVE:G") that share a long prefix and differ only
 // at the tail — clipping the end made them indistinguishable. We keep a short
 // context head (snapped to the first separator near the start) plus as much of
 // the tail as fits, joined by "…". Char-count based: the canvas is monospaced,

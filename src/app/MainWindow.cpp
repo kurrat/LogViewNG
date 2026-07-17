@@ -48,7 +48,9 @@ constexpr int kSplitterH = 6;           // drag handle between canvas and result
 constexpr int kSplitterW = 6;           // drag handle between panel and canvas
 constexpr int kStatusH = 24;
 constexpr int kNoteGraceDays = 14;       // delete a note this long after its log is gone
-constexpr wchar_t kRegKey[] = L"Software\\Tecan\\LogView";
+constexpr wchar_t kRegKey[] = L"Software\\LogViewNG";
+// Pre-rebrand locations (settings + bookmarks/annotations); migrated once below.
+constexpr wchar_t kLegacyRegKey[] = L"Software\\Tecan\\LogView";
 
 enum MenuId : int {
     ID_FILE_OPEN = 1001,
@@ -311,9 +313,40 @@ std::wstring RegReadString(HKEY root, const wchar_t* subkey, const wchar_t* valu
     return L"";
 }
 
-// Known Tecan log folders that exist on this machine (used to seed the config on
-// first run / via "Auto-detect"). Wrong guesses are simply skipped.
-std::vector<std::wstring> DetectTecanLogFolders() {
+// One-time migration of persisted state from the pre-rebrand locations to the
+// LogViewNG ones. Copies the old registry tree and moves the old appdata folder
+// (bookmarks/annotations), but only while the new locations don't exist yet, so
+// it is a no-op on every later start. The old registry key is left in place.
+void MigrateLegacyState() {
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegKey, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        RegCloseKey(k);  // already migrated (or fresh install that ran before)
+    } else if (RegOpenKeyExW(HKEY_CURRENT_USER, kLegacyRegKey, 0, KEY_READ, &k) ==
+               ERROR_SUCCESS) {
+        HKEY dst;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegKey, 0, nullptr, 0, KEY_ALL_ACCESS,
+                            nullptr, &dst, nullptr) == ERROR_SUCCESS) {
+            RegCopyTreeW(k, nullptr, dst);
+            RegCloseKey(dst);
+        }
+        RegCloseKey(k);
+    }
+
+    wchar_t buf[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+        std::wstring base(buf);
+        std::error_code ec;
+        std::wstring dst = base + L"\\LogViewNG";
+        std::wstring src = base + L"\\Tecan\\LogView";
+        if (!std::filesystem::exists(dst, ec) && std::filesystem::is_directory(src, ec))
+            MoveFileW(src.c_str(), dst.c_str());
+    }
+}
+
+// Known instrument-log folders that exist on this machine (used to seed the
+// config on first run / via "Auto-detect"). Wrong guesses are simply skipped.
+std::vector<std::wstring> DetectKnownLogFolders() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"ProgramData", buf, MAX_PATH);
     std::wstring pd = (n > 0 && n < MAX_PATH) ? std::wstring(buf) : L"C:\\ProgramData";
@@ -325,9 +358,9 @@ std::vector<std::wstring> DetectTecanLogFolders() {
     };
 
     // Pegasus is the primary use case, so it goes first. Its log folder is
-    // configurable via HKCU\Software\Tecan\Pegasus\LogPath; almost nobody changes
-    // it, but if the key is present it's authoritative — otherwise the install
-    // default applies.
+    // configurable via the vendor's LogPath registry value (key below); almost
+    // nobody changes it, but if the key is present it's authoritative —
+    // otherwise the install default applies.
     std::wstring pegasus = RegReadString(HKEY_CURRENT_USER, L"Software\\Tecan\\Pegasus", L"LogPath");
     if (pegasus.empty()) pegasus = pd + L"\\Tecan\\Pegasus\\Log";
     addIfDir(pegasus);
@@ -409,6 +442,8 @@ MainWindow::~MainWindow() {
 bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     hinst_ = hinst;
 
+    MigrateLegacyState();  // before any settings/bookmarks are read
+
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     INITCOMMONCONTROLSEX icc = {
@@ -460,7 +495,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     // No menu bar: the toolbar carries everything (less-common actions live in
     // its overflow "⋯" popup). Accelerators still drive the same command IDs.
     hwnd_ = CreateWindowExW(
-        0, kClass, L"LogView", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        0, kClass, L"LogViewNG", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, 1180, 760,
         nullptr, nullptr, hinst, this);
     if (!hwnd_) return false;
@@ -648,7 +683,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     };
     results_->onClearBookmarks = [this] {
         if (bmStore_.items().empty()) return;
-        if (MessageBoxW(hwnd_, L"Remove all bookmarks?", L"LogView",
+        if (MessageBoxW(hwnd_, L"Remove all bookmarks?", L"LogViewNG",
                         MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         JoinBmThread();
@@ -1338,7 +1373,7 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
             return;
         }
         case ID_FOLDER_DETECT: {
-            for (const std::wstring& d : DetectTecanLogFolders())
+            for (const std::wstring& d : DetectKnownLogFolders())
                 if (std::find(logFolders_.begin(), logFolders_.end(), d) == logFolders_.end())
                     logFolders_.push_back(d);
             SaveLogFolders();
@@ -1367,7 +1402,7 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
                     (L"Remove: " + logFolders_[i]).c_str());
     if (!logFolders_.empty()) AppendMenuW(fm, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(fm, MF_STRING, ID_FOLDER_ADD, L"Add folder…");
-    AppendMenuW(fm, MF_STRING, ID_FOLDER_DETECT, L"Auto-detect Tecan folders");
+    AppendMenuW(fm, MF_STRING, ID_FOLDER_DETECT, L"Auto-detect log folders");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)fm, L"Log folders");
     AppendMenuW(m, MF_STRING | (autoLoadNow_ ? MF_CHECKED : MF_UNCHECKED), ID_AUTOLOAD_TOGGLE,
                 L"Auto-load latest logs at startup");
@@ -1468,7 +1503,7 @@ void MainWindow::OnSaveAs(bool html) {
     std::string data = html ? BuildHtmlDocument(lines) : BuildRtf(lines);
     std::ofstream out(std::filesystem::path(path), std::ios::binary);
     if (!out) {
-        MessageBoxW(hwnd_, L"Could not write the file.", L"LogView", MB_ICONERROR);
+        MessageBoxW(hwnd_, L"Could not write the file.", L"LogViewNG", MB_ICONERROR);
         return;
     }
     out.write(data.data(), (std::streamsize)data.size());
@@ -1479,14 +1514,14 @@ void MainWindow::OnSaveAs(bool html) {
 bool MainWindow::ReadSource(const std::wstring& path, std::string& data, bool& fromZip) {
     std::wstring err = ReadAll(path, data);
     if (!err.empty()) {
-        MessageBoxW(hwnd_, err.c_str(), L"LogView", MB_ICONERROR);
+        MessageBoxW(hwnd_, err.c_str(), L"LogViewNG", MB_ICONERROR);
         return false;
     }
     fromZip = false;
     if (IsZip(data)) {
         std::string un;
         if (!UnzipFirstEntry(data, un)) {
-            MessageBoxW(hwnd_, L"Could not read the zipped log file.", L"LogView",
+            MessageBoxW(hwnd_, L"Could not read the zipped log file.", L"LogViewNG",
                         MB_ICONERROR);
             return false;
         }
@@ -1610,7 +1645,7 @@ void MainWindow::UpdateChromeCounts() {
         if (merged) info += L" · " + std::to_wstring(sources_.size()) + L" sources";
         status_->setInfo(info);
     }
-    std::wstring title = L"LogView";
+    std::wstring title = L"LogViewNG";
     if (merged)
         title += L" — " + std::to_wstring(sources_.size()) + L" sources";
     else if (!sources_.empty())
@@ -2081,7 +2116,7 @@ void MainWindow::LoadConfig() {
     LONG r = RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"LogFolders", RRF_RT_REG_MULTI_SZ,
                           nullptr, nullptr, &cb);
     if (r == ERROR_FILE_NOT_FOUND) {
-        logFolders_ = DetectTecanLogFolders();
+        logFolders_ = DetectKnownLogFolders();
         SaveLogFolders();
     } else {
         logFolders_ = ReadMultiSz(L"LogFolders");
@@ -2149,9 +2184,9 @@ void MainWindow::SaveLogFolders() { WriteMultiSz(L"LogFolders", logFolders_); }
 
 bool MainWindow::EnsureLogFolders() {
     if (!logFolders_.empty()) return true;
-    logFolders_ = DetectTecanLogFolders();
+    logFolders_ = DetectKnownLogFolders();
     if (logFolders_.empty()) {
-        if (MessageBoxW(hwnd_, L"No log folders are configured. Pick one now?", L"LogView",
+        if (MessageBoxW(hwnd_, L"No log folders are configured. Pick one now?", L"LogViewNG",
                         MB_YESNO | MB_ICONQUESTION) == IDYES) {
             std::wstring f = PickFolder();
             if (!f.empty()) logFolders_.push_back(f);
@@ -2827,7 +2862,7 @@ void MainWindow::ToggleFollow() {
         following_ = false;
         if (anyZip)
             MessageBoxW(hwnd_, L"Follow-tail is not available for zipped (.zlf) logs.",
-                        L"LogView", MB_ICONINFORMATION);
+                        L"LogViewNG", MB_ICONINFORMATION);
         else
             MessageBeep(MB_ICONWARNING);
         return;

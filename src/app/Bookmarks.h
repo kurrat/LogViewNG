@@ -2,7 +2,7 @@
 // log files plus the scroll position, character-granular selection, search
 // term, and thread/tag/source filters, so clicking it later restores that exact
 // view. Persisted as one JSON file per bookmark under
-//   %LOCALAPPDATA%\Tecan\LogView\bookmarks\<id>.json
+//   %LOCALAPPDATA%\LogViewNG\bookmarks\<id>.json
 // (one file each so "export" is a plain copy and one corrupt file never takes
 // down the rest). Line positions are stored by *identity* (source path +
 // source line number + packed timestamp), not by volatile row index, so a
@@ -85,7 +85,7 @@ public:
     // bookmark's .avail. Safe to call off the UI thread (touches only items_).
     void RefreshAvailability();
 
-    static std::wstring FolderPath();  // %LOCALAPPDATA%\Tecan\LogView\bookmarks
+    static std::wstring FolderPath();  // %LOCALAPPDATA%\LogViewNG\bookmarks
     static std::wstring FilePath(const std::string& id);
 
 private:
