@@ -148,8 +148,10 @@ legacy collection lib) — just the STL. Layout under `src/`:
 - **`app/AnomalyView.*`** — the **Anomalies** tab: ranked findings from
   **`analysis/Anomaly.*`** (roadmap #5 Phase A, self-baseline heuristics — see
   `todo/anomaly-and-diff-design.md`): **rare** templates (count ≪ the log's median template
-  count), **silence gaps** (≫ the log's own gap distribution), and **late first appearances**
-  (template born in the last 10% of the run). Each row = typed chip + description + dim reason +
+  count), **silence gaps** (≫ the log's own gap distribution), **late first appearances**
+  (template born in the last 10% of the run), and **run-length outliers** (a consecutive
+  repeat ≫ the template's own typical run — stuck retry loops; needs ≥5 runs as baseline, so
+  single-run progress spam never flags). Each row = typed chip + description + dim reason +
   time column; click jumps the canvas (status bar explains why it was flagged), right-click on a
   template finding reuses the Top-messages menu (list lines / mute). Detectors are STL-only
   pure functions over `(visible lines, tsKeys, Drain cluster ids)` — unlike the other analytics

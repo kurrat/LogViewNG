@@ -2040,6 +2040,13 @@ void MainWindow::RebuildAnomalies() {
                 r.note = L"first seen " + std::to_wstring((int)(f.posPct + 0.5)) +
                          L"% into the run · " + std::to_wstring(f.count) + L"×";
                 break;
+            case AnomalyFinding::Kind::Run:
+                r.kind = 3;
+                r.text = PlainPreview(drain_.templateText(f.cluster));
+                if (r.text.empty()) r.text = L"(empty line)";
+                r.note = std::to_wstring(f.count) + L"× in a row · typical run " +
+                         std::to_wstring(f.medianCount) + L"×";
+                break;
         }
         r.muted = f.cluster >= 0 && mutedTpl_.count(f.cluster) != 0;
     }
@@ -2081,6 +2088,12 @@ void MainWindow::OnAnomalyPick(int index) {
                              std::to_wstring((int)(f.posPct + 0.5)) +
                              L"% into the run (" + std::to_wstring(f.count) +
                              L"× total)");
+            break;
+        case AnomalyFinding::Kind::Run:
+            status_->setText(L"Run-length outlier: this message repeats " +
+                             std::to_wstring(f.count) +
+                             L"× consecutively here (its typical run is " +
+                             std::to_wstring(f.medianCount) + L"×)");
             break;
     }
 }
