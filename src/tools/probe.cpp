@@ -335,15 +335,16 @@ int main(int argc, char** argv) {
         in.clusterCount = drain.clusters().size();
         auto findings = lv::DetectAnomalies(
             in, [&](int32_t id) { return drain.templateText(id); });
-        size_t nRare = 0, nGap = 0, nLate = 0;
+        size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0;
         for (const auto& f : findings) {
             if (f.kind == lv::AnomalyFinding::Kind::Rare) ++nRare;
             else if (f.kind == lv::AnomalyFinding::Kind::Gap) ++nGap;
-            else ++nLate;
+            else if (f.kind == lv::AnomalyFinding::Kind::Late) ++nLate;
+            else ++nRun;
         }
         std::printf("\n== anomaly check ==\n");
-        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu)\n",
-                    in.clusterCount, findings.size(), nRare, nGap, nLate);
+        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu run=%zu)\n",
+                    in.clusterCount, findings.size(), nRare, nGap, nLate, nRun);
         for (size_t i = 0; i < findings.size() && i < 8; ++i) {
             const auto& f = findings[i];
             std::string at = lv::FormatTimeOfDay(f.atKey);
@@ -352,15 +353,17 @@ int main(int argc, char** argv) {
                             model.line(f.line).srcLineNo, at.c_str(),
                             lv::FormatMs(f.gapMs).c_str(), lv::FormatMs(f.typicalMs).c_str());
             } else {
-                bool rare = f.kind == lv::AnomalyFinding::Kind::Rare;
                 std::string tpl = drain.templateText(f.cluster);
                 if (tpl.size() > 60) tpl.resize(60);
-                if (rare)
+                if (f.kind == lv::AnomalyFinding::Kind::Rare)
                     std::printf("  [rare] %ux (median %ux) at %s: %s\n", f.count,
                                 f.medianCount, at.c_str(), tpl.c_str());
-                else
+                else if (f.kind == lv::AnomalyFinding::Kind::Late)
                     std::printf("  [late] first at %.0f%% (%ux) at %s: %s\n", f.posPct,
                                 f.count, at.c_str(), tpl.c_str());
+                else
+                    std::printf("  [run ] %ux in a row (typical %ux) at %s: %s\n", f.count,
+                                f.medianCount, at.c_str(), tpl.c_str());
             }
         }
     }

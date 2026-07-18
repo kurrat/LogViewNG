@@ -13,7 +13,7 @@ using draw::CR;
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGAnomalyView";
 
-const wchar_t* kChipLabels[3] = {L"rare", L"gap", L"late"};
+const wchar_t* kChipLabels[4] = {L"rare", L"gap", L"late", L"run"};
 
 // Chip colors are fixed (not themed) like the bookmark availability dots —
 // the same hue reads correctly on light and dark backgrounds.
@@ -22,6 +22,7 @@ COLORREF ChipColor(int kind, const Theme& th) {
         case 0: return CR(th.accent);       // rare — accent blue
         case 1: return RGB(218, 54, 51);    // gap  — red (silence before death)
         case 2: return RGB(210, 153, 34);   // late — amber (new behavior at the end)
+        case 3: return RGB(137, 87, 229);   // run  — purple (stuck repeat loop)
         default: return CR(th.muted);
     }
 }

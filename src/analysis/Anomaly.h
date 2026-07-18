@@ -2,10 +2,12 @@
 // todo/anomaly-and-diff-design.md): pure O(n) heuristics that compare a log
 // against its *own* distributions — no ML, no thresholds UI. Every finding
 // carries the numbers that justify it ("seen 1×, most repeat ≥ 50×") so the
-// UI can always explain why a line was flagged. Three detectors:
+// UI can always explain why a line was flagged. Four detectors:
 //   Rare  — templates whose count is far below the log's median template count,
 //   Gap   — inter-line silences far above the log's own gap distribution,
-//   Late  — templates whose first occurrence lands in the tail of the run.
+//   Late  — templates whose first occurrence lands in the tail of the run,
+//   Run   — a consecutive repeat far longer than the template's typical run
+//           (stuck retry loop; design doc item A4).
 // STL-only (plus the header-only model/TimeKey.h) so lv_probe can drive it
 // headlessly on the log-samples files.
 #pragma once
@@ -28,12 +30,14 @@ struct AnomalyInput {
 };
 
 struct AnomalyFinding {
-    enum class Kind : uint8_t { Rare, Gap, Late };
+    enum class Kind : uint8_t { Rare, Gap, Late, Run };
     Kind kind = Kind::Rare;
-    int32_t cluster = -1;    // Rare/Late: the template; -1 for Gap
-    uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence)
-    uint32_t count = 0;      // Rare/Late: template occurrences in the analyzed set
-    uint32_t medianCount = 0;  // Rare: the log's median template count (the "most repeat ≥N×")
+    int32_t cluster = -1;    // Rare/Late/Run: the template; -1 for Gap
+    uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence;
+                             //   Run: the first line of the outlier run)
+    uint32_t count = 0;      // Rare/Late: template occurrences; Run: the run's length
+    uint32_t medianCount = 0;  // Rare: the log's median template count (the "most
+                               //   repeat ≥N×"); Run: the template's median run length
     uint64_t gapMs = 0;      // Gap: silence length in ms
     uint64_t typicalMs = 0;  // Gap: the log's median inter-line gap in ms
     double posPct = 0.0;     // Late: first occurrence position, % into the run's time span

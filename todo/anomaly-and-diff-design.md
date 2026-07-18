@@ -39,9 +39,13 @@ Pure-function detectors over `(model, lineTpl_)`, all O(n), in a new
    X% of the run (or within ±N s of the first ERROR line). New behavior shortly
    before failure is suspicious. Explanation: "first seen at 02:14:03, 96% into
    the run, 8 s before the first error".
-4. **Run-length outliers** (optional, later): a template that normally repeats
-   ×3 suddenly repeating ×400 (stuck retry loop). Rides the condense run
-   scanner. Ship 1–3 first; add this only if the first three miss real cases.
+4. **Run-length outliers** (shipped 2026-07-18): a template that normally
+   repeats ×3 suddenly repeating ×400 (stuck retry loop). Implemented as its
+   own run scan in the detector (maximal blocks of equal cluster ids), not on
+   the condense scanner: a run flags when its length ≥ max(20, 10× the
+   template's own median run length), needing ≥5 runs for a baseline — so
+   single-run progress spam never flags. Chip `[run]` (purple).
+   Explanation: "453× in a row · typical run 2×".
 
 **UI:** a new "Anomalies" results tab, same owner-drawn list pattern as
 `TopView` (typed chip `[rare]`/`[gap]`/`[late]` + one-line description + count/

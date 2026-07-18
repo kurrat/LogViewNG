@@ -26,6 +26,11 @@ constexpr size_t kGapCap = 20;
 constexpr double kLatePctFloor = 90.0;   // first seen in the last 10% of the run
 constexpr uint64_t kLateMinSpanMs = 60000;  // runs shorter than 1 min have no "late"
 constexpr size_t kLateCap = 20;
+constexpr size_t kRunMinRuns = 5;        // "typical run" needs several runs to exist
+constexpr size_t kRunGapLines = 3;       // foreign lines tolerated inside a run before it breaks
+constexpr uint32_t kRunLenFloor = 20;    // short bursts are never outliers
+constexpr double kRunFactor = 10.0;      // run must dwarf the template's median run
+constexpr size_t kRunCap = 10;
 
 // v must be sorted ascending. Nearest-rank percentile, p in [0,1].
 uint64_t Percentile(const std::vector<uint64_t>& v, double p) {
@@ -188,6 +193,80 @@ std::vector<AnomalyFinding> DetectAnomalies(
                 f.score = 1.0 + (pos - kLatePctFloor) / (100.0 - kLatePctFloor);
                 out.push_back(f);
             }
+        }
+    }
+
+    // ---- Run-length outliers ------------------------------------------------
+    // A template that normally repeats a few times in a row suddenly repeating
+    // far longer (stuck retry loop). A "run" is gap-tolerant: occurrences of
+    // the same cluster with ≤ kRunGapLines foreign lines between them belong
+    // to one run (a burst interleaved with sibling templates or other threads
+    // would otherwise shatter into hundreds of length-1 runs, faking a "typical
+    // run 1×" baseline). Run length counts only the template's own lines. A run
+    // flags when it dwarfs the template's *own* median run length; templates
+    // seen as a single run have no baseline (progress spam is one long run by
+    // nature) and never flag.
+    {
+        struct RunRec {
+            int32_t c;
+            size_t start;   // input index of the run's first line
+            size_t end;     // input index of the run's last line
+            uint32_t len;   // occurrences in the run (tolerated foreign lines excluded)
+        };
+        std::vector<RunRec> runs;
+        std::vector<std::vector<uint32_t>> lens(nc);  // per-cluster run lengths
+        constexpr size_t kNone = (size_t)-1;
+        std::vector<size_t> lastIdx(nc, kNone), curStart(nc, 0);
+        std::vector<uint32_t> curLen(nc, 0);
+        auto close = [&](size_t c) {
+            runs.push_back({(int32_t)c, curStart[c], lastIdx[c], curLen[c]});
+            lens[c].push_back(curLen[c]);
+        };
+        for (size_t i = 0; i < n; ++i) {
+            int32_t c = in.cluster[i];
+            if (c < 0 || (size_t)c >= nc) continue;
+            size_t ci = (size_t)c;
+            if (lastIdx[ci] != kNone && i - lastIdx[ci] - 1 <= kRunGapLines) {
+                ++curLen[ci];
+            } else {
+                if (lastIdx[ci] != kNone) close(ci);
+                curStart[ci] = i;
+                curLen[ci] = 1;
+            }
+            lastIdx[ci] = i;
+        }
+        for (size_t c = 0; c < nc; ++c)
+            if (lastIdx[c] != kNone) close(c);
+        std::vector<uint32_t> medianLen(nc, 0);
+        for (size_t c = 0; c < nc; ++c) {
+            if (lens[c].size() < kRunMinRuns) continue;  // 0 = no baseline
+            std::sort(lens[c].begin(), lens[c].end());
+            medianLen[c] = std::max<uint32_t>(1, lens[c][lens[c].size() / 2]);
+        }
+        std::vector<std::pair<double, size_t>> cand;  // (len/median ratio, run index)
+        for (size_t r = 0; r < runs.size(); ++r) {
+            uint32_t med = medianLen[(size_t)runs[r].c];
+            if (!med) continue;
+            uint32_t thr = std::max(kRunLenFloor, (uint32_t)(kRunFactor * (double)med));
+            if (runs[r].len >= thr)
+                cand.emplace_back((double)runs[r].len / (double)med, r);
+        }
+        std::stable_sort(cand.begin(), cand.end(),
+                         [](const auto& a, const auto& b) { return a.first > b.first; });
+        size_t kept = 0;
+        for (const auto& [ratio, r] : cand) {
+            if (kept++ >= kRunCap) break;
+            const RunRec& run = runs[r];
+            AnomalyFinding f;
+            f.kind = AnomalyFinding::Kind::Run;
+            f.cluster = run.c;
+            f.line = in.line[run.start];
+            f.count = run.len;
+            f.medianCount = medianLen[(size_t)run.c];
+            for (size_t i = run.start; i <= run.end; ++i)
+                if (PlausibleTsKey(in.tsKey[i])) { f.atKey = in.tsKey[i]; break; }
+            f.score = std::log10(1.0 + ratio);
+            out.push_back(f);
         }
     }
 
