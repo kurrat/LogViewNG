@@ -50,6 +50,7 @@ add_executable(LogView WIN32)
 target_sources(LogView PRIVATE
   src/main.cpp
   src/app/MainWindow.cpp
+  src/app/AboutBox.cpp
   src/app/FilterPanel.cpp
   src/app/GoToBar.cpp
   src/app/SourcePicker.cpp
@@ -128,5 +129,6 @@ target_link_libraries(LogView PRIVATE
   gdi32
   shlwapi
   advapi32      # registry (theme persistence)
+  version       # exe version resource (About box)
   z             # zlib (unzip .zlf)
 )
