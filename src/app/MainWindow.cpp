@@ -80,6 +80,7 @@ enum MenuId : int {
     ID_BOOKMARK_ADD = 1039,
     ID_ZOOM_RESET = 1040,
     ID_SAVEWINPOS_TOGGLE = 1041,
+    ID_HELP_ABOUT = 1042,
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -491,6 +492,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     TopView::RegisterClass(hinst);
     AnomalyView::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
+    AboutBox::RegisterClass(hinst);
 
     // No menu bar: the toolbar carries everything (less-common actions live in
     // its overflow "⋯" popup). Accelerators still drive the same command IDs.
@@ -574,6 +576,9 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     goto_->Create(hinst, hwnd_);
     goto_->onGo = [this](const std::wstring& t) { GoToTime(t); };
     goto_->onLoad = [this](const std::wstring& t, int win) { LoadAroundTime(t, win); };
+
+    about_ = std::make_unique<AboutBox>(theme_);
+    about_->Create(hinst, hwnd_);
 
     picker_ = std::make_unique<SourcePicker>(theme_);
     picker_->Create(hinst, hwnd_);
@@ -890,6 +895,11 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_SIZE:
             LayoutChildren();
             return 0;
+        case WM_MOVE:
+            // The About overlay is a pair of owned popups in screen coords —
+            // keep them glued to the client area while the window is dragged.
+            if (about_ && about_->visible()) about_->Layout();
+            return 0;
         case WM_DPICHANGED: {
             // The window crossed onto a monitor with a different scale (e.g.
             // dock/undock). Adopt Windows' suggested rect, push the new DPI to the
@@ -905,6 +915,7 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (status_) status_->OnDpiChanged(dpi_);
             if (goto_) goto_->OnDpiChanged(dpi_);
             if (picker_) picker_->OnDpiChanged(dpi_);
+            if (about_) about_->OnDpiChanged(dpi_);
             const RECT* r = reinterpret_cast<const RECT*>(lParam);
             SetWindowPos(hwnd_, nullptr, r->left, r->top, r->right - r->left,
                          r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1036,6 +1047,7 @@ void MainWindow::LayoutChildren() {
     GetClientRect(hwnd_, &rc);
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0) return;
+    if (about_ && about_->visible()) about_->Layout();  // keep the overlay covering everything
 
     // Toolbar spans the top; status bar spans the bottom; panel + canvas +
     // results fill the middle band. Layout constants are 96-dpi px, scaled to the
@@ -1279,6 +1291,9 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
     switch (id) {
         case ID_FILE_OPEN: OnOpen(); return;
         case ID_FILE_EXIT: DestroyWindow(hwnd_); return;
+        case ID_HELP_ABOUT:
+            if (about_) about_->Show();
+            return;
         case ID_VIEW_LIGHT: ApplyTheme(false); return;
         case ID_VIEW_DARK: ApplyTheme(true); return;
         case ID_VIEW_FOLLOW: ToggleFollow(); return;
@@ -1424,6 +1439,7 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_DARK,
                 L"Dark theme");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, ID_HELP_ABOUT, L"About LogViewNG…");
     AppendMenuW(m, MF_STRING, ID_FILE_EXIT, L"Exit");
     // Selecting an item posts WM_COMMAND to the main window, reusing OnCommand.
     TrackPopupMenu(m, TPM_RIGHTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
@@ -2492,6 +2508,7 @@ void MainWindow::ApplyTheme(bool dark) {
     if (queryBar_) queryBar_->ApplyTheme(dark);
     if (goto_) goto_->ApplyTheme(dark);
     if (picker_) picker_->ApplyTheme(dark);
+    if (about_) about_->ApplyTheme(dark);
     if (results_) { results_->ApplyTheme(dark); RenderDetail(); }  // re-bake syntax colors
     if (splitter_) InvalidateRect(splitter_, nullptr, TRUE);
     if (status_) status_->ApplyTheme(dark);

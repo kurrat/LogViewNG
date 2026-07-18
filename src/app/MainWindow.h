@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "analysis/Anomaly.h"
+#include "app/AboutBox.h"
 #include "app/Annotations.h"
 #include "app/Bookmarks.h"
 #include "app/Extract.h"
@@ -276,6 +277,7 @@ private:
     bool queryVisible_ = false;  // query-builder band shown under the toolbar
     std::unique_ptr<GoToBar> goto_;
     std::unique_ptr<SourcePicker> picker_;
+    std::unique_ptr<AboutBox> about_;  // About + EULA overlay (⋯ menu)
     std::unique_ptr<ResultsView> results_;
     std::unique_ptr<StatusBar> status_;
     bool copyMeta_ = false;       // prepend line#/thread/timestamp when copying
