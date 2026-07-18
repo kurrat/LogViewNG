@@ -2044,8 +2044,21 @@ void MainWindow::RebuildAnomalies() {
                 r.kind = 3;
                 r.text = PlainPreview(drain_.templateText(f.cluster));
                 if (r.text.empty()) r.text = L"(empty line)";
+                
+                // Format typical run length - use mean with one decimal place when using mean mode
+                std::wstring typicalRun;
+                if (f.meanCount != 0.0) {
+                    // Use mean with one decimal place
+                    char buf[32];
+                    snprintf(buf, sizeof(buf), "%.1f", f.meanCount);
+                    typicalRun = draw::Widen(buf);
+                } else {
+                    // Fall back to median (integer)
+                    typicalRun = std::to_wstring(f.medianCount);
+                }
+                
                 r.note = std::to_wstring(f.count) + L"× in a row · typical run " +
-                         std::to_wstring(f.medianCount) + L"×";
+                         typicalRun + L"×";
                 break;
         }
         r.muted = f.cluster >= 0 && mutedTpl_.count(f.cluster) != 0;

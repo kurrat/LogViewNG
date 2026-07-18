@@ -38,6 +38,7 @@ struct AnomalyFinding {
     uint32_t count = 0;      // Rare/Late: template occurrences; Run: the run's length
     uint32_t medianCount = 0;  // Rare: the log's median template count (the "most
                                //   repeat ≥N×"); Run: the template's median run length
+    double meanCount = 0.0;    // Rare: unused; Run: the template's mean run length (double for precision)
     uint64_t gapMs = 0;      // Gap: silence length in ms
     uint64_t typicalMs = 0;  // Gap: the log's median inter-line gap in ms
     double posPct = 0.0;     // Late: first occurrence position, % into the run's time span

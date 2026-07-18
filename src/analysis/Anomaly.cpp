@@ -32,6 +32,9 @@ constexpr uint32_t kRunLenFloor = 20;    // short bursts are never outliers
 constexpr double kRunFactor = 10.0;      // run must dwarf the template's median run
 constexpr size_t kRunCap = 10;
 
+// Use mean instead of median for typical run calculation (experimental)
+constexpr bool kUseMeanForTypicalRun = true;
+
 // v must be sorted ascending. Nearest-rank percentile, p in [0,1].
 uint64_t Percentile(const std::vector<uint64_t>& v, double p) {
     if (v.empty()) return 0;
@@ -238,18 +241,26 @@ std::vector<AnomalyFinding> DetectAnomalies(
         for (size_t c = 0; c < nc; ++c)
             if (lastIdx[c] != kNone) close(c);
         std::vector<uint32_t> medianLen(nc, 0);
+        std::vector<double> meanLen(nc, 0.0);
         for (size_t c = 0; c < nc; ++c) {
             if (lens[c].size() < kRunMinRuns) continue;  // 0 = no baseline
             std::sort(lens[c].begin(), lens[c].end());
             medianLen[c] = std::max<uint32_t>(1, lens[c][lens[c].size() / 2]);
+            
+            // Calculate mean run length (as double for precision)
+            uint64_t sum = 0;
+            for (uint32_t len : lens[c]) {
+                sum += len;
+            }
+            meanLen[c] = std::max(1.0, static_cast<double>(sum) / lens[c].size());
         }
-        std::vector<std::pair<double, size_t>> cand;  // (len/median ratio, run index)
+        std::vector<std::pair<double, size_t>> cand;  // (len/ratio ratio, run index)
         for (size_t r = 0; r < runs.size(); ++r) {
-            uint32_t med = medianLen[(size_t)runs[r].c];
-            if (!med) continue;
-            uint32_t thr = std::max(kRunLenFloor, (uint32_t)(kRunFactor * (double)med));
+            double typicalLen = kUseMeanForTypicalRun ? meanLen[(size_t)runs[r].c] : medianLen[(size_t)runs[r].c];
+            if (!typicalLen) continue;
+            uint32_t thr = std::max(kRunLenFloor, (uint32_t)(kRunFactor * typicalLen));
             if (runs[r].len >= thr)
-                cand.emplace_back((double)runs[r].len / (double)med, r);
+                cand.emplace_back((double)runs[r].len / typicalLen, r);
         }
         std::stable_sort(cand.begin(), cand.end(),
                          [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -263,6 +274,7 @@ std::vector<AnomalyFinding> DetectAnomalies(
             f.line = in.line[run.start];
             f.count = run.len;
             f.medianCount = medianLen[(size_t)run.c];
+            f.meanCount = meanLen[(size_t)run.c];
             for (size_t i = run.start; i <= run.end; ++i)
                 if (PlausibleTsKey(in.tsKey[i])) { f.atKey = in.tsKey[i]; break; }
             f.score = std::log10(1.0 + ratio);
