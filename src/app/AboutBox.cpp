@@ -2,6 +2,7 @@
 
 #include <commctrl.h>
 #include <richedit.h>
+#include <shellapi.h>
 #include <windowsx.h>
 
 #include <algorithm>
@@ -15,6 +16,8 @@ namespace {
 constexpr wchar_t kScrimClass[] = L"LogViewNGAboutScrim";
 constexpr wchar_t kCardClass[] = L"LogViewNGAboutCard";
 constexpr BYTE kScrimAlpha = 110;  // ~43% black over the UI beneath
+constexpr wchar_t kWebsite[] = L"www.kurrat.ch/logview";
+constexpr wchar_t kWebsiteUrl[] = L"http://www.kurrat.ch/logview/";
 
 // EM_STREAMIN source: feed the RichEdit our RTF buffer in callback-sized chunks
 // (same idiom as the Detail tab in ResultsView).
@@ -107,6 +110,7 @@ void AboutBox::BuildFonts() {
     if (titleFont_) DeleteObject(titleFont_);
     if (metaFont_) DeleteObject(metaFont_);
     if (glyphFont_) DeleteObject(glyphFont_);
+    if (linkFont_) DeleteObject(linkFont_);
     titleFont_ = CreateFontW(-S(20), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                              DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
@@ -116,6 +120,9 @@ void AboutBox::BuildFonts() {
     glyphFont_ = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                              DEFAULT_PITCH | FF_DONTCARE, L"Segoe MDL2 Assets");
+    linkFont_ = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, TRUE, FALSE, DEFAULT_CHARSET,
+                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                            DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
 }
 
 void AboutBox::Show() {
@@ -235,6 +242,12 @@ LRESULT AboutBox::CardProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 closeHover_ = over;
                 InvalidateRect(card_, &rcClose_, FALSE);
             }
+            bool overLink = PtInRect(&rcLink_, pt);
+            if (overLink != linkHover_) {
+                linkHover_ = overLink;
+                InvalidateRect(card_, &rcLink_, FALSE);
+            }
+            SetCursor(LoadCursorW(nullptr, overLink ? IDC_HAND : IDC_ARROW));
             if (!tracking_) {
                 TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, card_, 0};
                 TrackMouseEvent(&tme);
@@ -248,12 +261,24 @@ LRESULT AboutBox::CardProc(UINT msg, WPARAM wParam, LPARAM lParam) {
                 closeHover_ = false;
                 InvalidateRect(card_, &rcClose_, FALSE);
             }
+            if (linkHover_) {
+                linkHover_ = false;
+                InvalidateRect(card_, &rcLink_, FALSE);
+            }
             return 0;
         case WM_LBUTTONUP: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             if (PtInRect(&rcClose_, pt)) Hide();
+            else if (PtInRect(&rcLink_, pt))
+                ShellExecuteW(nullptr, L"open", kWebsiteUrl, nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         }
+        case WM_SETCURSOR:
+            if (linkHover_) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+            break;
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE) { Hide(); return 0; }
             break;
@@ -294,8 +319,19 @@ void AboutBox::PaintCard(HDC hdc) {
     SetTextColor(hdc, draw::CR(theme_.muted));
     std::wstring meta = L"Fast log viewer";
     if (!version_.empty()) meta += L"  ·  Version " + version_;
-    meta += L"  ·  © 2026 Roger Kurrat";
+    meta += L"  ·  © 2026 Roger Kurrat  ·  ";
     TextOutW(hdc, S(21), S(44), meta.c_str(), (int)meta.size());
+
+    // Website link, appended to the meta line in accent (underlined on hover).
+    SIZE ms{};
+    GetTextExtentPoint32W(hdc, meta.c_str(), (int)meta.size(), &ms);
+    SIZE ls{};
+    GetTextExtentPoint32W(hdc, kWebsite, (int)wcslen(kWebsite), &ls);
+    int lx = S(21) + ms.cx, ly = S(44);
+    rcLink_ = {lx, ly, lx + ls.cx, ly + ls.cy};
+    if (linkHover_) SelectObject(hdc, linkFont_);
+    SetTextColor(hdc, draw::CR(theme_.accent));
+    TextOutW(hdc, lx, ly, kWebsite, (int)wcslen(kWebsite));
 
     // Hairline separating the header from the scrollable text.
     RECT sep = {S(20), HeaderH() - S(8), rc.right - S(20), HeaderH() - S(7)};

@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogViewNG — User Manual</title>
+<meta name="description" content="The complete LogViewNG user manual: opening and merging logs, search, filtering, condensing, analytics, anomaly detection, bookmarks, notes and configuration.">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="appbar">
+  <div class="bar">
+    <a class="brand" href="index.html"><img src="assets/icon.png" alt="">LogViewNG</a>
+    <nav>
+      <a href="index.html#features">Features</a>
+      <a href="manual.html">Manual</a>
+      <a class="cta" href="index.html#download">Download</a>
+    </nav>
+  </div>
+</div>
+
+<div class="manual">
+
+<header class="mhead">
+  <h1>User Manual</h1>
+  <p>LogViewNG opens instrument log files (Pegasus, EVOware, FluentControl, Director/FlowPilot,
+  BioNex, Zed) that carry inline markup tags, renders them with colors and styles on a GPU canvas, and adds
+  thread/tag/source filtering, a regex&nbsp;+&nbsp;glob search engine with an advanced query
+  builder, live follow-tail, chronological multi-log merge, data extraction, analytics, anomaly
+  detection, bookmarks and copy-with-formatting — all in light or dark.</p>
+</header>
+
+<nav class="toc">
+  <a href="#opening"><b>Opening logs</b><span>Open, drag &amp; drop, command line</span></a>
+  <a href="#canvas"><b>The log canvas</b><span>Colors, minimap, zoom, copy</span></a>
+  <a href="#condense"><b>Condense repeated</b><span>Fold noise runs &amp; loops</span></a>
+  <a href="#search"><b>Searching</b><span>Regex / glob, find-all, favourites</span></a>
+  <a href="#advanced"><b>Advanced search</b><span>Multi-condition query builder</span></a>
+  <a href="#filterview"><b>Filter by search</b><span>Show only matching lines</span></a>
+  <a href="#findfiles"><b>Find in files</b><span>Recursive folder search</span></a>
+  <a href="#filter"><b>Filtering</b><span>Sources, threads, tags</span></a>
+  <a href="#merge"><b>Merging logs</b><span>Chronological multi-source view</span></a>
+  <a href="#now"><b>Load logs around now</b><span>Live-system one-click</span></a>
+  <a href="#goto"><b>Go to time</b><span>Scroll / load at a timepoint</span></a>
+  <a href="#follow"><b>Follow-tail</b><span>Live + auto rotation pickup</span></a>
+  <a href="#detail"><b>Detail tab</b><span>Inspect a line, pretty-print XML</span></a>
+  <a href="#extract"><b>Extraction columns</b><span>Pull values into data columns</span></a>
+  <a href="#analytics"><b>Analytics tabs</b><span>Activity, tags, top messages</span></a>
+  <a href="#anomalies"><b>Anomalies</b><span>Automatic outlier findings</span></a>
+  <a href="#layout"><b>Layout &amp; window</b><span>Dock the results, remember position</span></a>
+  <a href="#bookmarks"><b>Bookmarks</b><span>Save &amp; restore investigations</span></a>
+  <a href="#notes"><b>Notes</b><span>Per-line annotations</span></a>
+  <a href="#theme"><b>Theme</b><span>Light / dark</span></a>
+  <a href="#about"><b>About &amp; license</b><span>Version, EULA, website</span></a>
+  <a href="#keys"><b>Keyboard shortcuts</b><span>The full list</span></a>
+  <a href="#tags"><b>Tag &amp; style reference</b><span>Markup syntax + named styles</span></a>
+  <a href="#syntax"><b>Search syntax reference</b><span>The glob grammar</span></a>
+  <a href="#config"><b>Configuration</b><span>Folders &amp; registry</span></a>
+</nav>
+
+<!-- =================== OPENING =================== -->
+<section id="opening">
+  <h2>📂 Opening logs</h2>
+  <p>There are three ways to open a log:</p>
+  <ul class="tight">
+    <li><b>Open…</b> — the <code>⋯</code> menu, or <kbd>Ctrl</kbd>+<kbd>O</kbd>.</li>
+    <li><b>Drag &amp; drop</b> a file onto the window.</li>
+    <li><b>Command line</b> — pass the file as the first argument (so LogViewNG works as an
+        <i>Open&nbsp;with</i> target).</li>
+  </ul>
+  <p>LogViewNG auto-detects the format (Pegasus/Gemini text, classic EVOware, FluentControl
+  <code>.ulf</code> XML, Director/FlowPilot .NET logs, BioNex global logs, Zed editor logs) and
+  transparently unzips rotated <code>.zlf</code> logs.</p>
+
+  <h3>Command-line switches</h3>
+<pre>LogView.exe "&lt;file&gt;" [/find "&lt;term&gt;"] [/glob] [/case]
+LogView.exe --now</pre>
+  <ul class="tight">
+    <li><code>/find "&lt;term&gt;"</code> — pre-fill the search box and run <i>find all</i> at startup.</li>
+    <li><code>/glob</code> — match with the wildcard/glob syntax instead of regex.</li>
+    <li><code>/case</code> — case-sensitive (default is case-insensitive).</li>
+    <li><code>--now</code> — skip opening a file and instead <a href="#now">load the latest logs
+        around now</a> (newest log of each family, merged and tailing). Handy for a desktop shortcut
+        that always opens the live system, regardless of the auto-load preference.</li>
+  </ul>
+  <div class="tip"><b>💡 Tip</b> These switches power <b>side-by-side compare</b>: in the
+  <i>Files</i> results list, <kbd>Ctrl</kbd>+double-click opens a file in a <b>new</b> window with
+  the current search forwarded, so it opens already showing the same matches next to the first log.</div>
+</section>
+
+<!-- =================== CANVAS =================== -->
+<section id="canvas">
+  <h2>🎨 The log canvas</h2>
+  <p>The canvas is virtualized (only the visible lines are laid out each frame), so multi-million-line
+  files scroll smoothly. It has fixed <b>line&nbsp;# / thread / timestamp</b> columns and a scrolling
+  message area.</p>
+  <ul class="tight">
+    <li><b>Colors &amp; styles</b> come from the logs' inline markup tags and named styles
+        (see the <a href="#tags">Tag &amp; style reference</a>).</li>
+    <li><b>Zebra striping</b> and a <b>current-line highlight</b> keep your place; the current
+        search match is outlined in the accent color.</li>
+    <li><b>CRC-failed lines</b> (Pegasus STX/ETX records) get a red background tint.</li>
+    <li><b>Owner-drawn scrollbars</b> use a two-tone track — darker above the thumb (scrolled-past),
+        lighter below (remaining) — so your position reads at a glance.</li>
+    <li><b>Source gutter bar</b>: when several logs are merged, a thin colored bar on the left of
+        each line shows which log it came from.</li>
+  </ul>
+
+  <figure>
+    <img src="images/hero-light.png" alt="The main window">
+    <figcaption>The main window: filter panel, canvas with severity minimap, results panel with the
+    Log Activity chart.</figcaption>
+  </figure>
+
+  <h3>Severity minimap</h3>
+  <p>A thin ruler just left of the vertical scrollbar maps the <b>whole visible set</b> onto the
+  window height: red pixels are errors/exceptions, amber pixels are warnings, and a faint box marks
+  the current viewport. <b>Click or drag</b> the ruler to jump straight to a cluster of trouble —
+  it's the fastest way to find "the red part" of a two-hour log.</p>
+
+  <h3>Zoom</h3>
+  <ul class="tight">
+    <li><kbd>Ctrl</kbd>+<b>mouse wheel</b> zooms the log text in 5% steps.</li>
+    <li>The <b>zoom pill</b> on the toolbar (e.g. <code>100% ▾</code>) opens a preset menu;
+        <kbd>Ctrl</kbd>+<kbd>0</kbd> resets to 100%.</li>
+    <li>The zoom level persists across sessions.</li>
+  </ul>
+
+  <h3>Selection &amp; copy</h3>
+  <ul class="tight">
+    <li>Click-drag to select text across rows; <kbd>Ctrl</kbd>+<kbd>A</kbd> selects all.</li>
+    <li><kbd>Ctrl</kbd>+<kbd>C</kbd> (or <kbd>Ctrl</kbd>+<kbd>Insert</kbd>) copies <b>with
+        formatting</b> — plain text, rich text (RTF) and HTML are all placed on the clipboard, so a
+        paste into Outlook/Word keeps the colors.</li>
+    <li><code>⋯ → Save selection as RTF… / HTML…</code> writes the same styled output to a file.</li>
+  </ul>
+  <div class="tip"><b>💡 Tip</b> Turn on <code>⋯ → Copy line # / thread / timestamp too</code> to
+  prepend the metadata columns to copied lines — handy when pasting an excerpt into a ticket.
+  <code>⋯ → Compact columns</code> slims the fixed columns down to thread + time-of-day when
+  horizontal space is tight.</div>
+</section>
+
+<!-- =================== CONDENSE =================== -->
+<section id="condense">
+  <h2>🗜️ Condense repeated lines</h2>
+  <p>Some logs are dominated by high-frequency <b>noise</b> — thousands of near-identical poll /
+  command lines that bury the messages you actually care about. <b>Condense repeated</b> folds those
+  runs into a single, expandable <b>summary row</b> so the real events surface. It is
+  <i>folding, not filtering</i>: nothing is removed, the count and time span stay visible, and any run
+  expands on demand.</p>
+
+  <p>Toggle it from the <b>Condense</b> button on the toolbar (the collapse icon, beside follow /
+  theme). It is <b>off by default</b>, and the choice persists.</p>
+
+  <figure>
+    <img src="images/condense.png" alt="Condensed log">
+    <figcaption>3,000 lines of GIO polling folded into a handful of <code>×250</code> summary rows —
+    the clog warnings, temperature drifts and barcode scans stand out.</figcaption>
+  </figure>
+
+  <h3>What gets folded</h3>
+  <ul class="tight">
+    <li><b>Single-line runs</b> — consecutive lines that are the <i>same kind</i> of message collapse
+        to one row: <code>▸ &lt;template&gt;  ×N  (first – last time)</code>.</li>
+    <li><b>Repeated blocks / loops</b> — a whole multi-line cycle that repeats (e.g. a device polling
+        handshake) folds as a block:
+        <code>▸ [P lines] ×R  &lt;first line&gt; …  (first – last time)</code>, where <i>P</i> is the
+        cycle length and <i>R</i> the number of repetitions.</li>
+  </ul>
+  <p>Two lines count as the “same kind” once their <b>variable parts are masked</b> — numbers, ids,
+  hex and similar tokens become <code>&lt;*&gt;</code>. So
+  <code>GIO, send ICP command 86 4 RDI 28NK…</code> and
+  <code>GIO, send ICP command 22 4 RDI 21MK…</code> both reduce to
+  <code>GIO, send ICP command &lt;*&gt; &lt;*&gt; RDI &lt;*&gt;</code> and fold together — even across
+  different threads.</p>
+
+  <h3>Muting message families</h3>
+  <p><b>Right-click any line → Mute lines like this (fold repeats)</b> folds every run of that
+  line's message family into a <code>▸ [muted] ×N</code> summary — <b>even while the condense
+  toggle is off</b>. It's the surgical version of condense: silence just the one pattern that is
+  drowning the log. The same command is available on rows of the
+  <a href="#analytics">Top messages</a> tab, where muted templates read dimmed. Mutes are
+  session-scoped — they reset when a new file is loaded.</p>
+
+  <h3>Working with folds</h3>
+  <ul class="tight">
+    <li><b>Click</b> a summary row to <b>expand</b> it; a <b>▾</b> caret on the first line of an
+        expanded run collapses it again.</li>
+    <li><b>Search, Go to time and bookmark restore auto-expand</b> the run a target lands in, so the
+        real matched line is always shown and highlighted in place.</li>
+    <li><b>Copy</b> (and <kbd>Ctrl</kbd>+<kbd>A</kbd> Select-All) of a folded run yields <b>all</b> the
+        underlying lines, so an excerpt you paste never silently drops the hidden ones.</li>
+  </ul>
+
+  <div class="tip"><b>💡 Best practice</b> Leave it off for normal reading; flip it on when a log is
+  “all noise” (continuous device polling, serial handshakes) to make the occasional real event pop
+  out. Pair it with <a href="#filter">thread filtering</a> when one device is the noisy one.</div>
+</section>
+
+<!-- =================== SEARCH =================== -->
+<section id="search">
+  <h2>🔍 Searching</h2>
+  <p>Type in the toolbar search field. Two chips beside it control matching:</p>
+  <ul class="tight">
+    <li><span class="pill">.*</span> toggles <b>regex</b> (default) vs <b>glob</b> wildcard matching.</li>
+    <li><span class="pill">Aa</span> toggles <b>case sensitivity</b>.</li>
+  </ul>
+  <table>
+    <tr><th>Action</th><th>How</th></tr>
+    <tr><td>Focus search / find</td><td class="k"><kbd>Ctrl</kbd>+<kbd>F</kbd></td></tr>
+    <tr><td>Find next</td><td class="k"><kbd>F3</kbd> / <kbd>Enter</kbd> in the field</td></tr>
+    <tr><td>Find all (list every match)</td><td class="k">the find-all toolbar button / <kbd>Ctrl</kbd>+<kbd>Enter</kbd></td></tr>
+  </table>
+  <p><b>Find all</b> lists every matching line in the <b>Line matches</b> tab of the results panel —
+  sorted chronologically, each row prefixed with its per-file line number and timestamp. Click a row
+  to jump the canvas to it.</p>
+
+  <figure>
+    <img src="images/line-matches.png" alt="Find all results">
+    <figcaption>Find-all for <code>error</code>: 92 matches listed in Line matches, the canvas jumped
+    to the first hit.</figcaption>
+  </figure>
+
+  <h3>Search favourites</h3>
+  <p>The little <b>▾ dropdown</b> on the left of the search box holds reusable terms. Picking one
+  drops it into the box and runs <i>find all</i> immediately. Defaults are <i>warning</i>,
+  <i>error</i>, <i>exception</i>; use <b>Add “…”</b> / <b>Remove “…”</b> to curate your own list.</p>
+  <div class="tip"><b>💡 Best practice</b> Save the patterns you reach for on every investigation
+  (e.g. <code>error|fail|abort</code> as a regex) as a favourite — one click then highlights and
+  lists them across the whole merged view.</div>
+</section>
+
+<!-- =================== ADVANCED SEARCH =================== -->
+<section id="advanced">
+  <h2>🧩 Advanced search (query builder)</h2>
+  <p>When one search term isn't enough, the <b>Advanced search</b> toolbar button opens a builder
+  band under the toolbar. Each row is one condition:</p>
+  <ul class="tight">
+    <li>an <b>operator chip</b> — <i>contains</i>, <i>regex</i> or <i>glob</i>,</li>
+    <li>a <b>NOT</b> chip to negate the condition,</li>
+    <li>the <b>text</b>, and an <b>Aa</b> match-case chip per row.</li>
+  </ul>
+  <p>Rows combine as <b>match ALL conditions</b> (AND) or <b>match ANY condition</b> (OR) — the
+  mode chip at the top left switches between them. <b>＋ Add condition</b> appends rows; the ✕ at
+  a row's right removes it.</p>
+
+  <figure>
+    <img src="images/query-builder.png" alt="Query builder">
+    <figcaption>“Lines matching the regex <code>error</code> that do NOT contain
+    <code>Recompile</code>” — two conditions combined as ALL.</figcaption>
+  </figure>
+
+  <p>The whole query runs through the same engine as the simple search box, so every search
+  action understands it: <b>Find next</b>, <b>Find all</b>, <b>Find in files</b> and
+  <b>Filter view</b> (see the next section) all honor the full condition set. While the builder is
+  open the simple search box is disabled — the builder <i>is</i> the search. It seeds itself from
+  whatever you had typed in the box, so escalating a simple search into a query costs nothing.</p>
+
+  <h3>Presets</h3>
+  <p><b>Save preset…</b> stores the current query under a name; the <b>Presets ▾</b> menu recalls
+  or deletes them. Presets persist in the registry, so your standard investigation queries (“errors
+  but not the known-noisy ones”) are always one click away.</p>
+</section>
+
+<!-- =================== FILTER VIEW =================== -->
+<section id="filterview">
+  <h2>🫗 Filter the view by search</h2>
+  <p>The <b>funnel</b> toolbar button turns the current search — simple term or advanced query —
+  into a <b>view filter</b>: the canvas shows <i>only the matching lines</i>. The status bar reports
+  <code>Filtered: N of M lines match</code>; click the funnel again to show all lines.</p>
+  <figure>
+    <img src="images/filter-view.png" alt="Filtered view">
+    <figcaption>The funnel active: 92 of 8,359 lines remain — an error-only view of the whole log.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li>Combines with the <a href="#filter">source / thread / tag filters</a> (AND).</li>
+    <li><b>Live while tailing</b>: new lines are tested against the filter as they arrive, so a
+        filtered follow-tail is a real-time error console.</li>
+    <li>The filter is also honored by the analytics scope of the
+        <a href="#anomalies">Anomalies</a> tab (which analyzes the <i>visible</i> set).</li>
+  </ul>
+</section>
+
+<!-- =================== FIND IN FILES =================== -->
+<section id="findfiles">
+  <h2>🗂️ Find in files</h2>
+  <p>Search across many logs without opening them:</p>
+  <ul class="tight">
+    <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> scans the current file's folder.</li>
+    <li><code>⋯ → Find in files in folder…</code> prompts for any folder and scans it recursively.</li>
+  </ul>
+  <p>Matches appear in the <b>Files</b> tab with a per-file hit count. Double-click a file to open
+  it here (with the search pre-applied); <kbd>Ctrl</kbd>+double-click opens it in a <b>new</b>
+  window for side-by-side comparison.</p>
+  <figure>
+    <img src="images/find-in-files.png" alt="Find in files results">
+    <figcaption>All logs in the folder that mention <code>error</code>, including a zipped
+    <code>.zlf</code> rotation.</figcaption>
+  </figure>
+  <div class="note"><b>ℹ️ Note</b> The scan runs on a background thread and inflates zipped
+  <code>.zlf</code> logs transparently, so a whole rotation history is searchable in place.</div>
+</section>
+
+<!-- =================== FILTER =================== -->
+<section id="filter">
+  <h2>🧰 Filtering</h2>
+  <p>The side panel has up to three sections, each with its own scrollbar and
+  <b>All / None / Invert</b> header actions:</p>
+  <ul class="tight">
+    <li><b>SOURCES</b> (top) — one row per merged log, with a colored swatch + line count.
+        Shown whenever a log is open; its <b>＋ Add</b> action merges further logs
+        (see <a href="#merge">Merging</a>).</li>
+    <li><b>THREADS</b> (middle) — one row per thread; naturally sorted (thread <i>2</i> before
+        <i>10</i>) and extended live while following.</li>
+    <li><b>TAGS</b> (bottom) — one row per named style/tag.</li>
+  </ul>
+  <p>Filters are <b>include</b> filters and combine with <b>AND</b>: a line shows only if its source
+  <i>and</i> thread <i>and</i> tags are all enabled. (If every tag is checked, no tag filtering is
+  applied; otherwise a line needs at least one checked tag, and untagged lines hide.)</p>
+
+  <h3>Right-click shortcuts</h3>
+  <p>The canvas context menu mirrors the panel for the clicked line —
+  <b>Hide thread “…”</b>, <b>Show only thread “…”</b> and (in a merged view)
+  <b>Hide source “…”</b> — so isolating or silencing a device never requires hunting for its row
+  in the panel. The same menu offers <b>Find similar lines</b> (list the line's whole message
+  family in Line matches) and <b>Mute lines like this</b>.</p>
+  <figure>
+    <img src="images/context-menu.png" alt="Canvas context menu">
+    <figcaption>The line context menu: notes, find-similar, mute, and thread/source filtering.</figcaption>
+  </figure>
+
+  <h3>Collapsing the panel</h3>
+  <p>The chevron in the FILTERS top strip collapses the whole panel to a narrow rail — useful on a
+  laptop screen. The collapsed state persists; click the rail's chevron to expand again.</p>
+
+  <div class="tip"><b>💡 Best practice</b> To isolate one device or subsystem fast: hit
+  <b>None</b> on THREADS, then check just the thread(s) you care about — or simply right-click one
+  of its lines and choose <i>Show only thread</i>. Use <b>Invert</b> to hide a noisy thread while
+  keeping everything else.</div>
+</section>
+
+<!-- =================== MERGE =================== -->
+<section id="merge">
+  <h2>🔗 Merging logs (chronological multi-source view)</h2>
+  <p>The driver stack writes many separate logs (Pegasus + DataStore/Threads/Audit, FluentControl,
+  FlowPilot…). <code>⋯ → Merge logs…</code> lets you multi-select files and view them as one
+  <b>timestamp-ordered</b> stream — every source interleaved by its millisecond timestamp.</p>
+  <ul class="tight">
+    <li>Each source gets a <b>colored swatch</b> in the SOURCES panel and a matching <b>gutter bar</b>
+        on every line, so you always know its origin.</li>
+    <li>Hide/show a whole log with its SOURCES checkbox.</li>
+    <li>Within one source, lines keep file order; across sources, same-millisecond lines get a
+        deterministic, reproducible order.</li>
+  </ul>
+  <figure>
+    <img src="images/merged.png" alt="Merged logs">
+    <figcaption>Two logs interleaved on one timeline — swatches and gutter bars mark the origin, and
+    the third source is unchecked (hidden).</figcaption>
+  </figure>
+
+  <h3>Complete with related logs</h3>
+  <p>Already have a log open? <code>⋯ → Complete with related logs</code> scans your configured
+  folders and merges in every other log whose time span <b>overlaps the part you're viewing</b>
+  (±&nbsp;a few minutes), skipping anything already loaded. It enriches the view in place.</p>
+  <p>For finer control, the <b>SOURCES</b> header has a <b>＋ Add</b> action that lists the
+  overlapping logs as a checklist (file · time range · size) so you pick exactly which to merge.</p>
+  <figure>
+    <img src="images/source-picker.png" alt="Add related logs picker">
+    <figcaption>The ＋ Add picker: overlapping candidate logs with their time ranges.</figcaption>
+  </figure>
+
+  <div class="tip"><b>💡 Best practice</b> Start from the Pegasus log of a run, then
+  <i>Complete with related logs</i> — you go from "I have the Pegasus log" to "Pegasus + Audit +
+  DataStore + Thread (and rotated history) all interleaved around the same moment" in one click.</div>
+</section>
+
+<!-- =================== LOAD NOW =================== -->
+<section id="now">
+  <h2>⚡ Load logs around now (live system)</h2>
+  <p>On a running system the relevant logs are whatever is being written right now.
+  <code>⋯ → Load logs around now</code> scans your configured folders, picks the <b>newest file of
+  each log family</b> (Pegasus, Audit, DataStore, Thread…), opens them as a chronological merge, and
+  turns on follow-tail scrolled to the latest line.</p>
+  <ul class="tight">
+    <li><b>Log folders</b> live under <code>⋯ → Log folders</code>: <i>Add folder…</i>,
+        <i>Auto-detect log folders</i>, and click any listed folder to remove it. Auto-detected
+        once on first run (see <a href="#config">Configuration</a>).</li>
+    <li><b>Auto-load latest logs at startup</b> (checkbox in <code>⋯</code>): launched with no file
+        argument, LogViewNG does <i>Load logs around now</i> automatically — so you just start it and
+        everything is merged, live, and scrolled to the bottom.</li>
+    <li><b><code>--now</code> command line</b>: forces the same <i>Load logs around now</i> on launch
+        even when the checkbox is off — see <a href="#opening">command-line switches</a>. Use it for a
+        dedicated "open the live system" shortcut.</li>
+  </ul>
+</section>
+
+<!-- =================== GOTO =================== -->
+<section id="goto">
+  <h2>🕑 Go to time</h2>
+  <p>The toolbar <b>clock</b> button (or <kbd>Ctrl</kbd>+<kbd>G</kbd>) opens the <i>go to time</i>
+  popup. It's pre-filled with the timestamp at the top of the view; quick chips fill <b>now</b>,
+  <b>-5m</b>, <b>-1h</b>, or the <b>start</b> / <b>end</b> of the loaded range. Type a full timestamp
+  (<code>2026-05-28 20:40:10.132</code>) or just a time (<code>20:40:10</code>, keeping the current date), then:</p>
+  <ul class="tight">
+    <li><b>Go (scroll)</b> — jump the loaded view to the nearest line at that time.</li>
+    <li><b>Load ±window</b> — pull every log from the configured folders covering that moment
+        (±&nbsp;1 / 5 / 15 / 60&nbsp;min) and open them merged, scrolled to the time. This is the
+        <i>load at timepoint</i> workflow for inspecting a past event without hunting for files.</li>
+  </ul>
+  <figure>
+    <img src="images/go-to-time.png" alt="Go to time popup">
+    <figcaption>Go to time / load at a timepoint.</figcaption>
+  </figure>
+</section>
+
+<!-- =================== FOLLOW =================== -->
+<section id="follow">
+  <h2>📡 Follow-tail</h2>
+  <p>Toggle <b>follow</b> on the toolbar or with <kbd>Ctrl</kbd>+<kbd>T</kbd>. LogViewNG polls the
+  loaded source files and appends new lines live; when you're at the bottom it auto-scrolls to keep
+  the latest line in view. The status bar shows a follow indicator.</p>
+  <ul class="tight">
+    <li><b>Merged follow</b> — each source is polled independently and new lines are inserted into
+        their correct chronological position.</li>
+    <li><b>Automatic rotation pickup</b> — while following, LogViewNG watches the loaded logs' folders
+        for <i>new</i> files of the same family. When the software rotates to a fresh file, it's
+        added as a source and tailing continues, so you keep the full picture without re-opening
+        anything. (Only files that appear <i>after</i> tailing starts are added.)</li>
+    <li>The <a href="#filterview">search filter</a> and all panel filters stay live — new lines are
+        filtered as they arrive.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Note</b> Tailing is disabled if any merged source is a zipped
+  <code>.zlf</code> log (a decompressed snapshot can't grow).</div>
+</section>
+
+<!-- =================== DETAIL =================== -->
+<section id="detail">
+  <h2>🔬 Detail tab</h2>
+  <p><b>Double-click any line</b> in the canvas to render it in the <b>Detail</b> tab of the results
+  panel. The panel switches to the tab and expands automatically.</p>
+  <ul class="tight">
+    <li>A dim <b>header</b> shows the line&nbsp;# · thread · timestamp · source.</li>
+    <li><b>XML messages</b> (FluentControl <code>.ulf</code> records, XML payloads) are
+        <b>pretty-printed</b> onto indented lines with tag / attribute / value <b>syntax colors</b>.</li>
+    <li><b>Long single-line messages</b> (Pegasus, Director/FlowPilot) are <b>word-wrapped</b> so the
+        whole record is readable without horizontal scrolling.</li>
+    <li>The detail text is selectable and copyable (<kbd>Ctrl</kbd>+<kbd>C</kbd>).</li>
+  </ul>
+  <figure>
+    <img src="images/detail-xml.png" alt="Detail tab with XML">
+    <figcaption>An IcpMessage record pretty-printed with XML syntax colors in the Detail tab.</figcaption>
+  </figure>
+  <div class="tip"><b>💡 Tip</b> Use it on a dense FluentControl line to read the XML structure, or
+  on a giant Pegasus message to see the wrapped text in full.</div>
+</section>
+
+<!-- =================== EXTRACT =================== -->
+<section id="extract">
+  <h2>🧮 Extraction columns</h2>
+  <p>The <b>Extract</b> tab turns patterns inside your log lines into <b>data columns</b> pinned to
+  the right edge of the canvas — device ids, durations, temperatures, error codes… anything you can
+  name. Each field is a <i>column label</i> + a <i>rule</i>:</p>
+  <table>
+    <tr><th>Rule</th><th>Extracts</th></tr>
+    <tr><td><code>FunctionID</code></td><td>the text of the first <code>&lt;FunctionID&gt;…&lt;/FunctionID&gt;</code> element</td></tr>
+    <tr><td><code>Log@Severity</code></td><td>the <code>Severity</code> attribute of the first <code>&lt;Log …&gt;</code> tag</td></tr>
+    <tr><td><code>@DeviceID</code></td><td>the first <code>DeviceID="…"</code> attribute on any tag</td></tr>
+    <tr><td><code>re:temp=(\d+)</code></td><td>a regex — the first capture group (works on any log format)</td></tr>
+  </table>
+  <figure>
+    <img src="images/extract.png" alt="Extraction columns">
+    <figcaption>Three regex fields (<code>Port</code>, <code>Temp</code>, <code>Channel</code>)
+    rendered as pinned columns; the Extract tab lists the rules.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li><b>＋ Add field / Edit / Remove / Clear</b> manage the fields; changes apply immediately.</li>
+    <li>Element and attribute rules address XML content in the line's message; <code>re:</code>
+        rules work on every format.</li>
+    <li><b>Drag the column edges</b> on the canvas header to resize; widths persist.</li>
+    <li><b>Save preset… / Presets ▾</b> store complete field sets by name — one per log type you
+        commonly inspect.</li>
+  </ul>
+  <div class="tip"><b>💡 Tip</b> Extraction columns turn a log into a table you can eyeball: put the
+  changing value (temperature, duration, retry count) in a column and drifts or spikes become
+  visible while scrolling.</div>
+</section>
+
+<!-- =================== ANALYTICS =================== -->
+<section id="analytics">
+  <h2>📊 Analytics tabs</h2>
+  <p>Three tabs of the results panel summarize the loaded logs; they update automatically (and
+  cheaply) while following. All three respect the <b>checked SOURCES</b>.</p>
+
+  <h3>Log Activity</h3>
+  <p>The default tab at startup: <b>log lines per time bucket</b>, one line per source in its
+  swatch color, over the wall-clock. The <b>y-axis is logarithmic by default</b> (a startup burst
+  can't flatten the main run) — the <code>log/lin</code> chip at the right toggles linear. A thin
+  <b>severity strip</b> under the axis mirrors the minimap: amber = warnings, red = errors in that
+  bucket. <b>Hover</b> for exact per-source counts (plus warning/error counts); <b>click</b> to jump
+  the canvas to that moment.</p>
+  <figure>
+    <img src="images/hero-dark.png" alt="Log activity chart (dark)">
+    <figcaption>The activity chart (dark theme): rate over time with severity ticks on the baseline.</figcaption>
+  </figure>
+
+  <h3>Tags</h3>
+  <p>One horizontal bar per named style/tag, in its filter-panel color, with count and percentage —
+  the log's severity mix at a glance. Bars are <b>log-scaled</b> by default so a sliver of ERROR
+  stays visible beside a wall of DEBUG. <b>Click a bar to solo that tag</b> (only it stays checked
+  in the TAGS filter); click the soloed bar again to restore all. When a tag filter is active,
+  filtered-out tags draw as outlines.</p>
+  <figure>
+    <img src="images/tags-chart.png" alt="Tags chart">
+    <figcaption>The Tags tab: distribution of named styles; click a bar to solo it.</figcaption>
+  </figure>
+
+  <h3>Top messages</h3>
+  <p>The log's <b>message templates</b> — lines clustered with variable parts masked to
+  <code>&lt;*&gt;</code> (the same mining that powers condense) — ranked by count with a subtle
+  data bar. <b>Click</b> a row to list that template's lines in Line matches and jump the canvas;
+  <b>right-click</b> for <i>List matching lines</i> / <i>Mute this template</i>. The filter box
+  narrows the template list.</p>
+  <figure>
+    <img src="images/top-messages.png" alt="Top messages">
+    <figcaption>Top messages: the mined templates that make up the log, most frequent first.</figcaption>
+  </figure>
+</section>
+
+<!-- =================== ANOMALIES =================== -->
+<section id="anomalies">
+  <h2>🚨 Anomalies</h2>
+  <p>The <b>Anomalies</b> tab scans the <b>visible lines</b> (your current filters scope the
+  analysis) and ranks unusual patterns — no thresholds to configure; every detector compares the
+  log against <i>its own</i> baseline:</p>
+  <table>
+    <tr><th>Chip</th><th>Finding</th></tr>
+    <tr><td><span class="pill">rare</span></td><td>A message template seen far less often than this log's typical template — one-off events in a repetitive log.</td></tr>
+    <tr><td><span class="pill">gap</span></td><td>A silence far outside the log's own inter-line gap distribution — the system stalled or stopped logging.</td></tr>
+    <tr><td><span class="pill">late</span></td><td>A template whose first appearance is in the last 10% of the run — new behavior shortly before the end.</td></tr>
+    <tr><td><span class="pill">run</span></td><td>A consecutive repeat far longer than that template's typical run — stuck retry loops. (The “typical run” is a trimmed mean of the template's run lengths, so a single outlier can't hide itself.)</td></tr>
+  </table>
+  <figure>
+    <img src="images/anomalies.png" alt="Anomalies tab">
+    <figcaption>Ranked findings: a 10-second silence and several abnormal repeat-runs, each with its
+    reason and time.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li><b>Click</b> a finding to jump the canvas to it; the status bar explains why it was flagged.</li>
+    <li><b>Right-click</b> a template finding for the Top-messages actions
+        (<i>List matching lines</i> / <i>Mute this template</i>).</li>
+    <li>Findings re-detect automatically when the visible set changes (filters, funnel, tag solo).</li>
+  </ul>
+  <div class="tip"><b>💡 Best practice</b> Filter down to the interesting time range or subsystem
+  first — the detectors then baseline on exactly that context, and the findings get sharper.</div>
+</section>
+
+<!-- =================== LAYOUT =================== -->
+<section id="layout">
+  <h2>🪟 Layout &amp; window</h2>
+
+  <h3>Results panel — dock bottom or right</h3>
+  <p>The results panel (the <b>Files / Line&nbsp;matches / Bookmarks / Detail / Notes / Extract /
+  Log&nbsp;Activity / Tags / Top&nbsp;messages / Anomalies</b> tabs) can sit along the
+  <b>bottom</b> (the default) or be <b>flipped to the right</b> edge — useful on a wide
+  monitor, where a tall right-hand panel shows more matches and a side-by-side detail without
+  squeezing the canvas.</p>
+  <ul class="tight">
+    <li><b>Flip</b> between bottom and right with the dock toggle in the results-panel header.</li>
+    <li><b>Resize</b> by dragging the splitter between the canvas and the panel; the bottom
+        <i>height</i> and the right <i>width</i> are remembered <b>separately</b>, so flipping back and
+        forth keeps each size.</li>
+    <li><b>Collapse</b> the panel to reclaim space; the find/detail actions auto-expand it when there's
+        something to show.</li>
+    <li>Docked right and too narrow for the tab row, the tabs <b>stack vertically</b> so every tab
+        stays reachable.</li>
+  </ul>
+  <p>The dock side, both sizes, and the collapsed state all persist, so the panel comes back exactly
+  as you left it. The filter panel on the left is collapsible too (see
+  <a href="#filter">Filtering</a>).</p>
+
+  <h3>Remember window position</h3>
+  <p>Turn on <code>⋯ → Remember window position</code> to have LogViewNG <b>save its window position,
+  size and maximized state</b> on exit and <b>restore them on the next launch</b>. It's <b>off by
+  default</b> (LogViewNG opens at a sensible default size, centered by Windows); enabling it captures the
+  current placement immediately, and turning it off forgets the stored position.</p>
+  <div class="tip"><b>💡 Tip</b> Pair this with <code>--now</code> on a shortcut: the viewer reopens on
+  the same monitor and size every time, already showing the live system.</div>
+</section>
+
+<!-- =================== BOOKMARKS =================== -->
+<section id="bookmarks">
+  <h2>🔖 Bookmarks (investigation snapshots)</h2>
+  <p>A bookmark captures the <b>whole troubleshooting state</b> — the loaded sources, scroll
+  position, selection, the active search, and the filter settings — so you can return to (or share)
+  an investigation later.</p>
+  <ul class="tight">
+    <li><b>Add</b> with <kbd>Ctrl</kbd>+<kbd>B</kbd>, the <code>⋯</code> menu, or the
+        <b>＋ Add</b> button on the Bookmarks tab. A small dialog asks for a name + description.</li>
+    <li><b>Restore</b> by double-clicking a bookmark (or the <b>Restore</b> button): LogViewNG reopens
+        the sources and re-applies everything. <kbd>Ctrl</kbd>+double-click restores into a
+        <b>new</b> window.</li>
+    <li>An <b>availability dot</b> per row (green / yellow / red) shows whether the snapshot's source
+        files are still present on disk; <b>Refresh</b> re-checks, <b>Prune</b> drops unavailable
+        ones.</li>
+    <li>Lines are remembered by <b>identity</b> (path + line number + timestamp), so a restore lands
+        on the right line even if files have grown.</li>
+  </ul>
+  <div class="tip"><b>💡 Best practice</b> When you find the moment a failure begins, bookmark it
+  with a descriptive name before you start filtering around — it's your anchor back to the scene,
+  and shareable with a colleague who has the same logs.</div>
+</section>
+
+<!-- =================== NOTES =================== -->
+<section id="notes">
+  <h2>📝 Notes (per-line annotations)</h2>
+  <p>A <b>note</b> attaches free-text to a single log line — a lightweight way to mark <i>"this is
+  where the gripper stalls"</i> or leave a reminder for a colleague. Unlike a
+  <a href="#bookmarks">bookmark</a> (which snapshots the whole view), a note is just per-line metadata.</p>
+
+  <h3>Adding &amp; editing</h3>
+  <ul class="tight">
+    <li><b>Right-click any line</b> in the canvas and choose <b>Add note…</b>. A small dialog asks for
+        a name and an optional description.</li>
+    <li>Right-clicking a line that already has a note offers <b>Edit note…</b> and <b>Remove note</b>
+        instead.</li>
+  </ul>
+
+  <h3>On the canvas</h3>
+  <ul class="tight">
+    <li>An annotated line shows a small <b>amber dot</b> in the left edge of the line-number gutter —
+        deliberately just a dot (no row tint) so it never competes with the per-source color bar.</li>
+    <li><b>Hover</b> the noted line and a tooltip shows the note's text, so you can read it without
+        opening anything.</li>
+    <li>The marker is keyed by <b>line identity</b> (source file + source line number + timestamp), so
+        it stays on the right line after the log grows, rotates, or is re-merged.</li>
+  </ul>
+
+  <h3>The Notes tab</h3>
+  <p>The results panel's <b>Notes</b> tab lists every note for the <b>currently-loaded</b> log(s):</p>
+  <ul class="tight">
+    <li><b>Click</b> a row to jump the canvas to that line.</li>
+    <li><b>Right-click</b> a row for <b>Go to line</b>, <b>Edit note…</b> and <b>Remove note</b>.</li>
+    <li>The tab lists only notes whose source is open right now, so it stays relevant on a support
+        machine that accumulates notes across many cases.</li>
+  </ul>
+
+  <div class="note"><b>ℹ️ Note</b> Notes persist as one JSON file each under
+  <code>%LOCALAPPDATA%\LogViewNG\annotations</code>. A note whose source log has been gone from
+  disk for more than two weeks is garbage-collected automatically at startup.</div>
+</section>
+
+<!-- =================== THEME =================== -->
+<section id="theme">
+  <h2>🌗 Theme</h2>
+  <p>Toggle <b>light / dark</b> from the toolbar (or <code>⋯ → Light / Dark theme</code>). The entire
+  UI recolors cohesively — canvas, toolbar, panels, results, charts, status bar, dialogs and the
+  title bar — and the choice persists.</p>
+  <figure>
+    <img src="images/hero-dark.png" alt="Dark theme">
+    <figcaption>The whole UI recolors cohesively — including the analytics charts.</figcaption>
+  </figure>
+</section>
+
+<!-- =================== ABOUT =================== -->
+<section id="about">
+  <h2>ℹ️ About &amp; license</h2>
+  <p><code>⋯ → About LogViewNG…</code> opens the about overlay with the version number (the same
+  one Explorer's file properties show), a link to this website —
+  <a href="http://www.kurrat.ch/logview/">www.kurrat.ch/logview</a> — and the full
+  <b>end-user license agreement</b>. In short: LogViewNG is <b>freeware</b>, for private and
+  commercial use, provided as-is without warranty; redistribution only as a complete, unmodified,
+  free copy. The overlay closes with ✕, <kbd>Esc</kbd>, or a click outside the card.</p>
+  <figure>
+    <img src="images/about.png" alt="About overlay">
+    <figcaption>The About overlay: version, website link and the license text.</figcaption>
+  </figure>
+</section>
+
+<!-- =================== KEYS =================== -->
+<section id="keys">
+  <h2>⌨️ Keyboard shortcuts</h2>
+  <table>
+    <tr><th>Shortcut</th><th>Action</th></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a log file</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find / focus the search field</td></tr>
+    <tr><td class="k"><kbd>F3</kbd></td><td>Find next</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Find all (in the search field)</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Find in files (current folder)</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Insert</kbd></td><td>Copy selection (with formatting)</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Toggle follow-tail</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Go to time</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Add bookmark</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Reset zoom to 100%</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+mouse wheel</td><td>Zoom the log text</td></tr>
+    <tr><td class="k">Double-click a line</td><td>Show it in the Detail tab</td></tr>
+    <tr><td class="k">Right-click a line</td><td>Notes · find similar · mute · hide/solo thread · hide source</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+double-click</td><td>Open file / restore bookmark in a new window</td></tr>
+    <tr><td class="k"><kbd>Esc</kbd></td><td>Close popup / overlay</td></tr>
+  </table>
+</section>
+
+<!-- =================== TAGS =================== -->
+<section id="tags">
+  <h2>🏷️ Tag &amp; style reference</h2>
+  <p>Log messages may contain inline markup that LogViewNG renders:</p>
+  <table>
+    <tr><th>Tag</th><th>Meaning</th></tr>
+    <tr><td><code>&lt;name&gt;</code></td><td>A <b>named style</b> — applies the format associated with that name (see below)</td></tr>
+    <tr><td><code>&lt;#000&gt;</code></td><td>A single character given by its ASCII code</td></tr>
+    <tr><td><code>&lt;color=<i>name</i>&gt;</code></td><td>Change the text color</td></tr>
+    <tr><td><code>&lt;background=<i>name</i>&gt;</code></td><td>Change the background color</td></tr>
+    <tr><td><code>&lt;style=<i>style</i>&gt;</code></td><td>Change the style (<i>italic</i>, <i>bold</i>…)</td></tr>
+  </table>
+
+  <h3>Predefined named styles</h3>
+  <p>These are rendered approximately as they appear in the log (they can be redefined by a log's
+  own <code>&lt;logstyledef&gt;</code>):</p>
+  <div class="chips">
+    <span class="stylechip" style="color:maroon;font-style:italic">DEBUG</span>
+    <span class="stylechip" style="color:maroon;font-style:italic;font-weight:bold">DEBUGB</span>
+    <span class="stylechip" style="background:green;color:#fff">ROK</span>
+    <span class="stylechip" style="background:lime;color:#000">LOK</span>
+    <span class="stylechip" style="background:purple;color:#fff">RNOK</span>
+    <span class="stylechip" style="background:fuchsia;color:#fff">LNOK</span>
+    <span class="stylechip" style="color:gray">RSP</span>
+    <span class="stylechip" style="color:green">RSPOK</span>
+    <span class="stylechip" style="color:red">RSPNOK</span>
+    <span class="stylechip" style="color:gray;font-weight:bold">PIPE</span>
+    <span class="stylechip" style="color:green;font-weight:bold">PIPEOK</span>
+    <span class="stylechip" style="color:red;font-weight:bold">PIPENOK</span>
+    <span class="stylechip" style="color:olive">HIDDEN</span>
+    <span class="stylechip" style="color:navy">EVENT</span>
+    <span class="stylechip" style="color:olive">STATUS</span>
+    <span class="stylechip" style="color:teal">TRACE</span>
+    <span class="stylechip" style="color:yellow;background:black">MESSAGE</span>
+    <span class="stylechip" style="color:green;font-style:italic">VIALINFO</span>
+    <span class="stylechip" style="color:green">SQL</span>
+    <span class="stylechip" style="color:green;font-style:italic">STATUSOK</span>
+    <span class="stylechip" style="color:teal">SYNC</span>
+    <span class="stylechip" style="color:gray;font-weight:bold">PIPEANS</span>
+    <span class="stylechip" style="color:red;font-style:italic">STATUSNOK</span>
+    <span class="stylechip" style="background:green;color:#fff;font-weight:bold">RUNNING</span>
+    <span class="stylechip" style="background:aqua;color:#000;font-weight:bold">INITIALIZING</span>
+    <span class="stylechip" style="background:yellow;color:#000;font-weight:bold">WARNING</span>
+    <span class="stylechip" style="background:red;color:#fff;font-weight:bold">ERROR</span>
+    <span class="stylechip" style="background:#fff;color:#000;font-weight:bold">IDLE</span>
+    <span class="stylechip" style="background:blue;color:#fff;font-weight:bold">DEVICESTATUS</span>
+  </div>
+</section>
+
+<!-- =================== SEARCH SYNTAX =================== -->
+<section id="syntax">
+  <h2>✳️ Search syntax reference</h2>
+  <p>In <b>glob</b> mode (the <span class="pill">.*</span> chip off), the search term supports:</p>
+  <table>
+    <tr><th>Pattern</th><th>Matches</th></tr>
+    <tr><td><code>*</code></td><td>Zero or more of any character</td></tr>
+    <tr><td><code>?</code></td><td>Exactly one of any character</td></tr>
+    <tr><td><code>[a-z]</code></td><td>One character in the range a…z</td></tr>
+    <tr><td><code>[gGn]</code></td><td>One character: g, G or n</td></tr>
+    <tr><td><code>[^a-z]</code></td><td>One character <i>not</i> in a…z</td></tr>
+    <tr><td><code>[a-z|n]</code></td><td>Exactly n characters in a…z</td></tr>
+    <tr><td><code>[a-z|-n]</code></td><td>Zero to n characters in a…z</td></tr>
+    <tr><td><code>[a-z|n-]</code></td><td>At least n characters in a…z</td></tr>
+    <tr><td><code>[a-z|n-m]</code></td><td>Between n and m characters in a…z</td></tr>
+    <tr><td><code>[a-z|0-m|subpat]</code></td><td>If a-z appears ≥1 time, <i>subpat</i> must match too; otherwise it's ignored</td></tr>
+    <tr><td><code>\char</code></td><td>The literal <i>char</i> (e.g. <code>\*</code> = a real <code>*</code>)</td></tr>
+  </table>
+  <p>Examples: searching <code>o?[Ww]*[^D]</code> matches “Hello World”. The more complex
+  <code>$[0-9|1-4|[.|0-1|[0-9|2]]]</code> matches <code>$12</code> or <code>$12.45</code> but not
+  <code>$12.4</code>. With the <span class="pill">.*</span> chip on you instead use ordinary
+  <b>regular expressions</b>, and plain substrings work in either mode.</p>
+</section>
+
+<!-- =================== CONFIG =================== -->
+<section id="config">
+  <h2>⚙️ Configuration</h2>
+  <p>All commands and preferences live on the toolbar and its <code>⋯</code> overflow menu — there
+  is no menu bar.</p>
+  <figure>
+    <img src="images/overflow-menu.png" alt="The overflow menu">
+    <figcaption>The ⋯ menu: file &amp; merge commands, log folders, export, preferences, theme,
+    About.</figcaption>
+  </figure>
+  <p>Settings persist under <code>HKEY_CURRENT_USER\Software\LogViewNG</code>:</p>
+  <table>
+    <tr><th>Value</th><th>Holds</th></tr>
+    <tr><td><code>LogFolders</code></td><td>Folders scanned by <i>Load around now</i> / <i>Complete</i> (REG_MULTI_SZ)</td></tr>
+    <tr><td><code>AutoLoadNow</code></td><td>Auto-load latest logs at startup (on/off)</td></tr>
+    <tr><td><code>SearchFavourites</code></td><td>Your saved search terms</td></tr>
+    <tr><td><code>QueryPresets</code></td><td>Named advanced-search queries</td></tr>
+    <tr><td><code>ExtractFields</code> / <code>ExtractPresets</code></td><td>Current extraction fields &amp; named field sets</td></tr>
+    <tr><td><code>ResultsHeight</code> / <code>ResultsWidth</code></td><td>Results-panel size when docked bottom / right</td></tr>
+    <tr><td><code>ResultsDockRight</code> / <code>ResultsCollapsed</code></td><td>Results-panel dock side &amp; collapsed state</td></tr>
+    <tr><td><code>PanelWidth</code> / <code>PanelCollapsed</code></td><td>Width &amp; collapsed state of the left filter panel</td></tr>
+    <tr><td><code>SaveWindowPos</code> / <code>WindowPlacement</code></td><td>Remember-window-position toggle &amp; the saved placement</td></tr>
+    <tr><td><code>Condense</code></td><td>Fold repeated lines on/off</td></tr>
+    <tr><td><code>Zoom</code></td><td>Canvas text zoom (percent)</td></tr>
+    <tr><td><code>CopyMeta</code> / <code>CompactColumns</code></td><td>Copy-metadata &amp; compact-columns toggles</td></tr>
+    <tr><td><code>Theme</code></td><td>Light / dark choice</td></tr>
+  </table>
+  <p>Bookmarks and notes live as JSON files under <code>%LOCALAPPDATA%\LogViewNG</code>.</p>
+
+  <h3>First-run folder auto-detection</h3>
+  <p>On first run (or via <code>⋯ → Log folders → Auto-detect log folders</code>) LogViewNG seeds the
+  list with the known log folders that exist on the machine, in this order:</p>
+  <ul class="tight">
+    <li><b>Pegasus</b> — read from the Pegasus <code>LogPath</code> registry value if present,
+        otherwise the default <code>C:\ProgramData\Tecan\Pegasus\Log</code>. (Primary use case, so
+        it's listed first.)</li>
+    <li><b>FluentControl</b> —
+        <code>C:\ProgramData\Tecan\DataStore\IoT-Client\MAP.Services.Logging.Service\LogFile</code>.</li>
+  </ul>
+  <div class="note"><b>ℹ️ Note</b> <b>FlowPilot</b> has no fixed install location, so it can't be
+  auto-detected — add its folder manually via <code>⋯ → Log folders → Add folder…</code>.</div>
+</section>
+
+</div>
+
+<footer class="site">
+  © 2026 Roger Kurrat · <a href="index.html">LogViewNG home</a> ·
+  <a href="index.html#download">Download</a> · Native Win32 + Direct2D/DirectWrite, statically
+  linked, no runtime dependencies.
+</footer>
+
+</body>
+</html>

@@ -81,6 +81,7 @@ enum MenuId : int {
     ID_ZOOM_RESET = 1040,
     ID_SAVEWINPOS_TOGGLE = 1041,
     ID_HELP_ABOUT = 1042,
+    ID_HELP_MANUAL = 1043,
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -1294,6 +1295,10 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         case ID_HELP_ABOUT:
             if (about_) about_->Show();
             return;
+        case ID_HELP_MANUAL:
+            ShellExecuteW(nullptr, L"open", L"http://www.kurrat.ch/logview/manual.html",
+                          nullptr, nullptr, SW_SHOWNORMAL);
+            return;
         case ID_VIEW_LIGHT: ApplyTheme(false); return;
         case ID_VIEW_DARK: ApplyTheme(true); return;
         case ID_VIEW_FOLLOW: ToggleFollow(); return;
@@ -1439,6 +1444,7 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_DARK,
                 L"Dark theme");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, ID_HELP_MANUAL, L"Manual (online)");
     AppendMenuW(m, MF_STRING, ID_HELP_ABOUT, L"About LogViewNG…");
     AppendMenuW(m, MF_STRING, ID_FILE_EXIT, L"Exit");
     // Selecting an item posts WM_COMMAND to the main window, reusing OnCommand.

@@ -247,12 +247,15 @@ std::vector<AnomalyFinding> DetectAnomalies(
             std::sort(lens[c].begin(), lens[c].end());
             medianLen[c] = std::max<uint32_t>(1, lens[c][lens[c].size() / 2]);
             
-            // Calculate mean run length (as double for precision)
+            // Trimmed mean: drop the lowest and highest 10% of the sorted run
+            // lengths so a single outlier run can't inflate its own baseline.
+            size_t trim = lens[c].size() / 10;
+            size_t lo = trim, hi = lens[c].size() - trim;
             uint64_t sum = 0;
-            for (uint32_t len : lens[c]) {
-                sum += len;
+            for (size_t i = lo; i < hi; ++i) {
+                sum += lens[c][i];
             }
-            meanLen[c] = std::max(1.0, static_cast<double>(sum) / lens[c].size());
+            meanLen[c] = std::max(1.0, static_cast<double>(sum) / (double)(hi - lo));
         }
         std::vector<std::pair<double, size_t>> cand;  // (len/ratio ratio, run index)
         for (size_t r = 0; r < runs.size(); ++r) {
