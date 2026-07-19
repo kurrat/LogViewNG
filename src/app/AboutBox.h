@@ -49,10 +49,13 @@ private:
     HFONT titleFont_ = nullptr;
     HFONT metaFont_ = nullptr;
     HFONT glyphFont_ = nullptr;  // Segoe MDL2 Assets (close ✕)
+    HFONT linkFont_ = nullptr;   // meta font, underlined (website link hover)
     int dpi_ = 96;
     bool closeHover_ = false;
+    bool linkHover_ = false;
     bool tracking_ = false;
     RECT rcClose_{};          // card-local hit rect of the ✕ button
+    RECT rcLink_{};           // card-local hit rect of the website link
     std::wstring version_;    // read once from the exe's version resource
 };
 

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogViewNG — fast log viewer for instrument logs</title>
+<meta name="description" content="LogViewNG is a fast, standalone Windows log viewer for Pegasus, EVOware, FluentControl and FlowPilot logs — colored markup, powerful search, chronological multi-log merge, live follow-tail and built-in analytics. Free download.">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="appbar">
+  <div class="bar">
+    <a class="brand" href="index.html"><img src="assets/icon.png" alt="">LogViewNG</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="manual.html">Manual</a>
+      <a class="cta" href="#download">Download</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="inner">
+    <h1>Read instrument logs <span class="accent">at a glance</span></h1>
+    <p class="tagline">LogViewNG is a fast, standalone log viewer for Windows. It renders inline log
+    markup with colors on a GPU canvas, merges many logs into one chronological view, follows live
+    systems, and mines the noise for the messages that matter — all in one small, dependency-free
+    <code>.exe</code>.</p>
+    <div class="actions">
+      <a class="btn filled" href="#download">⬇&nbsp; Download — free</a>
+      <a class="btn tonal" href="manual.html">📖&nbsp; Read the manual</a>
+    </div>
+    <div class="chips">
+      <span class="chip">Pegasus</span>
+      <span class="chip">Gemini / EVOware</span>
+      <span class="chip">FluentControl</span>
+      <span class="chip">Director / FlowPilot</span>
+      <span class="chip">BioNex</span>
+      <span class="chip">Zed</span>
+      <span class="chip">Light &amp; Dark</span>
+      <span class="chip">No install</span>
+    </div>
+    <div class="shot"><img src="images/hero-light.png" alt="The LogViewNG main window: colored log canvas, filter panel, activity chart"></div>
+  </div>
+</header>
+
+<section class="section" id="features">
+  <h2>Everything a log day needs</h2>
+  <p class="sub">Built for troubleshooting instrument software: open multi-million-line logs
+  instantly, cut through the noise, and land on the moment things went wrong.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🎨</div><h3>Colored log canvas</h3>
+      <p>Inline markup tags and named styles render as colors on a virtualized Direct2D canvas —
+      smooth scrolling at any file size, plus a severity minimap that shows every warning and error
+      in the scrollbar.</p></div>
+    <div class="card"><div class="ic">🔍</div><h3>Powerful search</h3>
+      <p>Regex or glob, case toggle, find-all with a chronological match list, saved favourites, and
+      recursive find-in-files that looks inside zipped <code>.zlf</code> rotations.</p></div>
+    <div class="card"><div class="ic">🧩</div><h3>Advanced query builder</h3>
+      <p>Combine several conditions — contains / regex / glob, each with NOT and match-case — as
+      ALL or ANY, save them as named presets, and search or filter the view with them.</p></div>
+    <div class="card"><div class="ic">🔗</div><h3>Chronological merge</h3>
+      <p>Open Pegasus + Audit + DataStore + FlowPilot logs as one timestamp-ordered stream. Each
+      source gets its own color; one click completes the view with every related log.</p></div>
+    <div class="card"><div class="ic">📡</div><h3>Live follow-tail</h3>
+      <p>Tail one log or a whole merged set; new lines are inserted in time order and log rotation
+      is picked up automatically. Auto-load the newest logs at startup for a live-system console.</p></div>
+    <div class="card"><div class="ic">🕑</div><h3>Go to time</h3>
+      <p>Jump the view to any timestamp — or pull every configured log covering that moment
+      (±1 to 60 min) into a merged view of the incident.</p></div>
+    <div class="card"><div class="ic">🗜️</div><h3>Condense &amp; mute noise</h3>
+      <p>Fold thousands of near-identical poll lines and repeated loops into expandable summary
+      rows, or right-click any line to mute its whole message family.</p></div>
+    <div class="card"><div class="ic">📊</div><h3>Built-in analytics</h3>
+      <p>Activity chart with severity strip, per-tag distribution bars, and a Top-messages view of
+      mined message templates — each one click away from the underlying lines.</p></div>
+    <div class="card"><div class="ic">🚨</div><h3>Anomaly detection</h3>
+      <p>Rare messages, suspicious silences, late first appearances and stuck retry loops are
+      ranked automatically from the log's own baseline — no configuration.</p></div>
+    <div class="card"><div class="ic">🧮</div><h3>Extraction columns</h3>
+      <p>Pull values out of every line — XML elements, attributes or regex captures — into pinned,
+      resizable data columns beside the log.</p></div>
+    <div class="card"><div class="ic">🔖</div><h3>Bookmarks &amp; notes</h3>
+      <p>Snapshot a whole investigation — sources, filters, search, scroll — and restore it later,
+      or attach per-line notes that survive re-opening and merging.</p></div>
+    <div class="card"><div class="ic">🌗</div><h3>Cohesive light &amp; dark</h3>
+      <p>The entire UI — canvas, panels, charts, dialogs, title bar — recolors from one theme.
+      Copy with formatting keeps the colors in Outlook, Word and tickets.</p></div>
+  </div>
+</section>
+
+<section class="section" id="tour">
+  <h2>A quick tour</h2>
+  <p class="sub">Screenshots straight from the app — click any of them to view full size.</p>
+  <div class="showcase">
+
+    <div class="feature-row">
+      <div class="txt">
+        <h3>Cut through the noise</h3>
+        <p>Condense repeated lines folds runs of similar messages — even multi-line polling
+        loops — into single summary rows with counts and time spans. The real events pop out;
+        nothing is deleted, every fold expands on click.</p>
+      </div>
+      <a href="images/condense.png"><img src="images/condense.png" alt="Condensed noise runs with real events standing out"></a>
+    </div>
+
+    <div class="feature-row flip">
+      <div class="txt">
+        <h3>Build precise queries</h3>
+        <p>The advanced search band combines several conditions with ALL/ANY, NOT and per-row
+        matching modes. Run it as find, find-all, find-in-files — or press the funnel and the
+        whole view filters down to just the matching lines, live even while tailing.</p>
+      </div>
+      <a href="images/query-builder.png"><img src="images/query-builder.png" alt="Advanced search query builder"></a>
+    </div>
+
+    <div class="feature-row">
+      <div class="txt">
+        <h3>One timeline, many logs</h3>
+        <p>Merge every log around the same moment into one chronological interleave. Colored
+        swatches and gutter bars keep the origin obvious, and each source can be hidden with a
+        click.</p>
+      </div>
+      <a href="images/merged.png"><img src="images/merged.png" alt="Multiple logs merged chronologically"></a>
+    </div>
+
+    <div class="feature-row flip">
+      <div class="txt">
+        <h3>Let the log rank its own anomalies</h3>
+        <p>Rare templates, silence gaps, late first appearances and run-length outliers are
+        detected from the log's own statistics and ranked by how far they deviate. Click a finding
+        to jump to it; the status bar explains why it was flagged.</p>
+      </div>
+      <a href="images/anomalies.png"><img src="images/anomalies.png" alt="Anomalies tab with ranked findings"></a>
+    </div>
+
+    <div class="feature-row">
+      <div class="txt">
+        <h3>Inspect any record</h3>
+        <p>Double-click a line and the Detail tab renders it in full — XML records pretty-printed
+        with syntax colors, long messages word-wrapped. Extraction columns pull structured values
+        out of every line right on the canvas.</p>
+      </div>
+      <a href="images/detail-xml.png"><img src="images/detail-xml.png" alt="XML record pretty-printed in the Detail tab"></a>
+    </div>
+
+    <div class="feature-row flip">
+      <div class="txt">
+        <h3>Dark, properly</h3>
+        <p>One toggle recolors everything — the canvas, the chrome, the charts, even the title
+        bar. The light theme stays pixel-stable; the dark theme is a first-class citizen, not an
+        afterthought.</p>
+      </div>
+      <a href="images/hero-dark.png"><img src="images/hero-dark.png" alt="LogViewNG in dark mode"></a>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="download">
+  <h2>Download</h2>
+  <p class="sub">LogViewNG is <b>freeware</b> for private and commercial use. One statically-linked
+  executable — no installer, no runtime dependencies, no telemetry. Unzip and run.</p>
+  <div class="download-card">
+    <div>
+      <h3>LogViewNG for Windows</h3>
+      <p>64-bit · Windows 10 / 11 · portable single <code>.exe</code> · settings live in
+      <code>HKCU\Software\LogViewNG</code><br>
+      By downloading and using LogViewNG you accept the license agreement shown in the app's
+      About dialog (⋯&nbsp;→&nbsp;About&nbsp;LogViewNG).</p>
+    </div>
+    <a class="btn filled" href="download/LogViewNG.zip">⬇&nbsp; LogViewNG.zip</a>
+  </div>
+  <div class="note" style="margin-top:18px"><b>Tip</b> Associate LogViewNG with your log
+  extensions (<i>Open with…</i>) — it takes the file as a command-line argument, auto-detects the
+  format and transparently unzips <code>.zlf</code> rotations.</div>
+</section>
+
+<footer class="site">
+  © 2026 Roger Kurrat · LogViewNG is provided as-is, without warranty ·
+  <a href="manual.html">User manual</a> · <a href="http://www.kurrat.ch">kurrat.ch</a>
+</footer>
+
+</body>
+</html>
