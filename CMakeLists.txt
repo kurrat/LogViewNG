@@ -35,6 +35,7 @@ set(LOGVIEW_CORE_SOURCES
   src/model/LogModel.cpp
   src/model/Drain.cpp
   src/analysis/Anomaly.cpp
+  src/analysis/Analytics.cpp
   src/search/PatMatch.cpp
   src/search/Search.cpp
   src/search/FileScan.cpp
@@ -81,6 +82,18 @@ target_compile_features(lv_probe PRIVATE cxx_std_23)
 set_target_properties(lv_probe PROPERTIES CXX_EXTENSIONS ON)
 target_link_options(lv_probe PRIVATE -static -static-libgcc -static-libstdc++)
 target_link_libraries(lv_probe PRIVATE z)
+
+# Headless log overview + MCP server (src/report): same core as the GUI's
+# analytics tabs, so the report and the app never disagree.
+add_executable(lv_report src/tools/report.cpp src/report/Report.cpp src/report/Mcp.cpp
+  src/io/Json.cpp ${LOGVIEW_CORE_SOURCES})
+target_include_directories(lv_report PRIVATE src)
+target_compile_features(lv_report PRIVATE cxx_std_23)
+set_target_properties(lv_report PROPERTIES CXX_EXTENSIONS ON)
+target_compile_definitions(lv_report PRIVATE _WIN32_WINNT=0x0A00 UNICODE _UNICODE NOMINMAX)
+target_compile_options(lv_report PRIVATE $<$<CONFIG:Release>:-O2> -Wall -Wextra -Wno-unused-parameter)
+target_link_options(lv_report PRIVATE -static -static-libgcc -static-libstdc++)
+target_link_libraries(lv_report PRIVATE z shell32)
 
 # Windows target version: Windows 10 (Direct2D 1.1 / DirectWrite).
 target_compile_definitions(LogView PRIVATE
