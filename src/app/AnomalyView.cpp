@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "app/DrawUtil.h"
+#include "model/Severity.h"
 
 namespace lv {
 
@@ -13,7 +14,7 @@ using draw::CR;
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGAnomalyView";
 
-const wchar_t* kChipLabels[4] = {L"rare", L"gap", L"late", L"run"};
+const wchar_t* kChipLabels[5] = {L"rare", L"gap", L"late", L"run", L"error"};
 
 // Chip colors are fixed (not themed) like the bookmark availability dots —
 // the same hue reads correctly on light and dark backgrounds.
@@ -23,6 +24,7 @@ COLORREF ChipColor(int kind, const Theme& th) {
         case 1: return RGB(218, 54, 51);    // gap  — red (silence before death)
         case 2: return RGB(210, 153, 34);   // late — amber (new behavior at the end)
         case 3: return RGB(137, 87, 229);   // run  — purple (stuck repeat loop)
+        case 4: return RGB(kSevErrorColor.r, kSevErrorColor.g, kSevErrorColor.b);  // error — minimap red
         default: return CR(th.muted);
     }
 }
@@ -251,7 +253,7 @@ void AnomalyView::Paint(HDC hdc, const RECT& rc) {
         draw::FrameRound(hdc, chip, S(5), cc, 1);
         SetTextColor(hdc, cc);
         RECT ct = chip;
-        DrawTextW(hdc, kChipLabels[r.kind & 3] , -1, &ct,
+        DrawTextW(hdc, kChipLabels[(unsigned)r.kind < 5 ? r.kind : 0] , -1, &ct,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
         // Main description + dim reason note, clipped to the text column.

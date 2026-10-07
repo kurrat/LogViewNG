@@ -136,6 +136,47 @@ thread *2* comes before *10*) to make an entry easy to find, and they extend
 automatically while *follow-tail* is on as new threads or tags appear in the
 incoming lines.
 
+### Headless report and MCP server (`lv_report`)
+`lv_report.exe` (built next to `LogView.exe`) gives a one-page overview of a log
+without the GUI. It uses the same parsers and analytics as the GUI's Log
+Activity / Tags / Top messages / Anomalies tabs, so the report and the app
+always agree. It reads `.log/.ulf/.zlf/.zip` files, and UNC paths work.
+
+```
+lv_report <file|folder> [more files...] [--json|--pretty] [--top N]
+          [--from T] [--to T] [--thread ID]... [--filter REGEX] [--family NAME]
+          [--section overview|tests|severity|anomalies|rare|top|tags|activity]
+          [--find PATTERN [--glob]]
+lv_report --mcp
+```
+
+*	A **folder** resolves to its newest log of `--family` (default `pegasus`);
+	several files are merged chronologically.
+*	`--from`/`--to` take `hh:mm:ss[.mmm]` (the log's first date) or a full
+	timestamp. `--thread` and `--filter` narrow the lines before any analysis.
+*	Sections: overview (format, span, threads, warning/error totals) ·
+	**unit tests** for Pegasus logs (the *tests done* summary, every failed test
+	with its detail, stack frames and what the thread logged before it, failing
+	classes, CodeGuard checks, slowest tests) · severity by thread (first and last
+	errors) · **rare errors** (error templates seen at most twice: the one-off
+	root causes the count-ranked lists bury) · anomalies · top error templates ·
+	top templates (with an example line for mostly-`<*>` templates) · tags ·
+	activity histogram with bursts.
+*	`--find` is the GUI's *find all*: hit count, hits per thread, first/last and
+	the first hits.
+
+`--mcp` runs it as a stdio **Model Context Protocol** server for Claude Code.
+Parsed logs stay cached, keyed by path + size + mtime + scope, so follow-up
+calls on the same log take milliseconds. The tools are `log_overview`,
+`log_tests`, `log_anomalies`, `log_top`, `log_template_lines`, `log_window`,
+`log_find`, `log_find_in_files` and `log_list`. `build_gcc.bat` copies the exe to
+`build\mcp\`, and the server should run from there so it never locks the build
+output:
+
+```
+claude mcp add logview --scope user -- D:\Projects\LogView\build\mcp\lv_report.exe --mcp
+```
+
 ### Merging logs (chronological multi-source view)
 
 The driver stack writes many separate logs (Pegasus + DataStore/Threads/Audit,

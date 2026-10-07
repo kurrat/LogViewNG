@@ -31,6 +31,22 @@ constexpr size_t kRunGapLines = 3;       // foreign lines tolerated inside a run
 constexpr uint32_t kRunLenFloor = 20;    // short bursts are never outliers
 constexpr double kRunFactor = 10.0;      // run must dwarf the template's median run
 constexpr size_t kRunCap = 10;
+constexpr uint32_t kRareErrorMax = 2;    // error template seen at most this often
+constexpr size_t kRareErrorCap = 25;
+constexpr double kRareErrorScore = 3.0;  // above the statistical kinds: a one-off
+                                         // error is the likeliest root cause
+
+// Template text with markup tags (<note>, <*>, …) removed — a bare "<nok>"
+// marker line has an error style but nothing to show.
+bool BlankTemplate(const std::string& t) {
+    bool inTag = false;
+    for (char ch : t) {
+        if (ch == '<') inTag = true;
+        else if (ch == '>') inTag = false;
+        else if (!inTag && ch != ' ' && ch != '\t') return false;
+    }
+    return true;
+}
 
 // Use mean instead of median for typical run calculation (experimental)
 constexpr bool kUseMeanForTypicalRun = true;
@@ -283,6 +299,42 @@ std::vector<AnomalyFinding> DetectAnomalies(
             f.score = std::log10(1.0 + ratio);
             out.push_back(f);
         }
+    }
+
+    // ---- Rare error templates ----------------------------------------------
+    // Error lines per template; templates with ≤ kRareErrorMax error lines are
+    // flagged, chronologically by their first error. They supersede a plain
+    // Rare finding for the same template (one row per template).
+    if (in.severity.size() == n) {
+        std::vector<uint32_t> errCount(nc, 0), errFirst(nc, 0);
+        std::vector<int32_t> order;
+        for (size_t i = 0; i < n; ++i) {
+            int32_t c = in.cluster[i];
+            if (c < 0 || (size_t)c >= nc || in.severity[i] < 2) continue;
+            if (errCount[(size_t)c]++ == 0) {
+                errFirst[(size_t)c] = (uint32_t)i;
+                order.push_back(c);
+            }
+        }
+        std::set<int32_t> flagged;
+        for (int32_t c : order) {
+            if (flagged.size() >= kRareErrorCap) break;
+            if (errCount[(size_t)c] > kRareErrorMax) continue;
+            if (tplText && BlankTemplate(tplText(c))) continue;
+            uint32_t i = errFirst[(size_t)c];
+            AnomalyFinding f;
+            f.kind = AnomalyFinding::Kind::RareError;
+            f.cluster = c;
+            f.line = in.line[i];
+            f.count = errCount[(size_t)c];
+            f.atKey = PlausibleTsKey(in.tsKey[i]) ? in.tsKey[i] : 0;
+            f.score = kRareErrorScore + (f.count == 1 ? 0.5 : 0.0);  // ties keep time order
+            out.push_back(f);
+            flagged.insert(c);
+        }
+        std::erase_if(out, [&](const AnomalyFinding& f) {
+            return f.kind == AnomalyFinding::Kind::Rare && flagged.count(f.cluster);
+        });
     }
 
     std::stable_sort(out.begin(), out.end(),

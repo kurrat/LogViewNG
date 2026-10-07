@@ -2,12 +2,15 @@
 // todo/anomaly-and-diff-design.md): pure O(n) heuristics that compare a log
 // against its *own* distributions — no ML, no thresholds UI. Every finding
 // carries the numbers that justify it ("seen 1×, most repeat ≥ 50×") so the
-// UI can always explain why a line was flagged. Four detectors:
+// UI can always explain why a line was flagged. Five detectors:
 //   Rare  — templates whose count is far below the log's median template count,
 //   Gap   — inter-line silences far above the log's own gap distribution,
 //   Late  — templates whose first occurrence lands in the tail of the run,
 //   Run   — a consecutive repeat far longer than the template's typical run
-//           (stuck retry loop; design doc item A4).
+//           (stuck retry loop; design doc item A4),
+//   RareError — error templates seen at most twice (needs per-line severity):
+//           one-off failures are often the root cause, yet they drown under a
+//           few high-volume error templates in count-ranked views.
 // STL-only (plus the header-only model/TimeKey.h) so lv_probe can drive it
 // headlessly on the log-samples files.
 #pragma once
@@ -27,15 +30,18 @@ struct AnomalyInput {
     std::vector<uint64_t> tsKey;   // packed keys; 0/implausible skipped by time detectors
     std::vector<int32_t> cluster;  // Drain cluster id per line (-1 = none)
     size_t clusterCount = 0;       // cluster ids are < clusterCount
+    std::vector<uint8_t> severity; // optional, parallel: 0 none / 1 warning / 2 error
+                                   //   (empty = RareError detector off)
 };
 
 struct AnomalyFinding {
-    enum class Kind : uint8_t { Rare, Gap, Late, Run };
+    enum class Kind : uint8_t { Rare, Gap, Late, Run, RareError };
     Kind kind = Kind::Rare;
-    int32_t cluster = -1;    // Rare/Late/Run: the template; -1 for Gap
+    int32_t cluster = -1;    // Rare/Late/Run/RareError: the template; -1 for Gap
     uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence;
                              //   Run: the first line of the outlier run)
-    uint32_t count = 0;      // Rare/Late: template occurrences; Run: the run's length
+    uint32_t count = 0;      // Rare/Late: template occurrences; Run: the run's length;
+                             //   RareError: error lines of the template
     uint32_t medianCount = 0;  // Rare: the log's median template count (the "most
                                //   repeat ≥N×"); Run: the template's median run length
     double meanCount = 0.0;    // Rare: unused; Run: the template's mean run length (double for precision)

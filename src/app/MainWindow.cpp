@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include "analysis/Analytics.h"
 #include "app/ActivityView.h"
 #include "app/BookmarkDialog.h"
 #include "app/DetailRender.h"
@@ -26,6 +27,7 @@
 #include "app/TagChartView.h"
 #include "app/TopView.h"
 #include "export/ClipboardExport.h"
+#include "io/LogFiles.h"
 #include "io/LogTimeRange.h"
 #include "io/Zip.h"
 #include "model/Severity.h"
@@ -124,67 +126,6 @@ std::string ToUtf8(const std::wstring& w) {
 bool IEqual(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) ==
            CSTR_EQUAL;
-}
-
-bool IsSep(wchar_t c) { return c == L'_' || c == L'-' || c == L' ' || c == L'.'; }
-
-// Parse a user-typed time into a tsKey. A full timestamp (>=6 groups, or a
-// 4-digit leading year) is taken as Y/M/D/h/m/s/ms; a short time-only entry
-// (e.g. "20:40:10") borrows Y/M/D from `refKey` (what the user is looking at).
-uint64_t ParseUserTime(const std::wstring& text, uint64_t refKey) {
-    uint64_t g[7] = {0, 0, 0, 0, 0, 0, 0};
-    int n = 0, firstLen = 0;
-    for (size_t i = 0; i < text.size() && n < 7;) {
-        if (iswdigit(text[i])) {
-            uint64_t v = 0;
-            int len = 0;
-            while (i < text.size() && iswdigit(text[i])) {
-                v = v * 10 + (uint64_t)(text[i] - L'0');
-                ++i;
-                ++len;
-            }
-            if (n == 0) firstLen = len;
-            g[n++] = v;
-        } else {
-            ++i;
-        }
-    }
-    if (n == 0) return 0;
-    if (n >= 6 || firstLen >= 4) return PackTsKey(g[0], g[1], g[2], g[3], g[4], g[5], g[6]);
-    TsParts p = UnpackTsKey(refKey);  // time-only: keep the reference date
-    return PackTsKey(p.Y, p.M, p.D, g[0], g[1], g[2], g[3]);
-}
-
-// Reduce a log filename to its "family": the stem with the trailing date/sequence
-// token removed, so e.g. "Pegasus_2026.05.28-20.40.10#001.log",
-// "Audit_2026.05.28.log" and "DataStore_2026.05.28.log" group as pegasus / audit
-// / datastore. The variable token starts at the first long (>=4) digit run or at
-// a separator immediately followed by a digit (so "Net2CAN_A" keeps its inner 2).
-std::wstring FamilyKey(const std::wstring& filename) {
-    std::wstring stem = std::filesystem::path(filename).stem().wstring();
-    size_t cut = stem.size();
-    for (size_t i = 0; i < stem.size(); ++i) {
-        if (iswdigit(stem[i])) {
-            size_t j = i;
-            while (j < stem.size() && iswdigit(stem[j])) ++j;
-            if (j - i >= 4) { cut = i; break; }  // a date/year -> token start
-            i = j - 1;                            // skip a short run (e.g. the 2 in Net2CAN)
-        } else if (IsSep(stem[i])) {
-            size_t j = i;
-            while (j < stem.size() && IsSep(stem[j])) ++j;
-            if (j < stem.size() && iswdigit(stem[j])) { cut = i; break; }
-        }
-    }
-    std::wstring key = stem.substr(0, cut);
-    while (!key.empty() && IsSep(key.back())) key.pop_back();
-    for (wchar_t& c : key) c = (wchar_t)towlower(c);
-    return key.empty() ? stem : key;
-}
-
-bool IsLogExtension(const std::wstring& ext) {
-    std::wstring e;
-    for (wchar_t c : ext) e += (wchar_t)towlower(c);
-    return e == L".log" || e == L".ulf" || e == L".trc" || e == L".txt";
 }
 
 // For each (folder, family), the single newest (most recently written) log file
@@ -1725,66 +1666,21 @@ void MainWindow::MarkAnomaliesChanged() {
 void MainWindow::RebuildActivity() {
     if (!results_) return;
     activityDirty_ = false;
-    const auto& srcs = model_.sources();
-    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
-    const size_t n = model_.lineCount();
-    uint64_t lo = 0, hi = 0;
-    for (size_t i = 0; i < n; ++i) {
-        const LogLine& l = model_.line(i);
-        uint64_t k = l.tsKey;
-        if (!k || !PlausibleTsKey(k) || !srcOn(l.srcFileId)) continue;
-        if (!lo || k < lo) lo = k;
-        if (k > hi) hi = k;
-    }
-    if (!lo || srcs.empty()) {
+    ActivityData a = ComputeActivity(model_);
+    if (!a.firstKey) {
         results_->activity()->setData({}, 0, 1000);
         return;
     }
-    // Bucket width: the smallest "nice" step keeping the bucket count bounded
-    // (tsKey deltas are linear in ms). Each step divides a day, so buckets sit
-    // on wall-clock boundaries; very long spans fall back to doubling days.
-    static const uint64_t kSteps[] = {1000,     2000,     5000,     10000,    15000,
-                                      30000,    60000,    120000,   300000,   600000,
-                                      900000,   1800000,  3600000,  7200000,  10800000,
-                                      21600000, 43200000, 86400000};
-    constexpr uint64_t kMaxBuckets = 1000;
-    uint64_t span = hi - lo;
-    uint64_t bucket = kSteps[std::size(kSteps) - 1];
-    for (uint64_t s : kSteps)
-        if (span / s < kMaxBuckets) { bucket = s; break; }
-    while (span / bucket >= kMaxBuckets) bucket *= 2;
-    uint64_t first = lo - lo % bucket;
-    size_t buckets = (size_t)((hi - first) / bucket) + 1;
-    std::vector<int> seriesOf(srcs.size(), -1);  // source id -> series index (-1 = unchecked)
+    const auto& srcs = model_.sources();
     std::vector<ActivityView::Series> series;
-    for (size_t i = 0; i < srcs.size(); ++i) {
-        if (!srcs[i].visible) continue;
-        seriesOf[i] = (int)series.size();
+    for (size_t i = 0; i < a.sourceIds.size(); ++i) {
         ActivityView::Series& s = series.emplace_back();
-        s.name = draw::Widen(srcs[i].name);
-        s.color = SourceColor((uint32_t)i);  // same hue as the SOURCES swatch
-        s.counts.assign(buckets, 0);
+        s.name = draw::Widen(srcs[a.sourceIds[i]].name);
+        s.color = SourceColor(a.sourceIds[i]);  // same hue as the SOURCES swatch
+        s.counts = std::move(a.counts[i]);
     }
-    // Per-bucket warning/error totals (all charted sources) drive the severity
-    // strip along the chart's x axis. Same classification as the canvas minimap:
-    // the line's primary (first) named style only.
-    std::vector<uint32_t> warn(buckets, 0), err(buckets, 0);
-    const auto& styles = model_.styleList();
-    for (size_t i = 0; i < n; ++i) {
-        const LogLine& l = model_.line(i);
-        if (!l.tsKey || !PlausibleTsKey(l.tsKey) || l.tsKey < first) continue;
-        int si = (l.srcFileId < seriesOf.size()) ? seriesOf[l.srcFileId] : -1;
-        if (si < 0) continue;
-        size_t b = (size_t)((l.tsKey - first) / bucket);
-        if (b >= buckets) continue;
-        series[si].counts[b]++;
-        auto [ids, cnt] = model_.lineStyles(l);
-        uint8_t sv = cnt ? StyleSeverity(styles[ids[0]].name) : 0;
-        if (sv == 2) err[b]++;
-        else if (sv == 1) warn[b]++;
-    }
-    results_->activity()->setData(std::move(series), first, bucket, std::move(warn),
-                                  std::move(err));
+    results_->activity()->setData(std::move(series), a.firstKey, a.bucketMs, std::move(a.warn),
+                                  std::move(a.err));
 }
 
 // Count lines per named style/tag and hand the bars to the Tags chart. Like
@@ -1796,50 +1692,32 @@ void MainWindow::RebuildActivity() {
 void MainWindow::RebuildTagChart() {
     if (!results_) return;
     tagChartDirty_ = false;
-    const auto& srcs = model_.sources();
     const auto& styles = model_.styleList();
-    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
-    std::vector<uint32_t> counts(styles.size(), 0);
-    uint64_t total = 0, untagged = 0;
-    const size_t n = model_.lineCount();
-    for (size_t i = 0; i < n; ++i) {
-        const LogLine& l = model_.line(i);
-        if (!srcOn(l.srcFileId)) continue;
-        ++total;
-        auto [ids, cnt] = model_.lineStyles(l);
-        if (!cnt) { ++untagged; continue; }
-        for (uint16_t k = 0; k < cnt; ++k)
-            if (ids[k] < counts.size()) counts[ids[k]]++;
-    }
+    TagCounts tc = CountTags(model_);
     std::vector<TagChartView::Bar> bars;
-    for (size_t i = 0; i < styles.size(); ++i) {
-        if (!counts[i]) continue;  // tag only occurs in unchecked sources
+    for (const TagCounts::Tag& t : tc.tags) {  // already sorted by count, descending
         TagChartView::Bar& b = bars.emplace_back();
-        b.styleId = (int)i;
-        b.name = draw::Widen(styles[i].name);
-        b.count = counts[i];
-        b.checked = styles[i].visible;
+        b.styleId = (int)t.styleId;
+        b.name = draw::Widen(styles[t.styleId].name);
+        b.count = t.count;
+        b.checked = styles[t.styleId].visible;
         // Same swatch resolution as the FILTERS panel: probe the tokenizer
         // with "<NAME>x" and take the run's background (highlight tags) or
         // foreground color.
         std::vector<Run> runs;
-        tok_.tokenize("<" + styles[i].name + ">x", runs);
+        tok_.tokenize("<" + styles[t.styleId].name + ">x", runs);
         for (const Run& r : runs) {
             if (r.bg.set) { b.color = r.bg; break; }
             if (r.fg.set) { b.color = r.fg; break; }
         }
     }
-    std::stable_sort(bars.begin(), bars.end(),
-                     [](const TagChartView::Bar& a, const TagChartView::Bar& b) {
-                         return a.count > b.count;
-                     });
-    if (untagged) {  // context row so the percentages have a visible base
+    if (tc.untagged) {  // context row so the percentages have a visible base
         TagChartView::Bar& b = bars.emplace_back();
         b.styleId = -1;
         b.name = L"(no tag)";
-        b.count = (uint32_t)std::min<uint64_t>(untagged, UINT32_MAX);
+        b.count = (uint32_t)std::min<uint64_t>(tc.untagged, UINT32_MAX);
     }
-    results_->tagChart()->setData(std::move(bars), total);
+    results_->tagChart()->setData(std::move(bars), tc.total);
 }
 
 // A Tags-tab bar was clicked: show only that tag; clicking the already-soloed
@@ -1872,51 +1750,27 @@ void MainWindow::OnTagChartClick(int styleId) {
 // only, thread/tag filters don't shrink them.
 // Classify any lines the miner hasn't seen yet (also the "find similar" /
 // mute paths' entry point, so lineTpl_ is usable before the tab ever opened).
-void MainWindow::EnsureTemplates() {
-    const size_t n = model_.lineCount();
-    if (lineTpl_.size() > n) {  // model shrank without a LoadFile reset — remine
-        drain_.clear();
-        lineTpl_.clear();
-    }
-    lineTpl_.reserve(n);
-    for (size_t i = lineTpl_.size(); i < n; ++i)
-        lineTpl_.push_back(drain_.feed(model_.msg(model_.line(i))));
-}
+void MainWindow::EnsureTemplates() { lv::EnsureTemplates(model_, drain_, lineTpl_); }
 
 void MainWindow::RebuildTopList() {
     if (!results_) return;
     topDirty_ = false;
     EnsureTemplates();
-    const size_t n = model_.lineCount();
-
-    const auto& srcs = model_.sources();
-    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
-    std::vector<uint32_t> counts(drain_.clusters().size(), 0);
-    uint64_t total = 0;
-    for (size_t i = 0; i < n; ++i) {
-        if (!srcOn(model_.line(i).srcFileId)) continue;
-        ++total;
-        counts[(size_t)lineTpl_[i]]++;
-    }
-
     // Rank ids by count first — template text (tokenizer strip + widen) is only
     // materialized for the rows that make the cut.
-    std::vector<int32_t> ids;
-    for (size_t c = 0; c < counts.size(); ++c)
-        if (counts[c]) ids.push_back((int32_t)c);
-    std::stable_sort(ids.begin(), ids.end(),
-                     [&](int32_t a, int32_t b) { return counts[(size_t)a] > counts[(size_t)b]; });
+    uint64_t total = 0;
     constexpr size_t kMaxRows = 500;
-    if (ids.size() > kMaxRows) ids.resize(kMaxRows);
+    std::vector<TemplateCount> ranked =
+        RankTemplates(model_, lineTpl_, drain_.clusters().size(), kMaxRows, &total);
     std::vector<TopView::Row> rows;
-    rows.reserve(ids.size());
-    for (int32_t id : ids) {
+    rows.reserve(ranked.size());
+    for (const TemplateCount& t : ranked) {
         TopView::Row& r = rows.emplace_back();
-        r.cluster = id;
-        r.count = counts[(size_t)id];
-        r.text = PlainPreview(drain_.templateText(id));  // markup stripped, <*> kept
+        r.cluster = t.cluster;
+        r.count = t.count;
+        r.text = PlainPreview(drain_.templateText(t.cluster));  // markup stripped, <*> kept
         if (r.text.empty()) r.text = L"(empty line)";
-        r.muted = mutedTpl_.count(id) != 0;
+        r.muted = mutedTpl_.count(t.cluster) != 0;
     }
     results_->topView()->setData(std::move(rows), total);
 }
@@ -2004,19 +1858,9 @@ void MainWindow::RebuildAnomalies() {
     if (!results_) return;
     anomaliesDirty_ = false;
     EnsureTemplates();
-    const auto& vis = model_.visible();
-    AnomalyInput in;
-    in.line.reserve(vis.size());
-    in.tsKey.reserve(vis.size());
-    in.cluster.reserve(vis.size());
-    for (uint32_t idx : vis) {
-        in.line.push_back(idx);
-        in.tsKey.push_back(model_.line(idx).tsKey);
-        in.cluster.push_back(idx < lineTpl_.size() ? lineTpl_[idx] : -1);
-    }
-    in.clusterCount = drain_.clusters().size();
-    anomFindings_ =
-        DetectAnomalies(in, [this](int32_t id) { return drain_.templateText(id); });
+    const size_t analyzed = model_.visible().size();
+    anomFindings_ = DetectAnomalies(BuildAnomalyInput(model_, lineTpl_, drain_.clusters().size()),
+                                    [this](int32_t id) { return drain_.templateText(id); });
     anomGen_ = model_.generation();
 
     std::vector<AnomalyView::Row> rows;
@@ -2025,51 +1869,17 @@ void MainWindow::RebuildAnomalies() {
         AnomalyView::Row& r = rows.emplace_back();
         r.cluster = f.cluster;
         r.value = draw::Widen(FormatTimeOfDay(f.atKey));
-        switch (f.kind) {
-            case AnomalyFinding::Kind::Rare:
-                r.kind = 0;
-                r.text = PlainPreview(drain_.templateText(f.cluster));
-                if (r.text.empty()) r.text = L"(empty line)";
-                r.note = L"seen " + std::to_wstring(f.count) +
-                         L"× · most messages repeat ≥ " +
-                         std::to_wstring(f.medianCount) + L"×";
-                break;
-            case AnomalyFinding::Kind::Gap:
-                r.kind = 1;
-                r.text = draw::Widen(FormatMs(f.gapMs)) + L" of silence";
-                r.note = L"typical gap " + draw::Widen(FormatMs(f.typicalMs));
-                break;
-            case AnomalyFinding::Kind::Late:
-                r.kind = 2;
-                r.text = PlainPreview(drain_.templateText(f.cluster));
-                if (r.text.empty()) r.text = L"(empty line)";
-                r.note = L"first seen " + std::to_wstring((int)(f.posPct + 0.5)) +
-                         L"% into the run · " + std::to_wstring(f.count) + L"×";
-                break;
-            case AnomalyFinding::Kind::Run:
-                r.kind = 3;
-                r.text = PlainPreview(drain_.templateText(f.cluster));
-                if (r.text.empty()) r.text = L"(empty line)";
-                
-                // Format typical run length - use mean with one decimal place when using mean mode
-                std::wstring typicalRun;
-                if (f.meanCount != 0.0) {
-                    // Use mean with one decimal place
-                    char buf[32];
-                    snprintf(buf, sizeof(buf), "%.1f", f.meanCount);
-                    typicalRun = draw::Widen(buf);
-                } else {
-                    // Fall back to median (integer)
-                    typicalRun = std::to_wstring(f.medianCount);
-                }
-                
-                r.note = std::to_wstring(f.count) + L"× in a row · typical run " +
-                         typicalRun + L"×";
-                break;
+        r.kind = (int)f.kind;  // Rare/Gap/Late/Run/RareError = chip 0..4
+        if (f.kind == AnomalyFinding::Kind::Gap) {
+            r.text = draw::Widen(AnomalyGapText(f));
+        } else {
+            r.text = PlainPreview(drain_.templateText(f.cluster));
+            if (r.text.empty()) r.text = L"(empty line)";
         }
+        r.note = draw::Widen(AnomalyReason(f));
         r.muted = f.cluster >= 0 && mutedTpl_.count(f.cluster) != 0;
     }
-    results_->anomalies()->setData(std::move(rows), vis.size());
+    results_->anomalies()->setData(std::move(rows), analyzed);
 }
 
 // A findings row was clicked: jump the canvas to the anchor line (for a gap,
@@ -2113,6 +1923,11 @@ void MainWindow::OnAnomalyPick(int index) {
                              std::to_wstring(f.count) +
                              L"× consecutively here (its typical run is " +
                              std::to_wstring(f.medianCount) + L"×)");
+            break;
+        case AnomalyFinding::Kind::RareError:
+            status_->setText(L"Rare error: this error message occurs only " +
+                             (f.count == 1 ? std::wstring(L"once") : std::to_wstring(f.count) + L"×") +
+                             L" in the analyzed lines — one-off errors are often the root cause");
             break;
     }
 }
@@ -3103,17 +2918,7 @@ void MainWindow::AddTailSource(const std::wstring& path) {
 }
 
 std::wstring MainWindow::PlainPreview(std::string_view msg) const {
-    std::vector<Run> runs;
-    tok_.tokenize(msg, runs);
-    std::string plain;
-    for (const Run& r : runs) {
-        plain += r.text;
-        if (plain.size() > 300) break;
-    }
-    int n = MultiByteToWideChar(CP_UTF8, 0, plain.data(), (int)plain.size(), nullptr, 0);
-    std::wstring w(n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, plain.data(), (int)plain.size(), w.data(), n);
-    return w;
+    return draw::Widen(PlainText(tok_, msg));
 }
 
 // ---- data extraction (Extract tab) -------------------------------------------

@@ -14,6 +14,8 @@ This is a **ground-up rewrite** ("LogView NG") of a legacy Borland/Embarcadero C
 (VCL) app that could no longer be maintained. The legacy sources have been removed; all
 current code lives under **`src/`**. (`CppBuilder/` holds leftover legacy project files only.)
 There is no unit-test suite — it's a GUI app — but `lv_probe` is a headless harness (below).
+`lv_report` is a second console tool: a headless log overview (CLI + stdio MCP server for
+Claude Code) built from the same core.
 
 ## Building
 
@@ -25,10 +27,13 @@ C++23. The `.exe` is statically linked (no MSYS2 DLLs) and depends only on syste
 export PATH="/c/msys64/ucrt64/bin:$PATH"
 cmake --preset mingw-x64
 cmake --build build/mingw-x64 --target LogView     # -> build/mingw-x64/bin/LogView.exe
+cmake --build build/mingw-x64 --target lv_probe lv_report
 ```
 
-- Users can also run `build_gcc.bat` from a real cmd/Explorer (invoking it via
-  `cmd.exe /c` from this bash shell only prints the banner — run the cmake commands directly).
+- `build_gcc.bat` builds all three exes and copies `lv_report.exe` to `build\mcp\` (the copy
+  the MCP server runs, so a running server never locks the link output). From the harness, run
+  it through the **PowerShell** tool (`cmd /c "D:\Projects\LogView\build_gcc.bat"`); via
+  `cmd.exe /c` from the bash shell it only prints the banner.
 - MinGW entry point is `wWinMain`, which needs the `-municode` link flag (already in
   `CMakeLists.txt`); without it linking fails with "undefined reference to WinMain".
 - Verify standalone: `objdump -p build/mingw-x64/bin/LogView.exe | grep "DLL Name"` should
@@ -151,7 +156,10 @@ legacy collection lib) — just the STL. Layout under `src/`:
   count), **silence gaps** (≫ the log's own gap distribution), **late first appearances**
   (template born in the last 10% of the run), and **run-length outliers** (a consecutive
   repeat ≫ the template's own typical run — stuck retry loops; needs ≥5 runs as baseline, so
-  single-run progress spam never flags). Each row = typed chip + description + dim reason +
+  single-run progress spam never flags), and **rare errors** (`Kind::RareError`, red `error`
+  chip: error templates — by the line's primary style, `AnomalyInput::severity` — seen ≤ 2× in
+  the scope, chronological, ranked above the statistical kinds since a one-off error is the
+  likeliest root cause; supersedes a plain *rare* row for the same template). Each row = typed chip + description + dim reason +
   time column; click jumps the canvas (status bar explains why it was flagged), right-click on a
   template finding reuses the Top-messages menu (list lines / mute). Detectors are STL-only
   pure functions over `(visible lines, tsKeys, Drain cluster ids)` — unlike the other analytics
@@ -214,6 +222,24 @@ legacy collection lib) — just the STL. Layout under `src/`:
   — a log file's `[firstKey,lastKey]` tsKey span from a head + tail chunk (no full parse; inflates
   zips), cached per `path+mtime+size`; powers *Complete with related logs* (merge configured logs
   whose span overlaps the loaded view, ±5 min slop) and, later, *load at timepoint*.
+  **`io/LogFiles.h`** — header-only filename helpers shared with lv_report: `FamilyKey`,
+  `IsLogExtension`, `ParseUserTime`.
+- **`analysis/Analytics.*`** — the analytics tabs' computations as pure functions over a
+  `LogModel` (`ComputeActivity`, `CountTags`, `EnsureTemplates`/`RankTemplates`,
+  `BuildAnomalyInput` + `AnomalyReason`/`AnomalyGapText`, `RareSeverityTemplates`,
+  `LineSeverity`, `PlainText`). `MainWindow::Rebuild*` only decorate the results (swatch
+  colors, wide strings), so **put new analytics here, not in MainWindow** — lv_report then
+  gets them too.
+- **`report/`** (lv_report only, not linked into the GUI) — `Report.*`: load/(un)zip/merge files,
+  `Subset` (time window / thread / regex scope copied into a fresh model), and JSON queries
+  (overview, activity + bursts, severity by thread, tags, top templates with an example line,
+  rare errors, anomalies, **Pegasus unit tests** — `testing <clear>Class (n) name <ok|nok>…`
+  lines, the stack frames that follow on the same thread, the thread's lines since its previous
+  result, CodeGuard checks, slowest tests — find-all, find-in-files, line windows) plus
+  `RenderText` for the text report. `Mcp.*`: newline-delimited JSON-RPC MCP server with an LRU
+  cache of parsed logs keyed by path+size+mtime+scope. **`io/Json.*`** — small ordered JSON
+  (int64, strict parser) used by report/; the GUI's `io/json.hpp` is an unrelated SimpleJSON
+  (sorted keys, 32-bit ints). `tools/report.cpp` is the CLI entry.
 
 ## Log formats & tag syntax
 
@@ -221,6 +247,11 @@ The inline-tag and search-pattern syntax is documented in **`ReadMe.md`** — co
 changing the tokenizer or search. Sample files for every format live in `log-samples/`.
 
 ## Conventions
+
+- **Grow the detectors from real misses.** When analysing a log turns up an issue the analytics
+  (Anomalies tab / lv_report) did not flag but should have, add a detector in `src/analysis/`
+  — both the GUI and lv_report/MCP then get it — and verify it on the log that exposed the miss.
+  (That is how *rare errors* came in.)
 
 - Owner-drawn widgets are double-buffered (paint to a memory DC, then BitBlt) and read all
   colors from `Theme`. Keep the **light theme pixel-stable**; recolor only via `Theme::Dark()`.
@@ -234,5 +265,11 @@ changing the tokenizer or search. Sample files for every format live in `log-sam
 - **Parsing (headless):** `build/mingw-x64/bin/lv_probe.exe <file>` prints format, line/thread/
   style counts, a filter check, search check, clipboard builders, and an incremental-feed
   (follow-tail) check. Run it on each `log-samples/` file when touching parsers/model.
+- **Report / MCP:** `build/mingw-x64/bin/lv_report.exe <file>` on each `log-samples/` file
+  (`--json` must parse) and on a real build-server log
+  (`\\alnitak\builds\DriverFramework\log\feature\<branch>\Pegasus_*.log[.zip]`): a failed unit
+  test must show with its thread, line number and stack. Drive `--mcp` from a small stdlib
+  Python client (initialize, tools/list, tools/call) — the second call on a file must hit the
+  cache (~300 ms → a few ms for a 100k-line log).
 - **GUI smoke test:** launch `LogView.exe <sample>` and confirm it opens without crashing
   (light and dark — the theme persists in `HKCU\Software\LogViewNG`).

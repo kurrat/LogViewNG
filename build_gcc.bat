@@ -1,8 +1,10 @@
 @echo off
 setlocal EnableExtensions
 REM ===========================================================================
-REM  Build the new LogView (MinGW-w64 / UCRT64, GCC) standalone exe.
-REM  Output: build\mingw-x64\bin\LogView.exe
+REM  Build the new LogView (MinGW-w64 / UCRT64, GCC) standalone exes.
+REM  Output: build\mingw-x64\bin\LogView.exe, lv_probe.exe, lv_report.exe
+REM  lv_report.exe is also copied to build\mcp\ - the copy the Claude Code MCP
+REM  server runs, so a running server never locks the build output.
 REM
 REM  The legacy C++Builder project (LogView.cbproj) is unrelated and is NOT
 REM  built here.
@@ -28,8 +30,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo === Building LogView ===
-cmake --build build/mingw-x64 --target LogView
+echo === Building LogView, lv_probe, lv_report ===
+cmake --build build/mingw-x64 --target LogView lv_probe lv_report
 if errorlevel 1 (
   echo.
   echo BUILD FAILED.
@@ -37,12 +39,19 @@ if errorlevel 1 (
 )
 
 echo.
-if exist "build\mingw-x64\bin\LogView.exe" (
-  echo === SUCCESS: build\mingw-x64\bin\LogView.exe ===
-) else (
-  echo MISSING: build\mingw-x64\bin\LogView.exe
-  popd & exit /b 1
+for %%E in (LogView lv_probe lv_report) do (
+  if not exist "build\mingw-x64\bin\%%E.exe" (
+    echo MISSING: build\mingw-x64\bin\%%E.exe
+    popd & exit /b 1
+  )
 )
+if not exist "build\mcp" mkdir "build\mcp"
+copy /y "build\mingw-x64\bin\lv_report.exe" "build\mcp\lv_report.exe" >nul
+if errorlevel 1 (
+  echo WARNING: build\mcp\lv_report.exe is in use by an MCP session - not updated.
+  echo          Restart the logview MCP server ^(/mcp in Claude Code^) and build again.
+)
+echo === SUCCESS: build\mingw-x64\bin\LogView.exe, lv_probe.exe, lv_report.exe ===
 
 popd
 endlocal

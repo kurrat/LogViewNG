@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "analysis/Analytics.h"
 #include "analysis/Anomaly.h"
 #include "app/Bookmarks.h"
 #include "export/ClipboardExport.h"
@@ -331,20 +332,22 @@ int main(int argc, char** argv) {
             in.line.push_back((uint32_t)i);
             in.tsKey.push_back(l.tsKey);
             in.cluster.push_back(drain.feed(model.msg(l)));
+            in.severity.push_back(lv::LineSeverity(model, l));
         }
         in.clusterCount = drain.clusters().size();
         auto findings = lv::DetectAnomalies(
             in, [&](int32_t id) { return drain.templateText(id); });
-        size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0;
+        size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0, nErr = 0;
         for (const auto& f : findings) {
             if (f.kind == lv::AnomalyFinding::Kind::Rare) ++nRare;
             else if (f.kind == lv::AnomalyFinding::Kind::Gap) ++nGap;
             else if (f.kind == lv::AnomalyFinding::Kind::Late) ++nLate;
+            else if (f.kind == lv::AnomalyFinding::Kind::RareError) ++nErr;
             else ++nRun;
         }
         std::printf("\n== anomaly check ==\n");
-        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu run=%zu)\n",
-                    in.clusterCount, findings.size(), nRare, nGap, nLate, nRun);
+        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu run=%zu error=%zu)\n",
+                    in.clusterCount, findings.size(), nRare, nGap, nLate, nRun, nErr);
         for (size_t i = 0; i < findings.size() && i < 8; ++i) {
             const auto& f = findings[i];
             std::string at = lv::FormatTimeOfDay(f.atKey);
@@ -358,6 +361,8 @@ int main(int argc, char** argv) {
                 if (f.kind == lv::AnomalyFinding::Kind::Rare)
                     std::printf("  [rare] %ux (median %ux) at %s: %s\n", f.count,
                                 f.medianCount, at.c_str(), tpl.c_str());
+                else if (f.kind == lv::AnomalyFinding::Kind::RareError)
+                    std::printf("  [err ] %ux at %s: %s\n", f.count, at.c_str(), tpl.c_str());
                 else if (f.kind == lv::AnomalyFinding::Kind::Late)
                     std::printf("  [late] first at %.0f%% (%ux) at %s: %s\n", f.posPct,
                                 f.count, at.c_str(), tpl.c_str());

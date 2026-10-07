@@ -1,6 +1,6 @@
 // "Anomalies" tab (results panel): self-baseline findings from
 // analysis/Anomaly.h, one row per finding — a typed chip ([rare]/[gap]/[late]/
-// [run]) + a one-line description + a dim reason note + a right-aligned time
+// [run]/[error]) + a one-line description + a dim reason note + a right-aligned time
 // column.
 // The host builds the rows (it owns the findings, template texts, and mute
 // state); this view only draws and reports clicks by row index. Clicking a row
@@ -22,7 +22,7 @@ namespace lv {
 class AnomalyView {
  public:
     struct Row {
-        int kind = 0;          // 0=rare 1=gap 2=late 3=run — selects the chip label/color
+        int kind = 0;          // 0=rare 1=gap 2=late 3=run 4=error — selects the chip label/color
         int32_t cluster = -1;  // template findings: enables the context menu
         std::wstring text;     // main description (template preview / gap summary)
         std::wstring note;     // dim reason suffix ("seen 1× — most repeat ≥ 52×")
