@@ -192,6 +192,9 @@ size_t patPos(const char* str, const char* p, size_t* matchLen) {
             if (matchLen) *matchLen = found;
             return size_t(such - str) + 1;
         }
+        // A leading '*' already tried every suffix of `such`, so no later
+        // start can match either — stop instead of rescanning (O(n²) per line).
+        if (*p == '*') break;
         such++;
     }
     if (matchLen) *matchLen = 0;
