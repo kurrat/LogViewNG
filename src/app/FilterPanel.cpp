@@ -11,6 +11,7 @@
 
 #include "model/LogModel.h"
 #include "parse/Tokenizer.h"
+#include "view/DarkMode.h"
 #include "view/SourceColors.h"
 
 namespace lv {
@@ -951,7 +952,7 @@ int FilterPanel::modelIndex(int section, int displayPos) const {
 }
 
 void FilterPanel::ApplyTheme(bool dark) {
-    (void)dark;  // colors come from the shared Theme; just repaint
+    darkmode::ThemeTooltip(tip_, dark);  // the rest reads the shared Theme; just repaint
     InvalidateRect(container_, nullptr, FALSE);
 }
 

@@ -35,6 +35,7 @@
 #include "parse/Detect.h"
 #include "resource.h"
 #include "search/FileScan.h"
+#include "view/DarkMode.h"
 #include "view/SourceColors.h"
 
 namespace lv {
@@ -2350,6 +2351,7 @@ void MainWindow::LoadAroundTime(const std::wstring& text, int windowMin) {
 void MainWindow::ApplyTheme(bool dark) {
     theme_ = dark ? Theme::Dark() : Theme::Light();
     SetDarkTitleBar(dark);
+    darkmode::SetAppDark(dark);  // native popup menus
     if (panel_) panel_->ApplyTheme(dark);
     if (toolbar_) { toolbar_->setDark(dark); toolbar_->ApplyTheme(dark); }
     if (queryBar_) queryBar_->ApplyTheme(dark);

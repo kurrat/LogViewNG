@@ -16,6 +16,7 @@
 #include "model/Signature.h"
 #include "parse/Tokenizer.h"
 #include "search/Search.h"
+#include "view/DarkMode.h"
 #include "view/SourceColors.h"
 
 // (d2d1/dwrite are linked via CMake; no #pragma comment for GCC.)
@@ -1458,6 +1459,11 @@ void LogView::OnLButtonUp(int x, int y) {
     Invalidate();
 }
 
+void LogView::OnThemeChanged() {
+    darkmode::ThemeTooltip(tip_, theme_.dark);
+    Invalidate();
+}
+
 // A tracking tooltip we position ourselves, so it can show different note text
 // per row as the pointer moves. Multi-line text needs a non-negative max width.
 void LogView::CreateTip() {
@@ -1465,6 +1471,7 @@ void LogView::CreateTip() {
                            WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0, 0, 0, hwnd_, nullptr,
                            (HINSTANCE)GetWindowLongPtrW(hwnd_, GWLP_HINSTANCE), nullptr);
     if (!tip_) return;
+    darkmode::ThemeTooltip(tip_, theme_.dark);
     TTTOOLINFOW ti = {};
     ti.cbSize = sizeof(ti);
     ti.uFlags = TTF_TRACK | TTF_ABSOLUTE;
