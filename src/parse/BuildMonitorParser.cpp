@@ -12,20 +12,23 @@ namespace lv {
 namespace {
 constexpr size_t npos = std::string_view::npos;
 
-// Does the line begin "YYYY-MM-DD HH:MM:SS" (or the older "YYYY/MM/DD …") with a
-// space or the end right after the seconds? The space at offset 19 is what tells
-// it apart from Director ('.' there) and the space at 10 from Zed ('T').
-bool isHeaderLine(std::string_view s) {
-    if (s.size() < 19) return false;
+// Length of the leading "YYYY-MM-DD HH:MM:SS[.mmm]" stamp (19 or 23; the older
+// "YYYY/MM/DD …" too), or 0 when the line has none. A space or the end must follow.
+// Director also writes ".mmm" but then a '[' — its "[LEVEL]" — which is why this
+// check runs after Director's; the space at 10 tells it apart from Zed ('T').
+size_t headerLen(std::string_view s) {
+    if (s.size() < 19) return 0;
     auto d = [&](size_t i) { return s[i] >= '0' && s[i] <= '9'; };
-    if (!(d(0) && d(1) && d(2) && d(3))) return false;
+    if (!(d(0) && d(1) && d(2) && d(3))) return 0;
     char sep = s[4];
     if ((sep != '-' && sep != '/') || s[7] != sep || s[10] != ' ' || s[13] != ':' ||
         s[16] != ':')
-        return false;
+        return 0;
     if (!(d(5) && d(6) && d(8) && d(9) && d(11) && d(12) && d(14) && d(15) && d(17) && d(18)))
-        return false;
-    return s.size() == 19 || s[19] == ' ';
+        return 0;
+    size_t n = 19;
+    if (s.size() >= 23 && s[19] == '.' && d(20) && d(21) && d(22)) n = 23;
+    return (s.size() == n || s[n] == ' ') ? n : 0;
 }
 
 std::string lower(std::string_view s) {
@@ -83,7 +86,7 @@ bool BuildMonitorParser::looksLikeBuildMonitor(std::string_view head) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
         if (!line.empty()) {
             ++nonEmpty;
-            if (isHeaderLine(line)) ++headers;
+            if (headerLen(line)) ++headers;
         }
         pos = nl + 1;
     }
@@ -144,10 +147,10 @@ size_t BuildMonitorParser::feed(std::string_view data, LogModel& model, bool fin
         std::string_view body = raw;
         uint32_t threadId = lastThreadId_;
 
-        if (isHeaderLine(raw)) {
-            ts.assign(raw.substr(0, 19));
+        if (size_t hl = headerLen(raw)) {
+            ts.assign(raw.substr(0, hl));
             ts[4] = ts[7] = '-';  // old "YYYY/MM/DD" stamps display like the new ones
-            size_t i = 19;
+            size_t i = hl;
             while (i < raw.size() && raw[i] == ' ') ++i;
 
             // Optional explicit level word.
