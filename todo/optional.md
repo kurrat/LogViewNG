@@ -59,16 +59,15 @@ rotated history, offer a toggle to skip `.zlf`. File: `search/FileScan.cpp`
 - **Grace period is a hard-coded 14 days** (`kNoteGraceDays` in `MainWindow.cpp`).
   Expose as a setting if users want to tune it.
 
-## Theme-aware popups (owner-drawn)
+## Theme-aware popups — DONE (2026-10-24, native dark mode)
 
-The note **hover tooltip** (`LogView::CreateTip`, a standard `TOOLTIPS_CLASS`) and the
-**right-click context menus** (line menu, notes menu, overflow menu — native
-`TrackPopupMenu`) use default OS chrome (light/yellow), which looks out of place in
-dark mode. Owner-draw them to follow `Theme`:
-- Tooltip: subclass/owner-draw the tooltip (or replace with a small drawn popup like
-  `GoToBar`) reading `Theme` colors.
-- Menus: owner-drawn menus (`MFT_OWNERDRAW` + `WM_MEASUREITEM`/`WM_DRAWITEM`), or a
-  custom popup. Cosmetic only; the rest of the chrome is already fully themed.
+Popup menus and tooltips now follow the theme via Windows' own dark mode
+(`view/DarkMode.h`): `MainWindow::ApplyTheme` forces uxtheme's preferred app mode
+(ordinals 135/136, ForceDark/ForceLight + FlushMenuThemes) so every `TrackPopupMenu`
+goes dark/light with the toggle, and the toolbar / filter-panel / note tooltips get
+`DarkMode_Explorer`. They use the OS dark palette, not `Theme`'s exact colors — if a
+pixel match is ever wanted, owner-draw (`MFT_OWNERDRAW` + `WM_MEASUREITEM`/`WM_DRAWITEM`)
+is still the route. On a Windows without the ordinals menus just stay light.
 
 ## FluentControl inner-XML — message templating
 

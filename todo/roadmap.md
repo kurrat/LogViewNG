@@ -13,9 +13,9 @@ priority below; the per-feature reasoning follows. (#9 added later — see notes
 | 3 | Time visualization (activity/bursts) | M–L | Med | **Done** ("Log Activity" tab, 2026-07: per-source lines/time chart, log/lin y, hover readout, click-to-jump; severity strip on the x axis 2026-07-14) |
 | 7 | Heatmap (time-of-day) | M | Low | Planned |
 | 9 | Condense repeated (collapse noise runs) | S–M | Low | **Done** (Tier A single-line + Tier B blocks) |
-| 4 | Top-N analysis | S→L | Low→Med | **Done** ("Top messages" tab + `model/Drain.*` template miner, 2026-07-14; "find similar" line action still open) |
-| 6 | Log diff (good vs failed run) | M (Tier D1) → L | Med | **Designed** — see `anomaly-and-diff-design.md` (bag-of-templates diff first, alignment later) |
-| 5 | Anomaly detection | S–M | Low (scoped) | **Designed** — see `anomaly-and-diff-design.md` (3 explainable self-baseline detectors, findings tab) |
+| 4 | Top-N analysis | S→L | Low→Med | **Done** ("Top messages" tab + `model/Drain.*` template miner, 2026-07-14; find-similar + mute-this-pattern line actions too) |
+| 5 | Anomaly detection | S–M | Low (scoped) | **Done (Phase A)** — "Anomalies" tab + `analysis/Anomaly.*`: rare / gap / late / run-length / rare-error detectors (2026-07-15..19); also in lv_report + MCP |
+| 6 | Log diff (good vs failed run) | M (Tier D1) → L | Med | **Next** — Phase B *Compare with reference* (bag-of-templates diff into the Anomalies tab, + `log_diff` MCP tool); see `anomaly-and-diff-design.md` |
 
 Decisions made:
 - **"Multi filter" = compound AND/OR** filter expressions (not just a text axis).
@@ -32,8 +32,10 @@ Decisions made:
 4. ~~"Find similar lines" context action~~ ✅ · ~~"Mute this pattern" (Drain → #9 folds)~~ ✅
    (both 2026-07-14: canvas right-click + Top-messages right-click; muted-template runs fold
    as `▸ [muted] ×N` even with condense off, session-scoped)
-5. **Next: Anomalies tab (#5 Phase A), then Compare-with-reference (#6 Phase B/D1)** — both
-   designed in `anomaly-and-diff-design.md`; they share one findings pipeline + tab
+5. ~~Anomalies tab (#5 Phase A)~~ ✅ (+ run-length outliers, rare errors, lv_report/MCP 2026-07..10)
+   **Next: Compare-with-reference (#6 Phase B/D1)** — designed in `anomaly-and-diff-design.md`;
+   feeds the same findings tab. Open questions: known-good reference logs available? same
+   instrument/method? is the 5 s gap floor OK for incubation idles?
 6. Later small wins: heatmap (#7) as an Activity-tab view mode · persist mutes by template
    *text* so they survive reloads
 7. Alignment-based diff (#6 Tier D2/D3) only if the bag diff proves insufficient
