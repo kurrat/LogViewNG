@@ -212,6 +212,13 @@ legacy collection lib) — just the STL. Layout under `src/`:
     e.g. `2026-06-19T23:39:02+02:00 INFO  [zed] …`). The bare LEVEL maps to a named style; the
     bracketed **module** (crate / file path) becomes the line's thread for filtering. The 'T' at
     offset 10 is what splits it from Director (space there). Display ts drops the 'T' + timezone.
+  - `BuildMonitorParser` — our build system's Rust service logs (BuildMonitor / BuildMonitorRunner:
+    `YYYY-MM-DD HH:MM:SS component: msg`, no ms, no level). The short letters-only prefix before
+    the first `:` is the thread (`runner api`, `commit watch`; `… poll failed` folds into its
+    component); severity is inferred from the wording (`failed`/`error`/`panic`, not after a
+    `0 ` count; a failed *poll* = warning). An explicit LEVEL / `[component]` is honored, old
+    `YYYY/MM/DD` stamps too; untimed lines (HTTP bodies) attach as continuations. The space at
+    offset 19 splits it from Director (`.mmm`).
   - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.

@@ -2,6 +2,7 @@
 
 #include "model/LogModel.h"
 #include "parse/BioNexParser.h"
+#include "parse/BuildMonitorParser.h"
 #include "parse/DirectorParser.h"
 #include "parse/EVOwareParser.h"
 #include "parse/FluentUlfParser.h"
@@ -19,6 +20,8 @@ std::unique_ptr<ILogParser> MakeParser(std::string_view head) {
         return std::make_unique<ZedParser>();
     if (DirectorParser::looksLikeDirector(head))
         return std::make_unique<DirectorParser>();
+    if (BuildMonitorParser::looksLikeBuildMonitor(head))
+        return std::make_unique<BuildMonitorParser>();
     if (EVOwareParser::looksLikeEVOware(head))
         return std::make_unique<EVOwareParser>();
     return std::make_unique<PegasusParser>();
