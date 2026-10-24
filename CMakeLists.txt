@@ -31,6 +31,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/BioNexParser.cpp
   src/parse/EVOwareParser.cpp
   src/parse/ZedParser.cpp
+  src/parse/BuildMonitorParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/model/Drain.cpp
