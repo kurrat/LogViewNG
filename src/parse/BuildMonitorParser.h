@@ -1,17 +1,18 @@
 // Parser for BuildMonitor / BuildMonitorRunner service logs (Rust, our build system).
 //
-// Line format:  YYYY-MM-DD HH:MM:SS [LEVEL] [[component]] message
-// e.g.          2026-10-23 08:44:40 runner api: pass 141 ok (exit Some(0)), …
-//               2026-10-23 08:46:42 prune ALNITAK: 14 item(s), 18 MB freed, …
+// Line format:  YYYY-MM-DD HH:MM:SS[.mmm] [LEVEL] [[component]] message
+// e.g.          2026-10-24 09:12:03.417 WARN  repo trigger poll failed: 503 …
+//               2026-10-23 08:44:40 runner api: pass 141 ok (exit Some(0)), …
 //
-// No milliseconds and, in the current producers, no level: the component is the
-// text before the first ':' ("runner api", "commit watch", "repo trigger poll
-// failed" → "repo trigger"), which becomes the line's thread. Without a level the
-// severity is inferred from the wording ("failed"/"error"/"panic", not after a
-// "0 " count). An explicit LEVEL word and a bracketed [component] are honored if
-// a producer ever writes them. Older logs used "YYYY/MM/DD", and lines without a
-// timestamp (an early untimed era, multi-line HTTP response bodies) are attached
-// to the previous record's component as plain continuation text.
+// Since 2026-10-24 both producers write milliseconds and a level (INFO/WARN/ERROR,
+// BuildMonitor rust/logfmt.rs) and fold each entry onto one line. Older logs have
+// neither: there the severity is inferred from the wording ("failed"/"error"/
+// "panic", not after a "0 " count; a failed poll is a warning). Either way the
+// component is the text before the first ':' ("runner api", "commit watch",
+// "repo trigger poll failed" → "repo trigger") and becomes the line's thread; a
+// bracketed [component] is honored too. The oldest logs used "YYYY/MM/DD", and
+// lines without a timestamp (an untimed era, multi-line HTTP response bodies)
+// attach to the previous record's component as plain continuation text.
 #pragma once
 
 #include <cstdint>
