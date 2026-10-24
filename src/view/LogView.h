@@ -58,7 +58,7 @@ public:
     void OnLinesAppended(bool scrollToBottom);
 
     // Repaint after a theme switch.
-    void OnThemeChanged() { Invalidate(); }
+    void OnThemeChanged();
 
     // The window moved to a monitor with a different scale (host forwards the
     // top-level WM_DPICHANGED). Rebuild the DPI-scaled font + column metrics so

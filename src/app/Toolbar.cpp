@@ -5,6 +5,8 @@
 
 #include <string>
 
+#include "view/DarkMode.h"
+
 namespace lv {
 
 namespace {
@@ -635,6 +637,7 @@ void Toolbar::SetBounds(int x, int y, int w, int h) {
 
 void Toolbar::ApplyTheme(bool dark) {
     dark_ = dark;
+    darkmode::ThemeTooltip(tip_, dark);
     if (editBg_) DeleteObject(editBg_);
     editBg_ = CreateSolidBrush(CR(searchEnabled_ ? theme_.chromeSoft : theme_.chromeBg));
     InvalidateRect(container_, nullptr, FALSE);
