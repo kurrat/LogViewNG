@@ -1643,7 +1643,6 @@ void LogView::CopySelection() {
     ExportLines lines;
     BuildExport(lines, /*wholeIfNoSelection=*/false);
 
-    std::string plain = BuildPlain(lines);
     std::string html = BuildClipboardHtml(lines);
     std::string rtf = BuildRtf(lines);
 
@@ -1659,7 +1658,16 @@ void LogView::CopySelection() {
         SetClipboardData(fmt, h);
     };
 
-    std::wstring wplain = Widen(plain);
+    // Widen per line: Widen() blanks C0 controls (embedded CR/LF inside a record),
+    // so the CRLF separators must be appended after it, not run through it.
+    // A multi-line copy ends every line with CRLF; a partial single line stays bare.
+    std::wstring wplain;
+    for (const auto& line : lines) {
+        std::string text;
+        for (const Run& r : line) text += r.text;
+        wplain += Widen(text);
+        if (lines.size() > 1) wplain += L"\r\n";
+    }
     put(CF_UNICODETEXT, wplain.c_str(), (wplain.size() + 1) * sizeof(wchar_t));
     put(RegisterClipboardFormatW(L"HTML Format"), html.c_str(), html.size() + 1);
     put(RegisterClipboardFormatW(L"Rich Text Format"), rtf.c_str(), rtf.size() + 1);
