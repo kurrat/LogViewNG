@@ -1,46 +1,123 @@
-## LogViewNG
-The LogViewNG program is used to show logfiles with markup tags in a colorful way.
-It also provides extended search capabilities.
+<div align="center">
+
+# LogViewNG
+
+**A fast, standalone Windows log viewer for instrument and service logs.**<br>
+Colored markup, powerful search, chronological multi-log merge, live follow-tail
+and built-in analytics that point you at what went wrong, in one portable `.exe`.
+
+[**Download**](http://www.kurrat.ch/logview/#download) ·
+[**Manual**](http://www.kurrat.ch/logview/manual.html) ·
+[Version history](VersionHistory.md)
+
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Single exe](https://img.shields.io/badge/install-none%2C%20single%20exe-2ea44f)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Freeware](https://img.shields.io/badge/license-freeware-lightgrey)
+
+<img src="doc/site/images/hero-dark.png" alt="LogViewNG showing a Pegasus log in the dark theme: colored markup, thread and tag filters, and the log activity chart" width="900">
+
+</div>
+
+## Why LogViewNG
+
+- **Reads your logs as they are meant to look.** Pegasus, EVOware/Gemini,
+  FluentControl (`.ulf`, zipped `.zlf`), Director/FlowPilot, BioNex, Zed and
+  BuildMonitor logs are detected automatically, and their inline markup tags
+  render as colors and styles.
+- **Fast on big files.** A GPU-rendered, virtualized canvas only draws what is on
+  screen; search and analysis run in the background, so the window never freezes.
+- **Find things quickly.** Regex or glob search with boxed hits, find all, find
+  in files across whole folders (zipped rotations included), saved favourites,
+  and a query builder that combines text, thread and tag conditions.
+- **See the whole system at once.** Merge several logs (Pegasus, Audit,
+  DataStore, Thread …) into one chronological view, load *the logs around now*
+  with one click, or jump to a point in time.
+- **Let it point at the problem.** The Anomalies tab flags rare errors, silences,
+  stalled threads, stuck retry loops and late surprises, each with the reason
+  it was flagged. Top messages groups lines into templates; the activity chart
+  and heatmap show when things happened.
+- **Cut the noise.** Filter by source, thread or tag; fold repeated lines; mute
+  chatty message templates (remembered across sessions).
+- **Keep your findings.** Bookmarks snapshot the whole view; notes pin a comment
+  to a line; copy keeps the colors (HTML/RTF).
+- **Comfortable.** Light and dark theme across the whole UI, high-DPI aware,
+  live follow-tail that picks up rotated files.
+- **Scriptable.** `lv_report` gives the same analysis headless, as a text/JSON
+  report or as an MCP server for AI assistants such as Claude Code.
+
+## Getting started
+
+Download `LogViewNG.zip` from the [website](http://www.kurrat.ch/logview/#download),
+unzip, and run `LogView.exe`. There is no installer and nothing to set up; it
+needs only Windows 10 or 11. Open a log by drag and drop or from the command line:
+
+```
+LogView.exe "D:\Logs\Pegasus_2026.12.19-09.18.03#001.log"
+```
+
+The [manual](http://www.kurrat.ch/logview/manual.html) walks through every feature
+with screenshots.
+
+### Building from source
+
+MSYS2 UCRT64 (GCC, C++23) with CMake and Ninja; the result is one statically
+linked exe that depends on system DLLs only.
+
+```sh
+export PATH="/c/msys64/ucrt64/bin:$PATH"
+cmake --preset mingw-x64
+cmake --build build/mingw-x64 --target LogView lv_report lv_probe
+```
+
+On Windows, `build_gcc.bat` builds all three. See [CLAUDE.md](CLAUDE.md) for the
+architecture and conventions.
+
+## Reference
+
+The sections below document the markup tags, the search syntax and the
+command-line options.
 
 ### Tags
-*	<name> is a named color tag, the format associated to the name will be used
-*	<#000> is a single character whose ascii number is given
-*	<color=_name_> changes the color of the text
-*	<stlye=_style_> changes the style (italic or bold)
-*	<background=_colorname_> changes the color of the background
+*	`<name>` is a named style tag; the format defined for that name is used
+*	`<#nn>` or `<chr=nn>` is a single character given by its ASCII code
+*	`<color=name>` changes the color of the text
+*	`<style=style>` changes the style (italic or bold)
+*	`<background=colorname>` changes the color of the background
 
 ### Default Styles
-The following styles are pre defined (but can be changed)
-*	DEBUG<color=maroon;style=italic;/background>
-*	DEBUGB<color=maroon;style=italic,bold;/background>
-*	ROK<background=green>
-*	LOK<background=lime>
-*	RNOK<background=purple>
-*	LNOK<background=fuchsia>
-*	RSP<color=gray>
-*	RSPOK<color=green>
-*	RSPNOK<color=red>
-*	PIPE<color=gray;style=bold>
-*	PIPEOK<color=green;style=bold>
-*	PIPENOK<color=red;style=bold>
-*	HIDDEN<color=olive>
-*	EVENT<color=navy>
-*	STATUS<color=olive>
-*	TRACE<color=teal>
-*	MESSAGE<color=yellow;background=black>
-*	VIALINFO<color=green;style=italic>
-*	SQL<color=green>
-*	STATUSOK<color=green;style=italic>
-*	PIPENOK<color=gray;style=italic>
-*	SYNC<color=teal>
-*	PIPEANS<color=gray;style=bold>
-*	STATUSNOK<color=red;style=italic>
-*	RUNNING<background=green;color=white;style=bold>
-*	INITIALIZING<background=aqua;color=black;style=bold>
-*	WARNING<background=yellow;color=black;style=bold>
-*	ERROR<background=red;color=white;style=bold>
-*	IDLE<background=white;color=black;style=bold>
-*	DEVICESTATUS<background=blue;color=white;style=bold>
+The following styles are predefined (but can be changed):
+
+*	`DEBUG<color=maroon;style=italic;/background>`
+*	`DEBUGB<color=maroon;style=italic,bold;/background>`
+*	`ROK<background=green>`
+*	`LOK<background=lime>`
+*	`RNOK<background=purple>`
+*	`LNOK<background=fuchsia>`
+*	`RSP<color=gray>`
+*	`RSPOK<color=green>`
+*	`RSPNOK<color=red>`
+*	`PIPE<color=gray;style=bold>`
+*	`PIPEOK<color=green;style=bold>`
+*	`PIPENOK<color=red;style=bold>`
+*	`HIDDEN<color=olive>`
+*	`EVENT<color=navy>`
+*	`STATUS<color=olive>`
+*	`TRACE<color=teal>`
+*	`MESSAGE<color=yellow;background=black>`
+*	`VIALINFO<color=green;style=italic>`
+*	`SQL<color=green>`
+*	`STATUSOK<color=green;style=italic>`
+*	`PIPENOK<color=gray;style=italic>`
+*	`SYNC<color=teal>`
+*	`PIPEANS<color=gray;style=bold>`
+*	`STATUSNOK<color=red;style=italic>`
+*	`RUNNING<background=green;color=white;style=bold>`
+*	`INITIALIZING<background=aqua;color=black;style=bold>`
+*	`WARNING<background=yellow;color=black;style=bold>`
+*	`ERROR<background=red;color=white;style=bold>`
+*	`IDLE<background=white;color=black;style=bold>`
+*	`DEVICESTATUS<background=blue;color=white;style=bold>`
 
 ### Search Syntax
 The search string can contain special wildchars as outlined below:
