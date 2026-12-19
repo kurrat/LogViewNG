@@ -29,6 +29,11 @@ public:
 
     void Show(int screenX, int screenY, std::vector<Item> items);
     void Hide();
+    bool visible() const { return container_ && IsWindowVisible(container_); }
+    // While a scan is still running: append a candidate (kept sorted by path)
+    // and show "scanning done / total" in the title. total == 0 = finished.
+    void Add(Item item);
+    void SetProgress(int done, int total);
     void ApplyTheme(bool dark);
     void OnDpiChanged(int dpi);  // rebuild scaled fonts after a scale change
 
@@ -54,6 +59,7 @@ private:
     int dpi_ = 96;
 
     std::vector<Item> items_;
+    int progDone_ = 0, progTotal_ = 0;  // scan counter in the title (total 0 = none)
     int scroll_ = 0;       // first visible row
     int visibleRows_ = 0;  // rows shown at once
     int hoverRow_ = -1;

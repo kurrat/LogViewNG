@@ -14,7 +14,7 @@ using draw::CR;
 namespace {
 constexpr wchar_t kClass[] = L"LogViewNGAnomalyView";
 
-const wchar_t* kChipLabels[5] = {L"rare", L"gap", L"late", L"run", L"error"};
+const wchar_t* kChipLabels[6] = {L"rare", L"gap", L"late", L"run", L"error", L"stall"};
 
 // Chip colors are fixed (not themed) like the bookmark availability dots —
 // the same hue reads correctly on light and dark backgrounds.
@@ -25,6 +25,7 @@ COLORREF ChipColor(int kind, const Theme& th) {
         case 2: return RGB(210, 153, 34);   // late — amber (new behavior at the end)
         case 3: return RGB(137, 87, 229);   // run  — purple (stuck repeat loop)
         case 4: return RGB(kSevErrorColor.r, kSevErrorColor.g, kSevErrorColor.b);  // error — minimap red
+        case 5: return RGB(214, 94, 30);    // stall — orange (one thread hung, others alive)
         default: return CR(th.muted);
     }
 }
@@ -253,7 +254,7 @@ void AnomalyView::Paint(HDC hdc, const RECT& rc) {
         draw::FrameRound(hdc, chip, S(5), cc, 1);
         SetTextColor(hdc, cc);
         RECT ct = chip;
-        DrawTextW(hdc, kChipLabels[(unsigned)r.kind < 5 ? r.kind : 0] , -1, &ct,
+        DrawTextW(hdc, kChipLabels[(unsigned)r.kind < 6 ? r.kind : 0] , -1, &ct,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
         // Main description + dim reason note, clipped to the text column.

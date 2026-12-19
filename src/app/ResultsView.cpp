@@ -487,15 +487,22 @@ void ResultsView::ShowCopyMenu(HWND lb, int screenX, int screenY) {
     int count = (int)SendMessageW(lb, LB_GETCOUNT, 0, 0);
     if (count <= 0) return;
     bool hasSel = SendMessageW(lb, LB_GETCURSEL, 0, 0) != LB_ERR;
-    enum { CMD_LINE = 1, CMD_ALL = 2 };
+    enum { CMD_LINE = 1, CMD_ALL = 2, CMD_BY_PATH = 3, CMD_BY_HITS = 4 };
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING | (hasSel ? 0 : MF_GRAYED), CMD_LINE, L"Copy line\tCtrl+C");
     AppendMenuW(m, MF_STRING, CMD_ALL, L"Copy all lines");
+    if (lb == filesLB_ && onFileSort) {
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(m, MF_STRING | (fileSortByHits_ ? 0 : MF_CHECKED), CMD_BY_PATH, L"Sort by path");
+        AppendMenuW(m, MF_STRING | (fileSortByHits_ ? MF_CHECKED : 0), CMD_BY_HITS,
+                    L"Sort by hit count (most first)");
+    }
     int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, screenX,
                                   screenY, 0, container_, nullptr);
     DestroyMenu(m);
     if (cmd == CMD_LINE) CopyList(lb, /*selectedOnly=*/true);
     else if (cmd == CMD_ALL) CopyList(lb, /*selectedOnly=*/false);
+    else if (cmd == CMD_BY_PATH || cmd == CMD_BY_HITS) onFileSort(cmd == CMD_BY_HITS);
 }
 
 void ResultsView::CopyList(HWND lb, bool selectedOnly) const {

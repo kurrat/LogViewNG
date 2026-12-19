@@ -195,7 +195,10 @@ void SourcePicker::Paint(HDC hdc) {
     FrameRound(hdc, RECT{0, 0, rc.right - 1, rc.bottom - 1}, S(8), CR(theme_.borderStrong), 1);
     SetBkMode(hdc, TRANSPARENT);
 
-    DrawText1(hdc, titleFont_, RECT{S(12), S(4), rc.right - S(12), S(20)}, L"ADD RELATED LOGS",
+    std::wstring title = L"ADD RELATED LOGS";
+    if (progTotal_ > 0)
+        title += L"   ·   scanning " + std::to_wstring(progDone_) + L" / " + std::to_wstring(progTotal_);
+    DrawText1(hdc, titleFont_, RECT{S(12), S(4), rc.right - S(12), S(20)}, title.c_str(),
               CR(theme_.faint), DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
 
     HRGN clip = CreateRectRgn(rcList_.left, rcList_.top, rcList_.right, rcList_.bottom);
@@ -260,8 +263,24 @@ SourcePicker::Hit SourcePicker::HitTest(int x, int y, int& rowOut) const {
     return H_NONE;
 }
 
+void SourcePicker::Add(Item item) {
+    auto pos = std::upper_bound(items_.begin(), items_.end(), item.path,
+                                [](const std::wstring& p, const Item& it) { return p < it.path; });
+    items_.insert(pos, std::move(item));
+    if ((int)items_.size() <= 10) Layout();  // grow until the list reaches its 10-row cap
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
+void SourcePicker::SetProgress(int done, int total) {
+    if (done == progDone_ && total == progTotal_) return;
+    progDone_ = done;
+    progTotal_ = total;
+    InvalidateRect(container_, nullptr, FALSE);
+}
+
 void SourcePicker::Show(int screenX, int screenY, std::vector<Item> items) {
     items_ = std::move(items);
+    progDone_ = progTotal_ = 0;
     scroll_ = 0;
     hoverRow_ = -1;
     hover_ = H_NONE;

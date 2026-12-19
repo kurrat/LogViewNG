@@ -21,4 +21,11 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
                      const wchar_t* label1, const wchar_t* label2, const wchar_t* hint,
                      std::wstring& v1, std::wstring& v2);
 
+// The note editor: a short title, roomier free-text details, and a dim
+// read-only `context` strip above them (which line the note is pinned to —
+// line#, time, thread and the start of the message). Ctrl+Enter saves from
+// either field.
+bool PromptNote(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
+                const std::wstring& context, std::wstring& text, std::wstring& details);
+
 }  // namespace lv

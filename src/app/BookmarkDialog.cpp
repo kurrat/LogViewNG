@@ -19,6 +19,8 @@ struct DlgState {
     const Theme* theme;
     HWND nameEdit = nullptr;
     HWND descEdit = nullptr;
+    HWND context = nullptr;   // PromptNote's dim "pinned to" strip: header line
+    HWND context2 = nullptr;  // ... and the message line
     HBRUSH bg = nullptr;
     HFONT font = nullptr;  // for owner-drawn (dark) buttons
     bool done = false;
@@ -119,7 +121,8 @@ LRESULT CALLBACK DlgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CTLCOLOREDIT: {
             if (st && st->theme) {
                 HDC dc = (HDC)w;
-                SetTextColor(dc, draw::CR(st->theme->text));
+                bool dim = (st->context && (HWND)l == st->context) || (st->context2 && (HWND)l == st->context2);
+                SetTextColor(dc, draw::CR(dim ? st->theme->faint : st->theme->text));
                 SetBkColor(dc, draw::CR(st->theme->panelBg));
                 return (LRESULT)st->bg;
             }
@@ -137,9 +140,43 @@ bool PromptBookmark(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar
                            description);
 }
 
+namespace {
+struct PromptOpts {
+    const wchar_t* label1;
+    const wchar_t* label2;
+    const wchar_t* hint = nullptr;     // shrinks field 2 to one line + wraps this below it
+    const std::wstring* context = nullptr;  // dim strip above field 1 (PromptNote)
+    int width = 360;                   // dialog width, 96-dpi px
+    int descHeight = 110;              // multi-line field 2 height, 96-dpi px
+    bool ctrlEnterAccepts = false;
+};
+bool Prompt(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
+            const PromptOpts& o, std::wstring& name, std::wstring& description);
+}  // namespace
+
 bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
                      const wchar_t* label1, const wchar_t* label2, const wchar_t* hint,
                      std::wstring& name, std::wstring& description) {
+    PromptOpts o{label1, label2, hint};
+    return Prompt(hinst, owner, theme, title, o, name, description);
+}
+
+bool PromptNote(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
+                const std::wstring& context, std::wstring& text, std::wstring& details) {
+    PromptOpts o{L"Note", L"Details (optional) — Ctrl+Enter saves"};
+    o.context = context.empty() ? nullptr : &context;
+    o.width = 480;
+    o.descHeight = 150;
+    o.ctrlEnterAccepts = true;
+    return Prompt(hinst, owner, theme, title, o, text, details);
+}
+
+namespace {
+bool Prompt(HINSTANCE hinst, HWND owner, const Theme& theme, const wchar_t* title,
+            const PromptOpts& o, std::wstring& name, std::wstring& description) {
+    const wchar_t* label1 = o.label1;
+    const wchar_t* label2 = o.label2;
+    const wchar_t* hint = o.hint;
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc = {};
@@ -156,7 +193,17 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
     if (dpi <= 0) dpi = 96;
     auto S = [dpi](int v) { return MulDiv(v, dpi, 96); };
 
-    int w = S(360), h = S(260);
+    // Vertical layout (96-dpi px): optional context strip, then label/field 1,
+    // label/field 2 (+hint), then the buttons.
+    const int ctxH = o.context ? 34 : 0;
+    const int descH96 = hint ? 24 : o.descHeight;
+    const int y1 = 10 + ctxH;                       // label 1
+    const int y2 = y1 + 52;                         // label 2
+    const int yDesc = y2 + 18;
+    const int yBtn = hint ? yDesc + 120 : yDesc + descH96 + 10;
+    const int fw = o.width - 24;                    // field width
+    int w = S(o.width), h = S(yBtn + 28 + 12) + GetSystemMetricsForDpi(SM_CYCAPTION, dpi) +
+                            2 * GetSystemMetricsForDpi(SM_CYFIXEDFRAME, dpi);
     RECT orc{};
     if (owner) GetWindowRect(owner, &orc);
     else SystemParametersInfoW(SPI_GETWORKAREA, 0, &orc, 0);
@@ -190,7 +237,7 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
     HFONT uiFont = CreateFontIndirectW(&lf);
 
     auto mkStatic = [&](const wchar_t* t, int cy) {
-        HWND s = CreateWindowExW(0, L"STATIC", t, WS_CHILD | WS_VISIBLE, S(12), cy, S(336), S(16),
+        HWND s = CreateWindowExW(0, L"STATIC", t, WS_CHILD | WS_VISIBLE, S(12), cy, S(fw), S(16),
                                  dlg, nullptr, hinst, nullptr);
         SendMessageW(s, WM_SETFONT, (WPARAM)uiFont, TRUE);
         return s;
@@ -200,26 +247,43 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
     // unthemed 3D frame is bright white) and gets a subtle border in WM_ERASEBKGND.
     const DWORD editEx = theme.dark ? 0u : WS_EX_CLIENTEDGE;
 
-    mkStatic(label1, S(10));
+    if (o.context) {
+        // Two single-line statics (an ellipsizing static ignores line breaks):
+        // the text before the first newline, then the rest.
+        size_t nl = o.context->find(L'\n');
+        std::wstring l1 = o.context->substr(0, nl), l2 = nl == std::wstring::npos ? L"" : o.context->substr(nl + 1);
+        while (!l1.empty() && l1.back() == L'\r') l1.pop_back();
+        auto mkCtx = [&](const std::wstring& t, int cy) {
+            HWND s = CreateWindowExW(0, L"STATIC", t.c_str(),
+                                     WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_ENDELLIPSIS, S(12),
+                                     cy, S(fw), S(15), dlg, nullptr, hinst, nullptr);
+            SendMessageW(s, WM_SETFONT, (WPARAM)uiFont, TRUE);
+            return s;
+        };
+        st.context = mkCtx(l1, S(6));
+        if (!l2.empty()) st.context2 = mkCtx(l2, S(21));
+    }
+    mkStatic(label1, S(y1));
     st.nameEdit = CreateWindowExW(editEx, L"EDIT", name.c_str(),
-                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12), S(28),
-                                  S(336), S(24), dlg, (HMENU)(INT_PTR)IDC_NAME, hinst, nullptr);
+                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12),
+                                  S(y1 + 18), S(fw), S(24), dlg, (HMENU)(INT_PTR)IDC_NAME, hinst,
+                                  nullptr);
     SendMessageW(st.nameEdit, WM_SETFONT, (WPARAM)uiFont, TRUE);
 
-    mkStatic(label2, S(62));
+    mkStatic(label2, S(y2));
     // With a hint the second field shrinks to a single line and the hint text
     // wraps in the freed space (the extraction-rule editor); without one the
     // field keeps its multi-line height (bookmark/note descriptions).
-    int descH = hint ? S(24) : S(110);
+    int descH = S(descH96);
     st.descEdit = CreateWindowExW(
         editEx, L"EDIT", description.c_str(),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL |
             ES_WANTRETURN,
-        S(12), S(80), S(336), descH, dlg, (HMENU)(INT_PTR)IDC_DESC, hinst, nullptr);
+        S(12), S(yDesc), S(fw), descH, dlg, (HMENU)(INT_PTR)IDC_DESC, hinst, nullptr);
     SendMessageW(st.descEdit, WM_SETFONT, (WPARAM)uiFont, TRUE);
     if (hint) {
-        HWND hs = CreateWindowExW(0, L"STATIC", hint, WS_CHILD | WS_VISIBLE, S(12), S(110),
-                                  S(336), S(84), dlg, nullptr, hinst, nullptr);
+        HWND hs = CreateWindowExW(0, L"STATIC", hint, WS_CHILD | WS_VISIBLE, S(12), S(yDesc + 30),
+                                  S(fw), S(84), dlg, nullptr, hinst, nullptr);
         SendMessageW(hs, WM_SETFONT, (WPARAM)uiFont, TRUE);
     }
 
@@ -229,11 +293,11 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
 
     HWND ok = CreateWindowExW(0, L"BUTTON", L"OK",
                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON | btnOwner,
-                              S(176), S(200), S(80), S(28), dlg, (HMENU)(INT_PTR)IDOK, hinst,
+                              S(o.width - 184), S(yBtn), S(80), S(28), dlg, (HMENU)(INT_PTR)IDOK, hinst,
                               nullptr);
     SendMessageW(ok, WM_SETFONT, (WPARAM)uiFont, TRUE);
     HWND cancel = CreateWindowExW(0, L"BUTTON", L"Cancel",
-                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | btnOwner, S(264), S(200),
+                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | btnOwner, S(o.width - 96), S(yBtn),
                                   S(80), S(28), dlg, (HMENU)(INT_PTR)IDCANCEL, hinst, nullptr);
     SendMessageW(cancel, WM_SETFONT, (WPARAM)uiFont, TRUE);
 
@@ -257,7 +321,8 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
         // it (unless a hint shrank the field to a single line — then Enter
         // accepts from anywhere).
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
-            (hint != nullptr || GetFocus() != st.descEdit)) {
+            (hint != nullptr || GetFocus() != st.descEdit ||
+             (o.ctrlEnterAccepts && (GetKeyState(VK_CONTROL) & 0x8000)))) {
             SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDOK, 0), 0);
             continue;
         }
@@ -273,5 +338,6 @@ bool PromptTwoFields(HINSTANCE hinst, HWND owner, const Theme& theme, const wcha
     if (owner) SetForegroundWindow(owner);
     return st.ok;
 }
+}  // namespace
 
 }  // namespace lv

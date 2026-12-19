@@ -2,7 +2,7 @@
 // todo/anomaly-and-diff-design.md): pure O(n) heuristics that compare a log
 // against its *own* distributions — no ML, no thresholds UI. Every finding
 // carries the numbers that justify it ("seen 1×, most repeat ≥ 50×") so the
-// UI can always explain why a line was flagged. Five detectors:
+// UI can always explain why a line was flagged. Six detectors:
 //   Rare  — templates whose count is far below the log's median template count,
 //   Gap   — inter-line silences far above the log's own gap distribution,
 //   Late  — templates whose first occurrence lands in the tail of the run,
@@ -11,6 +11,10 @@
 //   RareError — error templates seen at most twice (needs per-line severity):
 //           one-off failures are often the root cause, yet they drown under a
 //           few high-volume error templates in count-ranked views.
+//   ThreadGap — one thread going quiet far beyond its own rhythm while the
+//           other threads keep logging (a hung worker hides inside a busy
+//           log, where the whole-log Gap detector sees no silence at all);
+//           includes a thread that falls silent and never logs again.
 // STL-only (plus the header-only model/TimeKey.h) so lv_probe can drive it
 // headlessly on the log-samples files.
 #pragma once
@@ -32,10 +36,12 @@ struct AnomalyInput {
     size_t clusterCount = 0;       // cluster ids are < clusterCount
     std::vector<uint8_t> severity; // optional, parallel: 0 none / 1 warning / 2 error
                                    //   (empty = RareError detector off)
+    std::vector<uint32_t> thread;  // optional, parallel: thread id per line
+                                   //   (empty = ThreadGap detector off)
 };
 
 struct AnomalyFinding {
-    enum class Kind : uint8_t { Rare, Gap, Late, Run, RareError };
+    enum class Kind : uint8_t { Rare, Gap, Late, Run, RareError, ThreadGap };
     Kind kind = Kind::Rare;
     int32_t cluster = -1;    // Rare/Late/Run/RareError: the template; -1 for Gap
     uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence;
@@ -49,6 +55,10 @@ struct AnomalyFinding {
     uint64_t typicalMs = 0;  // Gap: the log's median inter-line gap in ms
     double posPct = 0.0;     // Late: first occurrence position, % into the run's time span
     uint64_t atKey = 0;      // anchor line's tsKey (0 if none plausible)
+    uint32_t thread = 0;     // ThreadGap: the silent thread's id
+    uint32_t others = 0;     // ThreadGap: lines other threads logged during the silence
+    bool toEnd = false;      // ThreadGap: the thread never logged again (anchor = its
+                             //   last line; gapMs = silence up to the end of the input)
     double score = 0.0;      // cross-type ranking weight (bigger = more anomalous)
 };
 

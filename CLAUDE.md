@@ -85,7 +85,17 @@ legacy collection lib) — just the STL. Layout under `src/`:
 - **`app/GoToBar.*`** — owner-drawn *go to time* popup (clock button / Ctrl+G): time field +
   now/-5m/-1h/start/end chips + a ± window; `onGo` scrolls the view to a time, `onLoad` pulls a
   ± window of logs from the configured folders. **`app/SourcePicker.*`** — owner-drawn checklist
-  popup behind the SOURCES `＋ Add` action (overlapping candidate logs to merge).
+  popup behind the SOURCES `＋ Add` action (overlapping candidate logs to merge). The related
+  scan (`RelatedScanWorker`) streams: `WM_APP_RELPROGRESS` drives a "N of M checked, K overlap"
+  status (and a counter in the picker title), and for Add-sources each hit arrives as
+  `WM_APP_RELITEM` — the picker opens on the first one and `Add`s the rest, sorted by path.
+  **Notes** (`app/Annotations.*`, per-line notes) use a dedicated `PromptNote` dialog in
+  `app/BookmarkDialog.*` (title + multi-line details + a dim "pinned to line …" strip; Ctrl+Enter
+  saves); adding one switches to the Notes tab unless the results panel is collapsed. The
+  startup orphan sweep is split so the slow part runs off the UI thread: `ProbeSources` stats
+  the notes' source paths on `noteThread_`, `ApplyPresence` (UI, `WM_APP_NOTESWEEP`) stamps /
+  deletes; the grace period is `⋯ → Notes whose log was deleted` (`NoteGraceDays`, default 14,
+  0 = never).
 - **`app/FilterPanel.*`** — owner-drawn side panel, **collapsible to a narrow rail** (chevron in
   its FILTERS top strip; state persists as `PanelCollapsed`, layout in `MainWindow`
   `LayoutChildren`). The canvas right-click menu offers *Hide thread / Show only thread / Hide
@@ -174,7 +184,13 @@ legacy collection lib) — just the STL. Layout under `src/`:
   single-run progress spam never flags), and **rare errors** (`Kind::RareError`, red `error`
   chip: error templates — by the line's primary style, `AnomalyInput::severity` — seen ≤ 2× in
   the scope, chronological, ranked above the statistical kinds since a one-off error is the
-  likeliest root cause; supersedes a plain *rare* row for the same template). Each row = typed chip + description + dim reason +
+  likeliest root cause; supersedes a plain *rare* row for the same template), and **thread
+  stalls** (`Kind::ThreadGap`, orange `stall` chip — needs `AnomalyInput::thread`): one thread's
+  longest silence beats its own gap distribution (Gap's rule), is ≥ 3× its next-longest *own*
+  pause (pauses everyone shared don't count) and ≥ 20 other-thread lines were logged
+  meanwhile; a trailing "went silent until the end" only counts for threads active over ≥ 25%
+  of the run; silences overlapping another thread's candidate are a phase change and dropped.
+  lv_probe checks it on synthetic input (`== stall detector (synthetic) ==`). Each row = typed chip + description + dim reason +
   time column; click jumps the canvas (status bar explains why it was flagged), right-click on a
   template finding reuses the Top-messages menu (list lines / mute). Detectors are STL-only
   pure functions over `(visible lines, tsKeys, Drain cluster ids)` — unlike the other analytics
@@ -239,7 +255,11 @@ legacy collection lib) — just the STL. Layout under `src/`:
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.
 - **`search/`** — `Search` (regex default / `PatMatch` glob toggle), find / find-next /
-  find-all, and `FileScan` (threaded recursive find-in-files).
+  find-all, and `FileScan` (threaded recursive find-in-files; `includeZlf` = the ⋯ toggle
+  `FindInFilesZlf`). `matchRangesUtf16` boxes glob hits too: the pattern's *core* (leading/
+  trailing `*` stripped) is matched with `patPos` (lv_probe `== glob marks ==`). The Files tab
+  keeps `resultFiles_` sorted by path; its right-click menu can show most hits first
+  (`FileResultsByHits`, `RebuildFileResults`).
 - **`export/ClipboardExport.*`** — builds plain + CF_HTML + RTF together for the clipboard and
   for Save-as. **`io/Zip.*`** — transparent unzip of `.zlf` rotated logs. **`io/LogTimeRange.*`**
   — a log file's `[firstKey,lastKey]` tsKey span from a head + tail chunk (no full parse; inflates
@@ -271,6 +291,11 @@ The inline-tag and search-pattern syntax is documented in **`ReadMe.md`** — co
 changing the tokenizer or search. Sample files for every format live in `log-samples/`.
 
 ## Conventions
+
+- **Versioning:** `major.minor.patch` (minor = features, patch = fixes). Bump all three
+  places together — `src/logview.rc` (FILEVERSION/PRODUCTVERSION + strings; About reads it),
+  `src/logview.manifest`, `src/report/Mcp.cpp` `kVersion` — and add an entry to
+  **`VersionHistory.md`** (repo root).
 
 - **Grow the detectors from real misses.** When analysing a log turns up an issue the analytics
   (Anomalies tab / lv_report) did not flag but should have, add a detector in `src/analysis/`

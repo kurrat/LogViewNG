@@ -580,12 +580,12 @@ json Anomalies(LoadedLog& L, size_t n) {
     o["analyzed"] = L.model.visible().size();
     o["found"] = L.anomalies.size();
     json rows = json::array();
-    static const char* kKind[] = {"rare", "gap", "late", "run", "error"};
+    static const char* kKind[] = {"rare", "gap", "late", "run", "error", "thread-stall"};
     for (size_t k = 0; k < L.anomalies.size() && k < n; ++k) {
         const AnomalyFinding& f = L.anomalies[k];
         json r = json::object();
         r["kind"] = kKind[(int)f.kind];
-        r["what"] = f.kind == AnomalyFinding::Kind::Gap ? AnomalyGapText(f) : TplText(L, f.cluster);
+        r["what"] = AnomalyHeadline(L.model, f, [&](int32_t c) { return TplText(L, c); });
         r["why"] = AnomalyReason(f);
         if (f.cluster >= 0) r["id"] = f.cluster;
         r["at"] = LineJson(L, f.line, 200);

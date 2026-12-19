@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <set>
+#include <tuple>
 
 #include "model/TimeKey.h"
 
@@ -33,6 +34,11 @@ constexpr double kRunFactor = 10.0;      // run must dwarf the template's median
 constexpr size_t kRunCap = 10;
 constexpr uint32_t kRareErrorMax = 2;    // error template seen at most this often
 constexpr size_t kRareErrorCap = 25;
+constexpr size_t kThreadMinGaps = 30;     // a thread needs a rhythm of its own
+constexpr uint32_t kThreadMinOthers = 20; // other threads must keep logging meanwhile
+constexpr size_t kThreadGapCap = 10;
+constexpr double kThreadStandOut = 3.0;   // silence vs the thread's next-longest pause
+constexpr double kThreadMinSpanPct = 25.0;  // "stopped for good" needs a long-lived thread
 constexpr double kRareErrorScore = 3.0;  // above the statistical kinds: a one-off
                                          // error is the likeliest root cause
 
@@ -299,6 +305,118 @@ std::vector<AnomalyFinding> DetectAnomalies(
             f.score = std::log10(1.0 + ratio);
             out.push_back(f);
         }
+    }
+
+    // ---- Per-thread silences -------------------------------------------------
+    // One thread going quiet while the rest of the log stays busy (a hung
+    // worker the whole-log Gap detector can't see). A candidate silence must
+    //   - beat the thread's own gap distribution (same rule as Gap),
+    //   - stand out from the thread's other pauses (≥ kThreadStandOut × its
+    //     next-longest), so threads that routinely pause don't flag,
+    //   - have ≥ kThreadMinOthers lines logged by other threads meanwhile;
+    // and a trailing silence ("never logged again") only counts for a thread
+    // that was active over ≥ kThreadMinSpanPct of the run (init/one-shot
+    // threads simply finish). Silences that overlap other threads' silences
+    // are a phase change (everyone waiting on one step), not a stall: dropped.
+    if (in.thread.size() == n) {
+        struct T {
+            std::vector<std::tuple<uint64_t, size_t, size_t>> at;  // (gap, prev idx, idx)
+            uint64_t firstKey = 0, lastKey = 0;
+            size_t lastIdx = 0;
+        };
+        std::vector<T> th;
+        uint64_t beginKey = 0, endKey = 0;
+        size_t endIdx = 0;
+        size_t distinct = 0;
+        for (size_t i = 0; i < n; ++i) {
+            uint64_t k = in.tsKey[i];
+            if (!PlausibleTsKey(k)) continue;
+            uint32_t t = in.thread[i];
+            if (t >= th.size()) th.resize(t + 1);
+            T& s = th[t];
+            if (!s.lastKey) {
+                ++distinct;
+                s.firstKey = k;
+            } else if (k >= s.lastKey) {
+                s.at.emplace_back(k - s.lastKey, s.lastIdx, i);
+            }
+            s.lastKey = k;
+            s.lastIdx = i;
+            if (!beginKey) beginKey = k;
+            if (k >= endKey) { endKey = k; endIdx = i; }
+        }
+        const uint64_t span = endKey > beginKey ? endKey - beginKey : 0;
+        struct Cand { AnomalyFinding f; uint64_t from, to; };
+        std::vector<Cand> cand;
+        for (size_t t = 0; distinct > 1 && span && t < th.size(); ++t) {
+            T& s = th[t];
+            if (s.at.size() < kThreadMinGaps) continue;
+            std::vector<uint64_t> sorted;
+            sorted.reserve(s.at.size());
+            for (const auto& g : s.at) sorted.push_back(std::get<0>(g));
+            std::sort(sorted.begin(), sorted.end());
+            uint64_t p50 = std::max<uint64_t>(1, Percentile(sorted, 0.5));
+            uint64_t thr = std::max(kGapFloorMs, (uint64_t)(kGapP99Factor * (double)Percentile(sorted, 0.99)));
+            // Stand-out baseline: only the thread's *own* pauses — those during
+            // which the others kept logging. A pause everyone shared (a phase
+            // change) says nothing about this thread's rhythm.
+            uint64_t longest = 0, second = 0;
+            size_t longestAt = (size_t)-1;
+            for (size_t g = 0; g < s.at.size(); ++g) {
+                const auto& [d, pi, i] = s.at[g];
+                if (i - pi - 1 < kThreadMinOthers) continue;
+                if (d > longest) { second = longest; longest = d; longestAt = g; }
+                else if (d > second) second = d;
+            }
+            auto add = [&](uint64_t d, size_t anchor, uint32_t others, bool toEnd, uint64_t from) {
+                AnomalyFinding f;
+                f.kind = AnomalyFinding::Kind::ThreadGap;
+                f.line = in.line[anchor];
+                f.thread = (uint32_t)t;
+                f.gapMs = d;
+                f.typicalMs = p50;
+                f.others = others;
+                f.toEnd = toEnd;
+                f.atKey = in.tsKey[anchor];
+                f.score = std::log10(1.0 + (double)d / (double)p50);
+                cand.push_back({f, from, from + d});
+            };
+            // Internal silence: only the thread's longest own pause can stand out.
+            if (longestAt != (size_t)-1) {
+                const auto& [d, pi, i] = s.at[longestAt];
+                if (d > thr && (double)d >= kThreadStandOut * (double)second)
+                    add(d, i, (uint32_t)(i - pi - 1), false, in.tsKey[pi]);  // input is chronological
+            }
+            // Trailing silence: the thread stopped for good.
+            if (endKey > s.lastKey) {
+                uint64_t d = endKey - s.lastKey;
+                uint32_t others = (uint32_t)(endIdx - s.lastIdx);
+                double activePct = 100.0 * (double)(s.lastKey - s.firstKey) / (double)span;
+                if (d > thr && (double)d >= kThreadStandOut * (double)longest &&
+                    others >= kThreadMinOthers && activePct >= kThreadMinSpanPct)
+                    add(d, s.lastIdx, others, true, s.lastKey);
+            }
+        }
+        // Phase-change filter: drop silences that overlap ≥ half of another
+        // thread's candidate silence.
+        std::vector<bool> drop(cand.size(), false);
+        for (size_t a = 0; a < cand.size(); ++a)
+            for (size_t b = 0; b < cand.size(); ++b) {
+                if (a == b || cand[a].f.thread == cand[b].f.thread) continue;
+                uint64_t lo = std::max(cand[a].from, cand[b].from);
+                uint64_t hi = std::min(cand[a].to, cand[b].to);
+                if (hi > lo && 2 * (hi - lo) >= std::min(cand[a].to - cand[a].from, cand[b].to - cand[b].from)) {
+                    drop[a] = true;
+                    break;
+                }
+            }
+        std::vector<AnomalyFinding> keep;
+        for (size_t a = 0; a < cand.size(); ++a)
+            if (!drop[a]) keep.push_back(cand[a].f);
+        std::stable_sort(keep.begin(), keep.end(),
+                         [](const auto& a, const auto& b) { return a.score > b.score; });
+        if (keep.size() > kThreadGapCap) keep.resize(kThreadGapCap);
+        out.insert(out.end(), keep.begin(), keep.end());
     }
 
     // ---- Rare error templates ----------------------------------------------

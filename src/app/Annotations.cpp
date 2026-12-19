@@ -170,30 +170,46 @@ Annotation* AnnotationStore::find(const std::string& id) {
     return nullptr;
 }
 
-int AnnotationStore::SweepOrphans(int graceDays) {
+std::vector<std::pair<std::string, std::wstring>> AnnotationStore::SourcePaths() const {
+    std::vector<std::pair<std::string, std::wstring>> out;
+    out.reserve(items_.size());
+    for (const Annotation& a : items_) out.emplace_back(a.id, a.anchor.srcPath);
+    return out;
+}
+
+std::vector<AnnotationStore::Presence> AnnotationStore::ProbeSources(
+    const std::vector<std::pair<std::string, std::wstring>>& idPaths) {
+    std::vector<Presence> out;
+    out.reserve(idPaths.size());
+    for (const auto& [id, path] : idPaths) {
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        bool present = GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fa) != 0 &&
+                       !(fa.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+        out.push_back({id, present});
+    }
+    return out;
+}
+
+int AnnotationStore::ApplyPresence(const std::vector<Presence>& probe, int graceDays) {
     int removed = 0;
     long long now = (long long)std::time(nullptr);
     long long grace = (long long)graceDays * 86400;
-    for (auto it = items_.begin(); it != items_.end();) {
-        WIN32_FILE_ATTRIBUTE_DATA fa;
-        bool present =
-            GetFileAttributesExW(it->anchor.srcPath.c_str(), GetFileExInfoStandard, &fa) != 0 &&
-            !(fa.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
-        if (present) {
+    for (const Presence& p : probe) {
+        auto it = std::find_if(items_.begin(), items_.end(),
+                               [&](const Annotation& a) { return a.id == p.id; });
+        if (it == items_.end()) continue;  // removed while the probe ran
+        if (p.present) {
             if (it->missingSince != 0) { it->missingSince = 0; saveOne(*it); }  // log came back
-            ++it;
         } else if (it->missingSince == 0) {
             it->missingSince = now;  // first time seen gone — start the grace clock
             saveOne(*it);
-            ++it;
-        } else if (now - it->missingSince >= grace) {
+        } else if (graceDays > 0 && now - it->missingSince >= grace) {
             std::error_code ec;
             fs::remove(fs::path(FilePath(it->id)), ec);
-            it = items_.erase(it);
+            items_.erase(it);
             ++removed;
-        } else {
-            ++it;  // gone, but still within the grace period
         }
+        // else: gone, but still within the grace period (or never delete)
     }
     return removed;
 }

@@ -95,6 +95,9 @@ class ResultsView {
     // files tab, double-click; newInstance is true when Ctrl was held (open the
     // file in a separate LogView window for side-by-side comparison).
     std::function<void(int data, bool newInstance)> onOpenFile;
+    // Files tab right-click: sort by path (false) or by hit count (true).
+    std::function<void(bool byHits)> onFileSort;
+    void setFileSortByHits(bool byHits) { fileSortByHits_ = byHits; }
     std::function<void(int data)> onJumpLine;  // lines tab, click
     std::function<void(int data)> onJumpNote;  // notes tab, click
     std::function<void(int data, int screenX, int screenY)> onNoteContextMenu;  // notes tab, right-click
@@ -168,6 +171,7 @@ class ResultsView {
     const Theme& theme_;
     HWND container_ = nullptr;
     HWND filesLB_ = nullptr;
+    bool fileSortByHits_ = false;  // checkmark state of the Files sort menu
     HWND linesLB_ = nullptr;
     HWND bmLB_ = nullptr;
     HWND notesLB_ = nullptr;

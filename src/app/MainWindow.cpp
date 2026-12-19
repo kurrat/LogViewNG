@@ -12,7 +12,9 @@
 #include <cwctype>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -50,7 +52,7 @@ constexpr int kResultsH = 160;          // default results height (first run)
 constexpr int kSplitterH = 6;           // drag handle between canvas and results
 constexpr int kSplitterW = 6;           // drag handle between panel and canvas
 constexpr int kStatusH = 24;
-constexpr int kNoteGraceDays = 14;       // delete a note this long after its log is gone
+constexpr int kGraceChoices[] = {7, 14, 30, 90, 0};  // ⋯ menu; 0 = never delete
 constexpr wchar_t kRegKey[] = L"Software\\LogViewNG";
 // Pre-rebrand locations (settings + bookmarks/annotations); migrated once below.
 constexpr wchar_t kLegacyRegKey[] = L"Software\\Tecan\\LogView";
@@ -86,6 +88,8 @@ enum MenuId : int {
     ID_HELP_ABOUT = 1042,
     ID_HELP_MANUAL = 1043,
     ID_MUTES_FORGET = 1044,
+    ID_SCAN_ZLF = 1045,
+    ID_NOTE_GRACE_BASE = 1050,  // ..1054: orphaned-note grace choices (kGraceChoices)
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -101,6 +105,12 @@ constexpr UINT WM_APP_PROGRESS = WM_APP + 3;   // wParam = files scanned
 constexpr UINT WM_APP_BM_AVAIL = WM_APP + 4;   // bookmark availability scan finished
 constexpr UINT WM_APP_RELATED = WM_APP + 5;    // lParam = new MainWindow::RelatedScan*
 constexpr UINT WM_APP_FINDALLDONE = WM_APP + 6;  // lParam = new MainWindow::FindAllResult*
+// Related-log scan progress: wParam = files checked, lParam = total (0 = still
+// listing folders). WM_APP_RELITEM: lParam = new SourcePicker::Item* (a hit,
+// Add-sources scans only), so the picker fills while the scan runs.
+constexpr UINT WM_APP_RELPROGRESS = WM_APP + 30;
+constexpr UINT WM_APP_RELITEM = WM_APP + 31;
+constexpr UINT WM_APP_NOTESWEEP = WM_APP + 32;  // lParam = new vector<AnnotationStore::Presence>
 constexpr UINT_PTR TIMER_TAIL = 1;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -217,25 +227,39 @@ std::vector<std::wstring> EnumerateLogFiles(const std::vector<std::wstring>& fol
 std::wstring NoteLabel(const Annotation& a) {
     std::wstring s = a.text;
     if (!a.description.empty()) s += (s.empty() ? L"" : L" — ") + a.description;
-    return s;
+    // One row: fold the description's line breaks into " · ".
+    std::wstring out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == L'\r') continue;
+        if (s[i] == L'\n') { if (!out.empty() && i + 1 < s.size()) out += L" · "; continue; }
+        out += s[i];
+    }
+    return out;
 }
 
-std::vector<std::wstring> OverlappingLogs(const std::vector<std::wstring>& files,
-                                          uint64_t lo, uint64_t hi,
-                                          const std::atomic<bool>* abort = nullptr) {
+// `onStep` (optional, called from the pool threads — keep it to PostMessage)
+// reports each finished file: how many are done so far, and the path when it
+// overlaps (nullptr otherwise), so the UI can count along and list hits early.
+std::vector<std::wstring> OverlappingLogs(
+    const std::vector<std::wstring>& files, uint64_t lo, uint64_t hi,
+    const std::atomic<bool>* abort = nullptr,
+    const std::function<void(size_t done, const std::wstring* hit)>& onStep = {}) {
     std::vector<std::wstring> out;
     if (files.empty()) return out;
-    std::atomic<size_t> next{0};
+    std::atomic<size_t> next{0}, done{0};
     std::mutex outMx;
     auto worker = [&]() {
         for (;;) {
             if (abort && abort->load(std::memory_order_relaxed)) return;
             size_t i = next.fetch_add(1, std::memory_order_relaxed);
             if (i >= files.size()) return;
-            if (RangeOverlaps(FileTimeRange(files[i]), lo, hi)) {
+            bool hit = RangeOverlaps(FileTimeRange(files[i]), lo, hi);
+            if (hit) {
                 std::lock_guard<std::mutex> lk(outMx);
                 out.push_back(files[i]);
             }
+            size_t d = done.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (onStep) onStep(d, hit ? &files[i] : nullptr);
         }
     };
     unsigned hw = std::thread::hardware_concurrency();
@@ -382,6 +406,7 @@ MainWindow::~MainWindow() {
     if (relThread_.joinable()) relThread_.join();
     if (bmThread_.joinable()) bmThread_.join();
     if (findAllThread_.joinable()) findAllThread_.join();
+    if (noteThread_.joinable()) noteThread_.join();
 }
 
 bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
@@ -568,6 +593,25 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     results_ = std::make_unique<ResultsView>(theme_);
     results_->Create(hinst, hwnd_);
     results_->setLineStyles(model_.styles);  // tokenize line-match rows with the model's styles
+    // Find-in-files preferences: Files-tab sort order and the .zlf toggle.
+    {
+        DWORD v = 0, cb = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"FileResultsByHits", RRF_RT_REG_DWORD, nullptr,
+                         &v, &cb) == ERROR_SUCCESS)
+            fileSortByHits_ = v != 0;
+        cb = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"FindInFilesZlf", RRF_RT_REG_DWORD, nullptr,
+                         &v, &cb) == ERROR_SUCCESS)
+            scanZlf_ = v != 0;
+    }
+    results_->setFileSortByHits(fileSortByHits_);
+    results_->onFileSort = [this](bool byHits) {
+        fileSortByHits_ = byHits;
+        results_->setFileSortByHits(byHits);
+        DWORD v = byHits ? 1 : 0;
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"FileResultsByHits", REG_DWORD, &v, sizeof(v));
+        RebuildFileResults();
+    };
     results_->onOpenFile = [this](int data, bool newInstance) {
         if (data < 0 || data >= (int)resultFiles_.size()) return;
         std::wstring path = resultFiles_[data];  // copy; keep the file list intact
@@ -818,7 +862,18 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     // currently-loaded file(s), so it stays empty until a log is open; the canvas
     // markers light up via RebuildAnnotationIndex once a log loads.
     annStore_.Load();
-    annStore_.SweepOrphans(kNoteGraceDays);
+    {
+        DWORD v = 0, cb = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"NoteGraceDays", RRF_RT_REG_DWORD, nullptr, &v,
+                         &cb) == ERROR_SUCCESS)
+            noteGraceDays_ = (int)v;
+    }
+    // The orphan sweep stats every note's source (network shares can stall),
+    // so it runs on a worker; WM_APP_NOTESWEEP applies the result.
+    noteThread_ = std::thread([this, paths = annStore_.SourcePaths()] {
+        auto* r = new std::vector<AnnotationStore::Presence>(AnnotationStore::ProbeSources(paths));
+        PostMessageW(hwnd_, WM_APP_NOTESWEEP, 0, (LPARAM)r);
+    });
     RefreshNotesTab();
 
     RenderDetail();  // seed the Detail tab with its "double-click a line" hint
@@ -915,6 +970,42 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (bmThread_.joinable()) bmThread_.join();
             RefreshBookmarkTab();  // redraw rows with the freshly computed dot colors
             return 0;
+        case WM_APP_NOTESWEEP: {
+            std::unique_ptr<std::vector<AnnotationStore::Presence>> r(
+                reinterpret_cast<std::vector<AnnotationStore::Presence>*>(lParam));
+            if (noteThread_.joinable()) noteThread_.join();
+            if (annStore_.ApplyPresence(*r, noteGraceDays_) > 0) RebuildAnnotationIndex();
+            return 0;
+        }
+        case WM_APP_RELPROGRESS: {
+            if (!relScanning_) return 0;
+            size_t done = (size_t)wParam, total = (size_t)lParam;
+            std::wstring s = total == 0
+                ? L"Listing the log folders…"
+                : L"Scanning logs for the matching time range… " + std::to_wstring(done) + L" of " +
+                      std::to_wstring(total) + L" checked, " + std::to_wstring(relHits_) +
+                      L" overlap";
+            if (status_) status_->setText(s);
+            if (picker_ && relPickerShown_) picker_->SetProgress((int)done, (int)total);
+            return 0;
+        }
+        case WM_APP_RELITEM: {
+            std::unique_ptr<SourcePicker::Item> it(reinterpret_cast<SourcePicker::Item*>(lParam));
+            if (!relScanning_ || !picker_ || !panel_) return 0;
+            ++relHits_;
+            if (!relPickerShown_) {
+                // First hit: open the picker now; later hits are appended to it.
+                // If the user closes it mid-scan, the rest are not forced back up.
+                relPickerShown_ = true;
+                RECT pr;
+                GetWindowRect(panel_->hwnd(), &pr);
+                picker_->Show(pr.right + 8, pr.top + 36, {std::move(*it)});
+                picker_->SetProgress(0, 1);  // "scanning…" until the next progress post
+            } else if (picker_->visible()) {
+                picker_->Add(std::move(*it));
+            }
+            return 0;
+        }
         case WM_APP_RELATED: {
             auto* r = reinterpret_cast<RelatedScan*>(lParam);
             if (relThread_.joinable()) relThread_.join();
@@ -1251,6 +1342,27 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
             if (about_) about_->Show();
             return;
         case ID_MUTES_FORGET: ForgetMutedTemplates(); return;
+        case ID_NOTE_GRACE_BASE: case ID_NOTE_GRACE_BASE + 1: case ID_NOTE_GRACE_BASE + 2:
+        case ID_NOTE_GRACE_BASE + 3: case ID_NOTE_GRACE_BASE + 4: {
+            noteGraceDays_ = kGraceChoices[id - ID_NOTE_GRACE_BASE];
+            DWORD v = (DWORD)noteGraceDays_;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"NoteGraceDays", REG_DWORD, &v, sizeof(v));
+            if (status_)
+                status_->setText(noteGraceDays_ <= 0
+                                     ? L"Notes are kept even after their log is deleted"
+                                     : L"Notes are deleted " + std::to_wstring(noteGraceDays_) +
+                                           L" days after their log is gone (checked at startup)");
+            return;
+        }
+        case ID_SCAN_ZLF: {
+            scanZlf_ = !scanZlf_;
+            DWORD v = scanZlf_ ? 1 : 0;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"FindInFilesZlf", REG_DWORD, &v, sizeof(v));
+            if (status_)
+                status_->setText(scanZlf_ ? L"Find in files searches zipped .zlf logs too"
+                                          : L"Find in files skips zipped .zlf logs (faster)");
+            return;
+        }
         case ID_HELP_MANUAL:
             ShellExecuteW(nullptr, L"open", L"http://www.kurrat.ch/logview/manual.html",
                           nullptr, nullptr, SW_SHOWNORMAL);
@@ -1384,6 +1496,8 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
                 L"Auto-load latest logs at startup");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, ID_EDIT_FINDINFOLDER, L"Find in files in folder…");
+    AppendMenuW(m, MF_STRING | (scanZlf_ ? MF_CHECKED : MF_UNCHECKED), ID_SCAN_ZLF,
+                L"Find in files: include zipped .zlf logs");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, ID_EDIT_SAVE_RTF, L"Save selection as RTF…");
     AppendMenuW(m, MF_STRING, ID_EDIT_SAVE_HTML, L"Save selection as HTML…");
@@ -1396,6 +1510,14 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
                 L"Remember window position");
     AppendMenuW(m, MF_STRING | (muteText_.empty() ? MF_GRAYED : MF_ENABLED), ID_MUTES_FORGET,
                 (L"Forget muted templates (" + std::to_wstring(muteText_.size()) + L")").c_str());
+    HMENU gm = CreatePopupMenu();
+    for (int i = 0; i < (int)std::size(kGraceChoices); ++i) {
+        int d = kGraceChoices[i];
+        std::wstring t = d <= 0 ? L"Never delete them" : L"After " + std::to_wstring(d) + L" days";
+        AppendMenuW(gm, MF_STRING | (d == noteGraceDays_ ? MF_CHECKED : 0), ID_NOTE_GRACE_BASE + i,
+                    t.c_str());
+    }
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)gm, L"Notes whose log was deleted");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_UNCHECKED : MF_CHECKED), ID_VIEW_LIGHT,
                 L"Light theme");
@@ -1942,9 +2064,9 @@ void MainWindow::RebuildAnomalies() {
         AnomalyView::Row& r = rows.emplace_back();
         r.cluster = f.cluster;
         r.value = draw::Widen(FormatTimeOfDay(f.atKey));
-        r.kind = (int)f.kind;  // Rare/Gap/Late/Run/RareError = chip 0..4
-        if (f.kind == AnomalyFinding::Kind::Gap) {
-            r.text = draw::Widen(AnomalyGapText(f));
+        r.kind = (int)f.kind;  // Rare/Gap/Late/Run/RareError/ThreadGap = chip 0..5
+        if (f.kind == AnomalyFinding::Kind::Gap || f.kind == AnomalyFinding::Kind::ThreadGap) {
+            r.text = draw::Widen(AnomalyHeadline(model_, f, nullptr));
         } else {
             r.text = PlainPreview(drain_.templateText(f.cluster));
             if (r.text.empty()) r.text = L"(empty line)";
@@ -1997,6 +2119,12 @@ void MainWindow::OnAnomalyPick(int index) {
                              L"× consecutively here (its typical run is " +
                              std::to_wstring(f.medianCount) + L"×)");
             break;
+        case AnomalyFinding::Kind::ThreadGap:
+            status_->setText(draw::Widen(AnomalyHeadline(model_, f, nullptr)) +
+                             (f.toEnd ? L" (this is its last line)" : L" (before this line)") +
+                             L" while other threads logged " + std::to_wstring(f.others) +
+                             L" lines — its typical gap is " + draw::Widen(FormatMs(f.typicalMs)));
+            break;
         case AnomalyFinding::Kind::RareError:
             status_->setText(L"Rare error: this error message occurs only " +
                              (f.count == 1 ? std::wstring(L"once") : std::to_wstring(f.count) + L"×") +
@@ -2006,7 +2134,7 @@ void MainWindow::OnAnomalyPick(int index) {
 }
 
 // Right-click on a findings row: template findings reuse the Top-messages menu
-// (list matching lines / mute); gap findings have no template to act on.
+// (list matching lines / mute); gap/stall findings have no template to act on.
 void MainWindow::ShowAnomalyMenu(int index, int screenX, int screenY) {
     if (index < 0 || index >= (int)anomFindings_.size()) return;
     int32_t cluster = anomFindings_[(size_t)index].cluster;
@@ -2203,6 +2331,7 @@ void MainWindow::RelatedScanWorker(RelatedParams p) {
         for (wchar_t& c : s) c = (wchar_t)towlower(c);
         return s;
     };
+    PostMessageW(hwnd_, WM_APP_RELPROGRESS, 0, 0);  // "listing folders…"
     std::vector<std::wstring> candidates;
     for (const std::wstring& f : EnumerateLogFiles(p.folders))
         if (p.loaded.empty() || !p.loaded.count(lower(f))) candidates.push_back(f);
@@ -2210,11 +2339,22 @@ void MainWindow::RelatedScanWorker(RelatedParams p) {
     auto* r = new RelatedScan;
     r->action = p.action;
     r->gotoText = std::move(p.gotoText);
-    r->picks = OverlappingLogs(candidates, p.lo, p.hi, &relAbort_);
+    const size_t total = candidates.size();
+    PostMessageW(hwnd_, WM_APP_RELPROGRESS, 0, (LPARAM)total);
+    // Progress every 8 files (and the last), hits right away: Add-sources hands
+    // each hit to the picker as it is found instead of after the whole scan.
+    bool items = p.buildItems;
+    r->picks = OverlappingLogs(candidates, p.lo, p.hi, &relAbort_,
+                               [this, total, items](size_t done, const std::wstring* hit) {
+        if (hit && items)
+            PostMessageW(hwnd_, WM_APP_RELITEM, 0,
+                         (LPARAM)new SourcePicker::Item{CandidateLabel(*hit, FileTimeRange(*hit)),
+                                                        *hit, true});
+        if (hit || done % 8 == 0 || done == total)
+            PostMessageW(hwnd_, WM_APP_RELPROGRESS, (WPARAM)done, (LPARAM)total);
+    });
     std::sort(r->picks.begin(), r->picks.end());
-    if (p.buildItems)
-        for (const std::wstring& f : r->picks)
-            r->items.push_back(SourcePicker::Item{CandidateLabel(f, FileTimeRange(f)), f, true});
+    r->streamed = items;  // the picker already got every hit via WM_APP_RELITEM
 
     PostMessageW(hwnd_, WM_APP_RELATED, 0, (LPARAM)r);
 }
@@ -2223,6 +2363,8 @@ void MainWindow::StartRelatedScan(RelatedParams p) {
     if (relThread_.joinable()) relThread_.join();
     relAbort_ = false;
     relScanning_ = true;
+    relPickerShown_ = false;
+    relHits_ = 0;
     if (status_) {
         status_->setBusy(true);
         status_->setText(L"Scanning logs for the matching time range…");
@@ -2250,6 +2392,15 @@ void MainWindow::OnRelatedScanDone(const RelatedScan& r) {
             return;
         }
         case RelatedAction::AddSources: {
+            if (r.streamed) {
+                if (picker_) picker_->SetProgress(0, 0);  // scan finished: drop the counter
+                if (status_)
+                    status_->setText(r.picks.empty()
+                                         ? L"No additional logs overlap the current view"
+                                         : std::to_wstring(r.picks.size()) +
+                                               L" related log(s) overlap the current view");
+                return;
+            }
             if (r.items.empty()) {
                 if (status_) status_->setText(L"No additional logs overlap the current view");
                 return;
@@ -2755,10 +2906,18 @@ void MainWindow::OnFindInFolder() {
     StartScan(folder);
 }
 
+// resultFiles_ stays sorted by path (WM_APP_FILEMATCH inserts in order); the
+// list shows that order or, if chosen, most hits first (path breaks ties).
+// Row data stays the index into resultFiles_, so opening is order-agnostic.
 void MainWindow::RebuildFileResults() {
     if (!results_) return;
+    std::vector<size_t> order(resultFiles_.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    if (fileSortByHits_)
+        std::stable_sort(order.begin(), order.end(),
+                         [&](size_t a, size_t b) { return resultCounts_[a] > resultCounts_[b]; });
     results_->clearFiles();
-    for (size_t i = 0; i < resultFiles_.size(); ++i) {
+    for (size_t i : order) {
         wchar_t buf[16];
         swprintf(buf, 16, L"%5d   ", resultCounts_[i]);
         results_->addFile(buf + resultFiles_[i], (int)i);
@@ -2802,7 +2961,7 @@ void MainWindow::ScanWorker(std::wstring root, Searcher s) {
                [this](int scanned) {
                    PostMessageW(hwnd_, WM_APP_PROGRESS, (WPARAM)scanned, 0);
                },
-               scanAbort_);
+               scanAbort_, scanZlf_);
     PostMessageW(hwnd_, WM_APP_SCANDONE, 0, 0);
 }
 
@@ -3405,10 +3564,24 @@ void MainWindow::ShowLineMenu(int visRow, int screenX, int screenY) {
     }
 }
 
+// "Pinned to line 1234 · 12:44:22 · thread  —  <message start>" for the note dialog.
+std::wstring MainWindow::NoteContext(int visRow) const {
+    if (visRow < 0 || visRow >= (int)model_.visible().size()) return {};
+    const LogLine& l = model_.line(model_.visible()[visRow]);
+    std::wstring s = L"Pinned to line " + std::to_wstring(l.srcLineNo);
+    std::wstring ts = draw::Widen(model_.ts(l));
+    if (!ts.empty()) s += L"  ·  " + ts;
+    if (l.threadId < model_.threads().size())
+        s += L"  ·  " + draw::Widen(model_.threadName(l.threadId));
+    std::wstring msg = PlainPreview(model_.msg(l));
+    if (msg.size() > 160) msg = msg.substr(0, 160) + L"…";
+    return s + L"\r\n" + msg;
+}
+
 void MainWindow::AddNote(int visRow) {
     if (visRow < 0 || visRow >= (int)model_.visible().size()) return;
     std::wstring name, desc;
-    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Add note", name, desc)) return;
+    if (!PromptNote(hinst_, hwnd_, theme_, L"Add note", NoteContext(visRow), name, desc)) return;
     if (name.empty()) { name = desc; desc.clear(); }  // a lone description becomes the title
     if (name.empty()) return;
 
@@ -3419,6 +3592,9 @@ void MainWindow::AddNote(int visRow) {
     a.description = desc;  // stored separately so Edit round-trips the two fields
     annStore_.add(std::move(a));
     RebuildAnnotationIndex();  // resolves the new note + refreshes the Notes tab
+    // Show it in the Notes tab — unless the results panel is collapsed, where
+    // popping it open would yank the layout; the canvas marker is feedback enough.
+    if (results_ && !results_->collapsed()) results_->setActiveTab(4);
     if (status_) status_->setText(L"Note added");
 }
 
@@ -3426,7 +3602,10 @@ void MainWindow::EditNote(const std::string& id) {
     Annotation* a = annStore_.find(id);
     if (!a) return;
     std::wstring name = a->text, desc = a->description;  // pre-fill both fields
-    if (!PromptBookmark(hinst_, hwnd_, theme_, L"Edit note", name, desc)) return;
+    int row = ResolveAnchor(a->anchor);
+    if (!PromptNote(hinst_, hwnd_, theme_, L"Edit note", NoteContext(row), name, desc)) return;
+    a = annStore_.find(id);  // the modal loop pumped messages: re-find (a sweep may have run)
+    if (!a) return;
     if (name.empty()) { name = desc; desc.clear(); }
     if (name.empty()) return;
     a->text = name;

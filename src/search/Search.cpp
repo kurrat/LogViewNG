@@ -261,13 +261,46 @@ void Searcher::matchRangesUtf16(std::string_view plain,
             // A pathological pattern can throw on huge inputs; just mark nothing.
         }
     };
+    // Glob hits: a glob tests the whole line, but its *core* (the pattern with
+    // leading/trailing '*' stripped — they only say "anything around it") still
+    // marks where the line matched. `pat` is uppercased already when !cs.
+    auto globRanges = [&](const std::string& pat, bool cs) {
+        size_t b = 0, e = pat.size();
+        while (b < e && pat[b] == '*') ++b;
+        while (e > b && pat[e - 1] == '*') {
+            size_t bs = 0;  // an escaped trailing star (\*) is literal: keep it
+            for (size_t k = e - 1; k > b && pat[k - 1] == '\\'; --k) ++bs;
+            if (bs % 2) break;
+            --e;
+        }
+        if (b >= e) return;
+        std::string core = pat.substr(b, e - b);
+        std::string h = cs ? std::string(plain) : upper(plain);
+        try {
+            size_t off = 0;
+            while (off < h.size()) {
+                size_t len = 0;
+                size_t pos = patPos(h.c_str() + off, core.c_str(), &len);
+                if (!pos) break;
+                size_t start = off + pos - 1;
+                size_t n = len ? len - 1 : 0;  // patPos reports length + 1
+                if (n == 0) { off = start + 1; continue; }
+                out.emplace_back(col(start), col(start + n));
+                off = start + n;
+            }
+        } catch (...) {
+            // malformed glob: mark nothing
+        }
+    };
     if (advanced_) {
         // Mark every *positive* condition's hits: regex via the iterator,
-        // contains via a plain find loop. (Glob matches whole lines and negated
-        // conditions have no meaningful sub-span, so neither is marked.)
+        // contains via a plain find loop, glob via its core. (Negated and
+        // thread/tag conditions have no sub-span in the text.)
         for (const CompiledCond& c : conds_) {
             if (c.negate) continue;
-            if (c.op == QueryOp::Regex) {
+            if (c.op == QueryOp::Glob) {
+                globRanges(c.needle, c.cs);
+            } else if (c.op == QueryOp::Regex) {
                 regexRanges(c.re);
             } else if (c.op == QueryOp::Contains && !c.needle.empty()) {
                 std::string h = c.cs ? std::string(plain) : upper(plain);
@@ -278,7 +311,10 @@ void Searcher::matchRangesUtf16(std::string_view plain,
         }
         return;
     }
-    if (mode_ != SearchMode::Regex) return;
+    if (mode_ == SearchMode::Glob) {
+        globRanges(glob_, cs_);
+        return;
+    }
     regexRanges(re_);
 }
 

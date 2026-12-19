@@ -206,7 +206,9 @@ LogView.exe --now</pre>
   <h2>🔍 Searching</h2>
   <p>Type in the toolbar search field. Two chips beside it control matching:</p>
   <ul class="tight">
-    <li><span class="pill">.*</span> toggles <b>regex</b> (default) vs <b>glob</b> wildcard matching.</li>
+    <li><span class="pill">.*</span> toggles <b>regex</b> (default) vs <b>glob</b> wildcard matching.
+        Hits are boxed in the text in both modes (for a glob, the part without the leading/trailing
+        <code>*</code>).</li>
     <li><span class="pill">Aa</span> toggles <b>case sensitivity</b>.</li>
   </ul>
   <table>
@@ -298,7 +300,8 @@ LogView.exe --now</pre>
     <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> scans the current file's folder.</li>
     <li><code>⋯ → Find in files in folder…</code> prompts for any folder and scans it recursively.</li>
   </ul>
-  <p>Matches appear in the <b>Files</b> tab with a per-file hit count. Double-click a file to open
+  <p>Matches appear in the <b>Files</b> tab with a per-file hit count, sorted by path (stable while
+  results stream in); right-click the list for <b>Sort by hit count</b>. Double-click a file to open
   it here (with the search pre-applied); <kbd>Ctrl</kbd>+double-click opens it in a <b>new</b>
   window for side-by-side comparison.</p>
   <figure>
@@ -307,7 +310,9 @@ LogView.exe --now</pre>
     <code>.zlf</code> rotation.</figcaption>
   </figure>
   <div class="note"><b>ℹ️ Note</b> The scan runs on a background thread and inflates zipped
-  <code>.zlf</code> logs transparently, so a whole rotation history is searchable in place.</div>
+  <code>.zlf</code> logs transparently, so a whole rotation history is searchable in place.
+  Unzipping is the slow part: <code>⋯ → Find in files: include zipped .zlf logs</code> turns it
+  off for a quick scan of the plain logs only.</div>
 </section>
 
 <!-- =================== FILTER =================== -->
@@ -372,7 +377,9 @@ LogView.exe --now</pre>
   folders and merges in every other log whose time span <b>overlaps the part you're viewing</b>
   (±&nbsp;a few minutes), skipping anything already loaded. It enriches the view in place.</p>
   <p>For finer control, the <b>SOURCES</b> header has a <b>＋ Add</b> action that lists the
-  overlapping logs as a checklist (file · time range · size) so you pick exactly which to merge.</p>
+  overlapping logs as a checklist (file · time range · size) so you pick exactly which to merge.
+  It opens with the first match and keeps filling while the scan runs (its title and the status
+  bar count the files checked), so on a big log folder you can start picking right away.</p>
   <figure>
     <img src="images/source-picker.png" alt="Add related logs picker">
     <figcaption>The ＋ Add picker: overlapping candidate logs with their time ranges.</figcaption>
@@ -553,6 +560,8 @@ LogView.exe --now</pre>
     <tr><td><span class="pill">gap</span></td><td>A silence far outside the log's own inter-line gap distribution — the system stalled or stopped logging.</td></tr>
     <tr><td><span class="pill">late</span></td><td>A template whose first appearance is in the last 10% of the run — new behavior shortly before the end.</td></tr>
     <tr><td><span class="pill">run</span></td><td>A consecutive repeat far longer than that template's typical run — stuck retry loops. (The “typical run” is a trimmed mean of the template's run lengths, so a single outlier can't hide itself.)</td></tr>
+    <tr><td><span class="pill">error</span></td><td>An error template seen at most twice — a one-off error is the likeliest root cause, so these rank first.</td></tr>
+    <tr><td><span class="pill">stall</span></td><td>One <b>thread</b> went quiet while the others kept logging — a hung worker the whole-log <i>gap</i> can't see. Its silence must stand out from that thread's own pauses; “went silent until the end” only counts for long-lived threads, and a pause many threads share (everyone waiting on one step) is not flagged.</td></tr>
   </table>
   <figure>
     <img src="images/anomalies.png" alt="Anomalies tab">
@@ -634,8 +643,10 @@ LogView.exe --now</pre>
 
   <h3>Adding &amp; editing</h3>
   <ul class="tight">
-    <li><b>Right-click any line</b> in the canvas and choose <b>Add note…</b>. A small dialog asks for
-        a name and an optional description.</li>
+    <li><b>Right-click any line</b> in the canvas and choose <b>Add note…</b>. The dialog shows which
+        line the note is pinned to and asks for a short note plus optional details (several lines);
+        <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves. The Notes tab opens to show it (unless the results
+        panel is collapsed).</li>
     <li>Right-clicking a line that already has a note offers <b>Edit note…</b> and <b>Remove note</b>
         instead.</li>
   </ul>
@@ -661,7 +672,9 @@ LogView.exe --now</pre>
 
   <div class="note"><b>ℹ️ Note</b> Notes persist as one JSON file each under
   <code>%LOCALAPPDATA%\LogViewNG\annotations</code>. A note whose source log has been gone from
-  disk for more than two weeks is garbage-collected automatically at startup.</div>
+  disk for more than two weeks is garbage-collected automatically (checked in the background at
+  startup). <code>⋯ → Notes whose log was deleted</code> sets the period — 7, 14, 30 or 90 days,
+  or never.</div>
 </section>
 
 <!-- =================== THEME =================== -->
@@ -807,6 +820,9 @@ LogView.exe --now</pre>
     <tr><td><code>QueryPresets</code></td><td>Named advanced-search queries</td></tr>
     <tr><td><code>MutedTemplates</code></td><td>Muted message templates (by template text)</td></tr>
     <tr><td><code>ActivityHeatmap</code></td><td>Log Activity tab shows the heatmap instead of the chart</td></tr>
+    <tr><td><code>FileResultsByHits</code></td><td>Files tab sorted by hit count instead of path</td></tr>
+    <tr><td><code>FindInFilesZlf</code></td><td>Find in files also searches zipped <code>.zlf</code> logs (default on)</td></tr>
+    <tr><td><code>NoteGraceDays</code></td><td>Days before a note whose log was deleted is removed (0 = never; default 14)</td></tr>
     <tr><td><code>ExtractFields</code> / <code>ExtractPresets</code></td><td>Current extraction fields &amp; named field sets</td></tr>
     <tr><td><code>ResultsHeight</code> / <code>ResultsWidth</code></td><td>Results-panel size when docked bottom / right</td></tr>
     <tr><td><code>ResultsDockRight</code> / <code>ResultsCollapsed</code></td><td>Results-panel dock side &amp; collapsed state</td></tr>

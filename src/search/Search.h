@@ -95,9 +95,9 @@ public:
 
     // Locate the hits within an already-displayed (tag-stripped) line so the
     // canvas can mark them. Appends [startCol,endCol) ranges in UTF-16 code
-    // units (the same column space the canvas/selection use). Regex mode only;
-    // glob matches the whole line and yields no meaningful sub-span (returns
-    // nothing). Zero-width matches are skipped.
+    // units (the same column space the canvas/selection use). Glob patterns
+    // mark the hits of their core (leading/trailing '*' stripped). Zero-width
+    // matches are skipped.
     void matchRangesUtf16(std::string_view plain,
                           std::vector<std::pair<int, int>>& out) const;
 

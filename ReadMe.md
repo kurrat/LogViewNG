@@ -62,6 +62,9 @@ or even more complex: __"$[0-9|1-4|[.|0-1|[0-9|2]]]"__ would match "$12" or "$12
 
 You can of course also search for simple strings.
 
+Glob hits are boxed in the text like regex hits: the box covers the pattern's
+core, i.e. without the leading/trailing `*` (`*profiler*` boxes each "profiler").
+
 ### Advanced search (query builder)
 
 The **conditions button** next to the search box opens a builder band under the
@@ -240,7 +243,9 @@ change follow-tail.
 
 For finer control, the **SOURCES** panel header has a **＋ Add** action: it lists
 the overlapping logs in a checklist (file · time range · size) so you can pick
-exactly which ones to merge in.
+exactly which ones to merge in. The checklist opens as soon as the first match is
+found and keeps filling while the rest of the folders are scanned; the status bar
+counts along ("N of M checked, K overlap").
 
 #### Go to time
 

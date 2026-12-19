@@ -179,6 +179,7 @@ private:
         std::vector<std::wstring> picks;
         std::vector<SourcePicker::Item> items;
         std::wstring gotoText;
+        bool streamed = false;          // AddSources: hits already went to the picker one by one
     };
     // Compute the loaded view's [lo,hi] tsKey window (±slop) + the set of already-
     // loaded paths; false if the model has no plausibly-dated lines. Sources merged
@@ -222,6 +223,7 @@ private:
     void ShowNoteMenu(const std::string& id, int screenX, int screenY);  // Notes-tab right-click
     void AddNote(int visRow);
     void EditNote(const std::string& id);
+    std::wstring NoteContext(int visRow) const;  // dialog strip: which line the note is on
     void RemoveNote(const std::string& id);
     void RefreshNotesTab();              // repopulate the Notes list from the store
     void RebuildAnnotationIndex();       // (re)resolve notes -> annotatedKeys_ + canvas
@@ -379,6 +381,8 @@ private:
     // and sorted by path so the list reads alphabetically regardless of scan order.
     std::vector<std::wstring> resultFiles_;
     std::vector<int> resultCounts_;
+    bool fileSortByHits_ = false;  // Files tab order: path (default) or hit count; HKCU FileResultsByHits
+    bool scanZlf_ = true;          // find-in-files includes zipped .zlf logs; HKCU FindInFilesZlf
     void RebuildFileResults();  // repopulate the Files list from resultFiles_/resultCounts_
     void ExpandResultsIfCollapsed();  // auto-open the results panel for a find action
     std::thread scanThread_;
@@ -394,6 +398,8 @@ private:
     std::thread relThread_;
     std::atomic<bool> relAbort_{false};
     bool relScanning_ = false;
+    bool relPickerShown_ = false;  // this scan already opened the picker (first hit)
+    size_t relHits_ = 0;           // overlapping logs found so far (status counter)
 
     // Bookmarks store + the background source-availability worker.
     BookmarkStore bmStore_;
@@ -402,6 +408,8 @@ private:
     // Per-line annotations: the on-disk store + the resolved set of annotated
     // lines (key = uint64_t(srcFileId)<<32 | srcLineNo) handed to the canvas.
     AnnotationStore annStore_;
+    std::thread noteThread_;          // startup orphan-sweep probe (WM_APP_NOTESWEEP)
+    int noteGraceDays_ = 14;          // HKCU NoteGraceDays; 0 = never delete orphaned notes
     std::unordered_set<uint64_t> annotatedKeys_;
 
     // Data extraction: the defined fields, their compiled rules, and a lazy

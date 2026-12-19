@@ -18,11 +18,11 @@ namespace fs = std::filesystem;
 
 namespace {
 
-bool IsScannableExt(const fs::path& p) {
+bool IsScannableExt(const fs::path& p, bool includeZlf) {
     std::wstring ext = p.extension().wstring();
     for (auto& c : ext) c = (wchar_t)towlower(c);
     return ext == L".log" || ext == L".ulf" || ext == L".trc" || ext == L".txt" ||
-           ext == L".zlf";  // .zlf = a zipped (rotated) log; decompressed before searching
+           (includeZlf && ext == L".zlf");  // .zlf = a zipped (rotated) log; inflated first
 }
 
 // Count the lines of `content` that match. `content` is already decompressed.
@@ -49,7 +49,7 @@ int CountMatches(const std::string& content, const Searcher& s, const std::atomi
 void ScanFolder(const fs::path& root, const Searcher& s,
                 const std::function<void(const fs::path&, int)>& onMatch,
                 const std::function<void(int)>& onProgress,
-                const std::atomic<bool>& abort) {
+                const std::atomic<bool>& abort, bool includeZlf) {
     if (!s.ok()) return;
 
     // Phase 1: gather candidate files. The directory walk is cheap (metadata
@@ -63,7 +63,7 @@ void ScanFolder(const fs::path& root, const Searcher& s,
         if (abort) return;
         if (ec) { ec.clear(); continue; }
         if (!it->is_regular_file(ec)) continue;
-        if (IsScannableExt(it->path())) files.push_back(it->path());
+        if (IsScannableExt(it->path(), includeZlf)) files.push_back(it->path());
     }
     // Stable assignment order (the directory walk order is filesystem-dependent).
     std::sort(files.begin(), files.end());

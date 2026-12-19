@@ -38,11 +38,20 @@ public:
     void clear();                             // deletes every an_*.json
     Annotation* find(const std::string& id);
 
-    // Garbage-collect notes whose source log has been deleted: stat each note's
-    // source path; stamp `missingSince` the first time it's gone (reset if it
-    // returns), and delete notes gone for >= graceDays. Returns # deleted. Run on
-    // the UI thread at startup (touches disk + items_); fast for local paths.
-    int SweepOrphans(int graceDays);
+    // Garbage-collect notes whose source log has been deleted, in two halves so
+    // the slow part can run off the UI thread (a source on a network share can
+    // take seconds to stat):
+    //   ProbeSources — pure, thread-safe: which of `paths` exist right now;
+    //   ApplyPresence — UI thread: for each note id → present?, stamp
+    //     `missingSince` the first time it's gone (reset if it returns) and
+    //     delete notes gone for >= graceDays (graceDays <= 0 = never delete).
+    //     Ids no longer in the store (removed meanwhile) are ignored.
+    // Returns # deleted. SweepOrphans = both halves inline.
+    struct Presence { std::string id; bool present; };
+    static std::vector<Presence> ProbeSources(const std::vector<std::pair<std::string, std::wstring>>& idPaths);
+    std::vector<std::pair<std::string, std::wstring>> SourcePaths() const;
+    int ApplyPresence(const std::vector<Presence>& p, int graceDays);
+    int SweepOrphans(int graceDays) { return ApplyPresence(ProbeSources(SourcePaths()), graceDays); }
 
     static std::wstring FolderPath();  // %LOCALAPPDATA%\LogViewNG\annotations
     static std::wstring FilePath(const std::string& id);

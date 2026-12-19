@@ -287,11 +287,13 @@ AnomalyInput BuildAnomalyInput(const LogModel& m, const std::vector<int32_t>& li
     in.tsKey.reserve(vis.size());
     in.cluster.reserve(vis.size());
     in.severity.reserve(vis.size());
+    in.thread.reserve(vis.size());
     for (uint32_t idx : vis) {
         in.line.push_back(idx);
         in.tsKey.push_back(m.line(idx).tsKey);
         in.cluster.push_back(idx < lineTpl.size() ? lineTpl[idx] : -1);
         in.severity.push_back(LineSeverity(m, m.line(idx)));
+        in.thread.push_back(m.line(idx).threadId);
     }
     in.clusterCount = clusterCount;
     return in;
@@ -304,6 +306,9 @@ std::string AnomalyReason(const AnomalyFinding& f) {
                    std::to_string(f.medianCount) + "×";
         case AnomalyFinding::Kind::Gap:
             return "typical gap " + FormatMs(f.typicalMs);
+        case AnomalyFinding::Kind::ThreadGap:
+            return std::to_string(f.others) + " lines from other threads meanwhile · its typical gap " +
+                   FormatMs(f.typicalMs);
         case AnomalyFinding::Kind::RareError:
             return f.count == 1 ? "error seen once in this log" : "error seen " + std::to_string(f.count) + "× in this log";
         case AnomalyFinding::Kind::Late:
@@ -327,6 +332,21 @@ std::string AnomalyReason(const AnomalyFinding& f) {
 }
 
 std::string AnomalyGapText(const AnomalyFinding& f) { return FormatMs(f.gapMs) + " of silence"; }
+
+std::string AnomalyThreadGapText(const AnomalyFinding& f, std::string_view threadName) {
+    std::string t = "thread " + std::string(threadName.empty() ? "(unnamed)" : threadName);
+    return f.toEnd ? t + " went silent — " + FormatMs(f.gapMs) + " until the end"
+                   : t + " silent for " + FormatMs(f.gapMs);
+}
+
+std::string AnomalyHeadline(const LogModel& m, const AnomalyFinding& f,
+                            const std::function<std::string(int32_t)>& tplText) {
+    if (f.kind == AnomalyFinding::Kind::Gap) return AnomalyGapText(f);
+    if (f.kind == AnomalyFinding::Kind::ThreadGap)
+        return AnomalyThreadGapText(
+            f, f.thread < m.threads().size() ? std::string_view(m.threads()[f.thread].name) : "");
+    return tplText ? tplText(f.cluster) : std::string();
+}
 
 std::string PlainText(const Tokenizer& tok, std::string_view msg, size_t cap) {
     std::vector<Run> runs;

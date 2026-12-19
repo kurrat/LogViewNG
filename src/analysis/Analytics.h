@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -115,6 +116,12 @@ std::string AnomalyReason(const AnomalyFinding& f);
 // The headline for a Gap finding ("4.2 s of silence"); template findings use
 // the template text instead.
 std::string AnomalyGapText(const AnomalyFinding& f);
+// The headline for a ThreadGap finding ("thread 7464 silent for 4.2 min" /
+// "… went silent — 3.1 min until the end").
+std::string AnomalyThreadGapText(const AnomalyFinding& f, std::string_view threadName);
+// Headline for any finding: gap texts, else the template text via tplText.
+std::string AnomalyHeadline(const LogModel& m, const AnomalyFinding& f,
+                            const std::function<std::string(int32_t)>& tplText);
 
 // ---- text --------------------------------------------------------------------
 // Message with markup stripped (tokenizer runs concatenated), UTF-8. Stops

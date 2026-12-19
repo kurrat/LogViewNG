@@ -117,6 +117,26 @@ int main(int argc, char** argv) {
                     bad.ok() ? "ok(unexpected)" : "rejected");
     }
 
+    // Glob hit marks: the core of the pattern is boxed, not the whole line.
+    {
+        auto marks = [](const char* pat, const char* line) {
+            lv::Searcher s;
+            s.setQuery(pat, lv::SearchMode::Glob, false);
+            std::vector<std::pair<int, int>> r;
+            s.matchRangesUtf16(line, r);
+            std::string o;
+            for (auto [a, b] : r) o += "[" + std::to_string(a) + "," + std::to_string(b) + ")";
+            return o;
+        };
+        std::string a = marks("*profiler*", "Start PROFILER; profiler done");
+        std::string b = marks("tip ?", "tip 1 and tip 2");
+        std::string c = marks("*", "anything");
+        std::string d = marks("*a\\*", "x a* y");
+        bool ok = a == "[6,14)[16,24)" && b == "[0,5)[10,15)" && c.empty() && d == "[2,4)";
+        std::printf("\n== glob marks ==\n%s %s '%s' %s  -> %s\n", a.c_str(), b.c_str(), c.c_str(),
+                    d.c_str(), ok ? "OK" : "MISMATCH");
+    }
+
     // Query field check: thread/tag conditions must agree with direct counts,
     // NOT must complement, and the text filter must honor them.
     if (!model.threads().empty() && model.lineCount()) {
@@ -452,25 +472,32 @@ int main(int argc, char** argv) {
             in.tsKey.push_back(l.tsKey);
             in.cluster.push_back(drain.feed(model.msg(l)));
             in.severity.push_back(lv::LineSeverity(model, l));
+            in.thread.push_back(l.threadId);
         }
         in.clusterCount = drain.clusters().size();
         auto findings = lv::DetectAnomalies(
             in, [&](int32_t id) { return drain.templateText(id); });
-        size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0, nErr = 0;
+        size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0, nErr = 0, nStall = 0;
         for (const auto& f : findings) {
             if (f.kind == lv::AnomalyFinding::Kind::Rare) ++nRare;
             else if (f.kind == lv::AnomalyFinding::Kind::Gap) ++nGap;
             else if (f.kind == lv::AnomalyFinding::Kind::Late) ++nLate;
             else if (f.kind == lv::AnomalyFinding::Kind::RareError) ++nErr;
+            else if (f.kind == lv::AnomalyFinding::Kind::ThreadGap) ++nStall;
             else ++nRun;
         }
         std::printf("\n== anomaly check ==\n");
-        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu run=%zu error=%zu)\n",
-                    in.clusterCount, findings.size(), nRare, nGap, nLate, nRun, nErr);
+        std::printf("templates=%zu  findings=%zu (rare=%zu gap=%zu late=%zu run=%zu error=%zu "
+                    "stall=%zu)\n",
+                    in.clusterCount, findings.size(), nRare, nGap, nLate, nRun, nErr, nStall);
         for (size_t i = 0; i < findings.size() && i < 8; ++i) {
             const auto& f = findings[i];
             std::string at = lv::FormatTimeOfDay(f.atKey);
-            if (f.kind == lv::AnomalyFinding::Kind::Gap) {
+            if (f.kind == lv::AnomalyFinding::Kind::ThreadGap) {
+                std::printf("  [stal] line %u at %s: %s (%s)\n", model.line(f.line).srcLineNo,
+                            at.c_str(), lv::AnomalyHeadline(model, f, nullptr).c_str(),
+                            lv::AnomalyReason(f).c_str());
+            } else if (f.kind == lv::AnomalyFinding::Kind::Gap) {
                 std::printf("  [gap ] line %u at %s: %s silence (typical %s)\n",
                             model.line(f.line).srcLineNo, at.c_str(),
                             lv::FormatMs(f.gapMs).c_str(), lv::FormatMs(f.typicalMs).c_str());
@@ -490,6 +517,40 @@ int main(int argc, char** argv) {
                                 f.medianCount, at.c_str(), tpl.c_str());
             }
         }
+    }
+
+    // Stall detector on synthetic input (no sample has a real hang): threads
+    // 0-2 tick every 200 ms for 20 min; thread 1 hangs 60 s at minute 5;
+    // thread 2 stops for good at minute 15; at minute 10 every thread pauses
+    // 40 s together (a phase change, must not flag).
+    {
+        lv::AnomalyInput in;
+        const uint64_t base = lv::PackTsKey(2026, 1, 5, 10, 0, 0, 0);
+        uint32_t id = 0;
+        for (uint64_t ms = 0; ms < 20 * 60000; ms += 200) {
+            bool phase = ms >= 10 * 60000 && ms < 10 * 60000 + 40000;
+            for (uint32_t t = 0; t < 3; ++t) {
+                if (phase) continue;
+                if (t == 1 && ms >= 5 * 60000 && ms < 6 * 60000) continue;
+                if (t == 2 && ms >= 15 * 60000) continue;
+                in.line.push_back(id++);
+                in.tsKey.push_back(base + ms + t);
+                in.cluster.push_back((int32_t)t);
+                in.thread.push_back(t);
+            }
+        }
+        in.clusterCount = 3;
+        auto f = lv::DetectAnomalies(in, nullptr);
+        int hang = 0, gone = 0, other = 0;
+        for (const auto& x : f) {
+            if (x.kind != lv::AnomalyFinding::Kind::ThreadGap) continue;
+            if (x.thread == 1 && !x.toEnd && x.gapMs >= 59000 && x.gapMs <= 61000) ++hang;
+            else if (x.thread == 2 && x.toEnd) ++gone;
+            else ++other;
+        }
+        std::printf("\n== stall detector (synthetic) ==\n");
+        std::printf("hang=%d stopped=%d unexpected=%d  -> %s\n", hang, gone, other,
+                    hang == 1 && gone == 1 && other == 0 ? "OK" : "MISMATCH");
     }
 
     std::printf("\n== first %d lines ==\n", dumpLines);
