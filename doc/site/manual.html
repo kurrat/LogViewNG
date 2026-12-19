@@ -182,7 +182,9 @@ LogView.exe --now</pre>
   toggle is off</b>. It's the surgical version of condense: silence just the one pattern that is
   drowning the log. The same command is available on rows of the
   <a href="#analytics">Top messages</a> tab, where muted templates read dimmed. Mutes are
-  session-scoped — they reset when a new file is loaded.</p>
+  <b>remembered</b> by the message's template text, so they apply again after a reload, to other
+  logs that carry the same message, and after a restart. Unmute with the same right-click, or
+  clear them all with <b>⋯ → Forget muted templates</b>.</p>
 
   <h3>Working with folds</h3>
   <ul class="tight">
@@ -238,13 +240,18 @@ LogView.exe --now</pre>
   <p>When one search term isn't enough, the <b>Advanced search</b> toolbar button opens a builder
   band under the toolbar. Each row is one condition:</p>
   <ul class="tight">
-    <li>an <b>operator chip</b> — <i>contains</i>, <i>regex</i> or <i>glob</i>,</li>
+    <li>an <b>operator chip</b> — <i>contains</i>, <i>regex</i> or <i>glob</i> on the message text,
+      or <i>thread</i> / <i>tag</i> on the line's thread name or tags (a comma-separated list of
+      names, <code>*</code>/<code>?</code> allowed: <code>8180, 5380</code>, <code>GIO*</code>,
+      <code>ERROR, EXCEPTION</code>),</li>
     <li>a <b>NOT</b> chip to negate the condition,</li>
     <li>the <b>text</b>, and an <b>Aa</b> match-case chip per row.</li>
   </ul>
   <p>Rows combine as <b>match ALL conditions</b> (AND) or <b>match ANY condition</b> (OR) — the
   mode chip at the top left switches between them. <b>＋ Add condition</b> appends rows; the ✕ at
-  a row's right removes it.</p>
+  a row's right removes it. Thread and tag rows let one query say what otherwise takes the filter
+  panel too — e.g. <i>tag ERROR</i> AND <i>NOT thread 8180</i> AND <i>contains timeout</i>.
+  <b>Find in files</b> scans raw text without parsed threads or tags, so it skips those rows.</p>
 
   <figure>
     <img src="images/query-builder.png" alt="Query builder">
@@ -500,6 +507,12 @@ LogView.exe --now</pre>
   <b>severity strip</b> under the axis mirrors the minimap: amber = warnings, red = errors in that
   bucket. <b>Hover</b> for exact per-source counts (plus warning/error counts); <b>click</b> to jump
   the canvas to that moment.</p>
+  <p>The <b>heatmap</b> chip switches the tab to a <b>time-of-day grid</b>: one row per calendar day,
+  24 hour columns, each cell shaded by its line count (the <code>log/lin</code> chip applies here
+  too) with a red or amber foot when the hour holds errors or warnings. Runs longer than a month
+  fold into seven weekday rows (all weeks summed), which shows daily and weekly rhythms. Hover a
+  cell for its counts; click it to jump to the first line of that hour. The chosen view is
+  remembered.</p>
   <figure>
     <img src="images/hero-dark.png" alt="Log activity chart (dark)">
     <figcaption>The activity chart (dark theme): rate over time with severity ticks on the baseline.</figcaption>
@@ -792,6 +805,8 @@ LogView.exe --now</pre>
     <tr><td><code>AutoLoadNow</code></td><td>Auto-load latest logs at startup (on/off)</td></tr>
     <tr><td><code>SearchFavourites</code></td><td>Your saved search terms</td></tr>
     <tr><td><code>QueryPresets</code></td><td>Named advanced-search queries</td></tr>
+    <tr><td><code>MutedTemplates</code></td><td>Muted message templates (by template text)</td></tr>
+    <tr><td><code>ActivityHeatmap</code></td><td>Log Activity tab shows the heatmap instead of the chart</td></tr>
     <tr><td><code>ExtractFields</code> / <code>ExtractPresets</code></td><td>Current extraction fields &amp; named field sets</td></tr>
     <tr><td><code>ResultsHeight</code> / <code>ResultsWidth</code></td><td>Results-panel size when docked bottom / right</td></tr>
     <tr><td><code>ResultsDockRight</code> / <code>ResultsCollapsed</code></td><td>Results-panel dock side &amp; collapsed state</td></tr>

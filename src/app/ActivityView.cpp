@@ -47,6 +47,15 @@ std::wstring FmtKey(uint64_t k, bool withDate, bool withSecs) {
     return b;
 }
 
+// Linear blend of two theme colors (t = 0 -> a, 1 -> b).
+Color Mix(const Color& a, const Color& b, double t) {
+    t = std::clamp(t, 0.0, 1.0);
+    auto ch = [&](uint8_t x, uint8_t y) { return (uint8_t)std::lround(x + (y - x) * t); };
+    return Color(ch(a.r, b.r), ch(a.g, b.g), ch(a.b, b.b));
+}
+
+const wchar_t* kWeekday[7] = {L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat", L"Sun"};
+
 std::wstring FmtDur(uint64_t ms) {
     if (ms >= 3600000 && ms % 3600000 == 0) return std::to_wstring(ms / 3600000) + L" h";
     if (ms >= 60000 && ms % 60000 == 0) return std::to_wstring(ms / 60000) + L" min";
@@ -110,6 +119,26 @@ void ActivityView::setData(std::vector<Series> series, uint64_t firstKey, uint64
         for (uint32_t c : s.counts) maxCount_ = std::max(maxCount_, c);
     }
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void ActivityView::setHeatmap(HeatmapData h) {
+    heat_ = std::move(h);
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void ActivityView::setHeatmapMode(bool on) {
+    heatMode_ = on;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+int ActivityView::HeatCellAt(POINT p) const {
+    if (!heatMode_ || heat_.rows == 0 || heatRowH_ <= 0 || heatCellW_ <= 0 ||
+        !PtInRect(&heatGrid_, p))
+        return -1;
+    int col = (int)((p.x - heatGrid_.left) / heatCellW_);
+    int row = (p.y - heatGrid_.top) / heatRowH_;
+    if (col < 0 || col >= 24 || row < 0 || row >= (int)heat_.rows) return -1;
+    return row * 24 + col;
 }
 
 uint64_t ActivityView::KeyAtX(int x) const {
@@ -178,6 +207,18 @@ LRESULT ActivityView::WndProc(UINT msg, WPARAM w, LPARAM l) {
                 InvalidateRect(hwnd_, nullptr, FALSE);
                 return 0;
             }
+            if (PtInRect(&modeBtn_, p)) {
+                heatMode_ = !heatMode_;
+                InvalidateRect(hwnd_, nullptr, FALSE);
+                if (onModeChanged) onModeChanged(heatMode_);
+                return 0;
+            }
+            if (heatMode_) {
+                int c = HeatCellAt(p);
+                if (c >= 0 && heat_.firstKey[(size_t)c] && onJumpToTime)
+                    onJumpToTime(heat_.firstKey[(size_t)c]);
+                return 0;
+            }
             if (maxCount_ && onJumpToTime && PtInRect(&plot_, p)) onJumpToTime(KeyAtX(p.x));
             return 0;
         }
@@ -185,7 +226,10 @@ LRESULT ActivityView::WndProc(UINT msg, WPARAM w, LPARAM l) {
             POINT p;
             GetCursorPos(&p);
             ScreenToClient(hwnd_, &p);
-            if (PtInRect(&scaleBtn_, p) || (maxCount_ && PtInRect(&plot_, p))) {
+            int hc = HeatCellAt(p);
+            bool hot = heatMode_ ? (hc >= 0 && heat_.firstKey[(size_t)hc] != 0)
+                                 : (maxCount_ && PtInRect(&plot_, p));
+            if (PtInRect(&scaleBtn_, p) || PtInRect(&modeBtn_, p) || hot) {
                 SetCursor(LoadCursor(nullptr, IDC_HAND));
                 return TRUE;
             }
@@ -204,7 +248,13 @@ void ActivityView::Paint(HDC hdc, const RECT& rc) {
     SetBkMode(hdc, TRANSPARENT);
     HGDIOBJ of = SelectObject(hdc, font_);
     plot_ = RECT{0, 0, 0, 0};
-    scaleBtn_ = RECT{0, 0, 0, 0};
+    heatGrid_ = RECT{0, 0, 0, 0};
+    DrawChips(hdc, rc);
+    if (heatMode_) {
+        PaintHeatmap(hdc, rc);
+        SelectObject(hdc, of);
+        return;
+    }
 
     if (series_.empty() || buckets_ == 0 || maxCount_ == 0) {
         SetTextColor(hdc, CR(theme_.faint));
@@ -259,19 +309,6 @@ void ActivityView::Paint(HDC hdc, const RECT& rc) {
     plot_ = plot;
     int plotW = plot.right - plot.left, plotH = plot.bottom - plot.top;
 
-    // lin/log toggle chip at the legend row's right edge (accent = log active).
-    {
-        const wchar_t* lbl = logScale_ ? L"log" : L"lin";
-        SIZE sz{};
-        GetTextExtentPoint32W(hdc, lbl, 3, &sz);
-        scaleBtn_ = RECT{plot.right - sz.cx - 2 * S(7), S(2), plot.right, S(2) + S(17)};
-        draw::FrameRound(hdc, scaleBtn_, S(6),
-                         CR(logScale_ ? theme_.accent : theme_.borderStrong), 1);
-        SetTextColor(hdc, CR(logScale_ ? theme_.accent : theme_.muted));
-        RECT tr = scaleBtn_;
-        DrawTextW(hdc, lbl, -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    }
-
     // Legend: swatch + source name per series (identity also lives in the
     // SOURCES panel, whose swatches use the same hues).
     {
@@ -280,7 +317,7 @@ void ActivityView::Paint(HDC hdc, const RECT& rc) {
             SIZE ts{};
             GetTextExtentPoint32W(hdc, s.name.c_str(), (int)s.name.size(), &ts);
             int w = S(10) + S(5) + ts.cx + S(14);
-            if (x + w > scaleBtn_.left - S(8)) break;
+            if (x + w > modeBtn_.left - S(8)) break;
             RECT sw{x, y + S(3), x + S(10), y + S(13)};
             HBRUSH b = CreateSolidBrush(CR(s.color));
             FillRect(hdc, &sw, b);
@@ -470,6 +507,234 @@ void ActivityView::DrawHover(HDC hdc, const RECT& rc, const RECT& plot, double /
         RECT lr{bx + pad + S(14), y, bx + boxW - pad, y + rowH};
         DrawTextW(hdc, lines[i].c_str(), -1, &lr,
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        y += rowH;
+    }
+}
+
+// Legend-row chips at the right edge: [heatmap] [lin|log]. The heatmap chip
+// accents while the grid shows, the scale chip while the log scale is active
+// (it shades the heatmap cells too).
+void ActivityView::DrawChips(HDC hdc, const RECT& rc) {
+    auto chip = [&](const wchar_t* lbl, int right, bool on) {
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, lbl, (int)wcslen(lbl), &sz);
+        RECT r{right - sz.cx - 2 * S(7), S(2), right, S(2) + S(17)};
+        draw::FrameRound(hdc, r, S(6), CR(on ? theme_.accent : theme_.borderStrong), 1);
+        SetTextColor(hdc, CR(on ? theme_.accent : theme_.muted));
+        RECT tr = r;
+        DrawTextW(hdc, lbl, -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        return r;
+    };
+    scaleBtn_ = chip(logScale_ ? L"log" : L"lin", rc.right - S(12), logScale_);
+    modeBtn_ = chip(L"heatmap", scaleBtn_.left - S(6), heatMode_);
+}
+
+// Lines per (day, hour): one row per calendar day (or weekday on long spans),
+// 24 hour columns, cell shade = line count (log or linear, like the chart's
+// y axis), a red/amber foot on cells holding errors/warnings.
+void ActivityView::PaintHeatmap(HDC hdc, const RECT& rc) {
+    if (heat_.rows == 0 || heat_.maxCount == 0) {
+        SetTextColor(hdc, CR(theme_.faint));
+        RECT r = rc;
+        DrawTextW(hdc, L"No timestamped lines to chart", -1, &r,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        return;
+    }
+    auto rowLabel = [&](size_t r) -> std::wstring {
+        std::wstring wd = kWeekday[heat_.rowWeekday[r] % 7];
+        if (heat_.byWeekday) return wd;
+        TsParts p = UnpackTsKey(heat_.rowKey[r]);
+        wchar_t b[24];
+        swprintf(b, 24, L"%ls %02llu-%02llu", wd.c_str(), p.M, p.D);
+        return b;
+    };
+
+    // Title + shade ramp on the legend row (left of the chips).
+    int x = S(12);
+    {
+        std::wstring title = heat_.byWeekday ? L"Lines per hour \x00B7 by weekday, all weeks summed"
+                                             : L"Lines per hour";
+        SIZE ts{};
+        GetTextExtentPoint32W(hdc, title.c_str(), (int)title.size(), &ts);
+        SetTextColor(hdc, CR(theme_.muted));
+        RECT tr{x, S(3), modeBtn_.left - S(8), S(3) + S(16)};
+        DrawTextW(hdc, title.c_str(), -1, &tr, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+        int rx = x + ts.cx + S(16);
+        const wchar_t* lo = L"fewer";
+        const wchar_t* hi = L"more";
+        SIZE lz{}, hz{};
+        GetTextExtentPoint32W(hdc, lo, 5, &lz);
+        GetTextExtentPoint32W(hdc, hi, 4, &hz);
+        int need = lz.cx + S(6) + 5 * S(12) + S(6) + hz.cx;
+        if (rx + need < modeBtn_.left - S(8)) {
+            SetTextColor(hdc, CR(theme_.faint));
+            RECT lr{rx, S(3), rx + lz.cx, S(19)};
+            DrawTextW(hdc, lo, -1, &lr, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+            rx += lz.cx + S(6);
+            for (int i = 0; i < 5; ++i) {
+                RECT sw{rx, S(5), rx + S(10), S(15)};
+                HBRUSH b = CreateSolidBrush(CR(Mix(theme_.chromeSoft, theme_.accent, 0.15 + 0.85 * i / 4.0)));
+                FillRect(hdc, &sw, b);
+                DeleteObject(b);
+                rx += S(12);
+            }
+            rx += S(6) - S(2);
+            RECT hr{rx, S(3), rx + hz.cx, S(19)};
+            DrawTextW(hdc, hi, -1, &hr, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+        }
+    }
+
+    // Row-label column width.
+    int labW = 0;
+    for (size_t r = 0; r < heat_.rows; ++r) {
+        std::wstring l = rowLabel(r);
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, l.c_str(), (int)l.size(), &sz);
+        labW = std::max(labW, (int)sz.cx);
+    }
+    int left = S(12) + labW + S(8);
+    int top = S(20) + S(6);
+    int right = rc.right - S(12);
+    int bottom = rc.bottom - S(20);
+    if (right - left < 24 * 2 || bottom - top < (int)heat_.rows) return;
+    heatCellW_ = (double)(right - left) / 24.0;
+    heatRowH_ = std::min((bottom - top) / (int)heat_.rows, S(26));
+    if (heatRowH_ < 1) return;
+    heatGrid_ = RECT{left, top, right, top + heatRowH_ * (int)heat_.rows};
+
+    double logDen = std::log10(1.0 + (double)heat_.maxCount);
+    auto frac = [&](uint32_t c) {
+        return logScale_ ? std::log10(1.0 + (double)c) / logDen : (double)c / heat_.maxCount;
+    };
+    bool gap = heatCellW_ >= S(8) && heatRowH_ >= S(6);  // 1 px gutter between cells
+    for (size_t r = 0; r < heat_.rows; ++r) {
+        for (int h = 0; h < 24; ++h) {
+            size_t c = r * 24 + (size_t)h;
+            RECT cr{left + (int)std::lround(h * heatCellW_), top + (int)r * heatRowH_,
+                    left + (int)std::lround((h + 1) * heatCellW_), top + ((int)r + 1) * heatRowH_};
+            if (gap) { cr.right -= 1; cr.bottom -= 1; }
+            uint32_t n = heat_.count[c];
+            Color fill = n ? Mix(theme_.chromeSoft, theme_.accent, 0.15 + 0.85 * frac(n))
+                           : theme_.chromeSoft;
+            HBRUSH b = CreateSolidBrush(CR(fill));
+            FillRect(hdc, &cr, b);
+            DeleteObject(b);
+            if (heat_.err[c] || heat_.warn[c]) {  // severity foot (minimap colors)
+                int fh = std::max(2, (int)(cr.bottom - cr.top) / 5);
+                RECT fr{cr.left, cr.bottom - fh, cr.right, cr.bottom};
+                HBRUSH sb = CreateSolidBrush(CR(heat_.err[c] ? kSevErrorColor : kSevWarnColor));
+                FillRect(hdc, &fr, sb);
+                DeleteObject(sb);
+            }
+        }
+    }
+
+    // Row labels: thin out when rows are shorter than the text.
+    TEXTMETRICW tm{};
+    GetTextMetricsW(hdc, &tm);
+    int every = std::max(1, (int)((tm.tmHeight + heatRowH_ - 1) / heatRowH_));
+    SetTextColor(hdc, CR(theme_.muted));
+    for (size_t r = 0; r < heat_.rows; r += (size_t)every) {
+        std::wstring l = rowLabel(r);
+        int cy = top + (int)r * heatRowH_ + heatRowH_ / 2;
+        RECT lr{S(12), cy - S(8), left - S(8), cy + S(8)};
+        DrawTextW(hdc, l.c_str(), -1, &lr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    }
+
+    // Hour labels under the grid, every 1/2/3/6 h so they never touch.
+    int step = 1;
+    for (int s : {1, 2, 3, 6}) {
+        step = s;
+        if (heatCellW_ * s >= S(26)) break;
+    }
+    SetTextColor(hdc, CR(theme_.faint));
+    for (int h = 0; h < 24; h += step) {
+        int cx = left + (int)std::lround((h + 0.5) * heatCellW_);
+        wchar_t b[4];
+        swprintf(b, 4, L"%02d", h);
+        RECT lr{cx - S(20), heatGrid_.bottom + S(3), cx + S(20), rc.bottom};
+        DrawTextW(hdc, b, -1, &lr, DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+    }
+
+    if (hover_) {
+        int c = HeatCellAt(hoverPt_);
+        if (c >= 0) DrawHeatHover(hdc, rc, c);
+    }
+}
+
+// Hover readout for one heatmap cell: day + hour range, line count, and the
+// cell's error/warning counts; the cell itself gets an outline.
+void ActivityView::DrawHeatHover(HDC hdc, const RECT& rc, int cell) {
+    size_t r = (size_t)cell / 24;
+    int h = cell % 24;
+    RECT cr{heatGrid_.left + (int)std::lround(h * heatCellW_), heatGrid_.top + (int)r * heatRowH_,
+            heatGrid_.left + (int)std::lround((h + 1) * heatCellW_), heatGrid_.top + ((int)r + 1) * heatRowH_};
+    HBRUSH fb = CreateSolidBrush(CR(theme_.chromeText));
+    FrameRect(hdc, &cr, fb);
+    DeleteObject(fb);
+
+    wchar_t b[64];
+    std::wstring day;
+    if (heat_.byWeekday) {
+        day = std::wstring(kWeekday[heat_.rowWeekday[r] % 7]) + L" (all weeks)";
+    } else {
+        TsParts p = UnpackTsKey(heat_.rowKey[r]);
+        swprintf(b, 64, L"%ls %04llu-%02llu-%02llu", kWeekday[heat_.rowWeekday[r] % 7], p.Y, p.M, p.D);
+        day = b;
+    }
+    swprintf(b, 64, L"  \x00B7  %02d:00\x2013%02d:00", h, (h + 1) % 24);
+    std::wstring title = day + b;
+    uint32_t n = heat_.count[(size_t)cell], ne = heat_.err[(size_t)cell], nw = heat_.warn[(size_t)cell];
+    std::vector<std::wstring> lines{draw::Grouped(n) + (n == 1 ? L" line" : L" lines")};
+    std::vector<Color> dots{Mix(theme_.chromeSoft, theme_.accent, 0.85)};
+    if (ne || nw) {
+        std::wstring t;
+        if (ne) t = draw::Grouped(ne) + (ne == 1 ? L" error" : L" errors");
+        if (nw) {
+            if (!t.empty()) t += L"  \x00B7  ";
+            t += draw::Grouped(nw) + (nw == 1 ? L" warning" : L" warnings");
+        }
+        lines.push_back(std::move(t));
+        dots.push_back(ne ? kSevErrorColor : kSevWarnColor);
+    }
+    if (n) {
+        lines.push_back(L"click to jump to the first line");
+        dots.push_back(Color());
+    }
+
+    int rowH = S(16), pad = S(8);
+    SIZE ts{};
+    GetTextExtentPoint32W(hdc, title.c_str(), (int)title.size(), &ts);
+    int w = ts.cx;
+    for (const std::wstring& t : lines) {
+        GetTextExtentPoint32W(hdc, t.c_str(), (int)t.size(), &ts);
+        w = std::max(w, S(14) + (int)ts.cx);
+    }
+    int boxW = w + 2 * pad;
+    int boxH = (1 + (int)lines.size()) * rowH + 2 * S(6);
+    int bx = cr.right + S(10);
+    if (bx + boxW > rc.right - S(4)) bx = cr.left - S(10) - boxW;
+    bx = std::max(bx, (int)S(4));
+    int by = std::clamp((int)cr.top - boxH / 2, 0, std::max(0, (int)rc.bottom - boxH));
+
+    RECT box{bx, by, bx + boxW, by + boxH};
+    draw::FillRound(hdc, box, S(6), CR(theme_.chromeSoft));
+    draw::FrameRound(hdc, box, S(6), CR(theme_.borderStrong), 1);
+    int y = by + S(6);
+    SetTextColor(hdc, CR(theme_.muted));
+    RECT tr{bx + pad, y, bx + boxW - pad, y + rowH};
+    DrawTextW(hdc, title.c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    y += rowH;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (dots[i].set) {
+            RECT dot{bx + pad, y + S(4), bx + pad + S(8), y + S(12)};
+            HBRUSH db = CreateSolidBrush(CR(dots[i]));
+            FillRect(hdc, &dot, db);
+            DeleteObject(db);
+        }
+        SetTextColor(hdc, CR(dots[i].set ? theme_.chromeText : theme_.faint));
+        RECT lr{bx + pad + S(14), y, bx + boxW - pad, y + rowH};
+        DrawTextW(hdc, lines[i].c_str(), -1, &lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         y += rowH;
     }
 }

@@ -15,10 +15,26 @@ std::string upper(std::string_view s) {
     for (char& c : r) c = (char)std::toupper((unsigned char)c);
     return r;
 }
+
+std::string_view trim(std::string_view s) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.remove_suffix(1);
+    return s;
+}
+
+// Whole-string glob test (patMatch without openend must consume the name).
+bool globWhole(const std::string& name, const std::string& pat) {
+    try {
+        return patMatch(name.c_str(), pat.c_str()) != 0;
+    } catch (...) {
+        return false;  // malformed glob
+    }
+}
 }  // namespace
 
 void Searcher::setQuery(const std::string& text, SearchMode mode, bool cs) {
     advanced_ = false;
+    usesFields_ = false;
     conds_.clear();
     text_ = text;
     mode_ = mode;
@@ -46,6 +62,7 @@ void Searcher::setQuery(const std::string& text, SearchMode mode, bool cs) {
 void Searcher::setAdvanced(const QuerySpec& spec) {
     advanced_ = true;
     anyMode_ = spec.anyMode;
+    usesFields_ = false;
     conds_.clear();
     text_.clear();
     error_.clear();
@@ -73,6 +90,20 @@ void Searcher::setAdvanced(const QuerySpec& spec) {
             case QueryOp::Glob:
                 c.needle = q.caseSensitive ? q.text : upper(q.text);
                 break;
+            case QueryOp::Thread:
+            case QueryOp::Tag: {
+                std::string_view rest = q.text;
+                while (!rest.empty()) {
+                    size_t comma = rest.find(',');
+                    std::string_view a = trim(rest.substr(0, comma));
+                    if (!a.empty()) c.alts.push_back(q.caseSensitive ? std::string(a) : upper(a));
+                    if (comma == std::string_view::npos) break;
+                    rest.remove_prefix(comma + 1);
+                }
+                if (c.alts.empty()) continue;  // only commas/blanks typed
+                usesFields_ = true;
+                break;
+            }
         }
         conds_.push_back(std::move(c));
     }
@@ -109,21 +140,50 @@ bool Searcher::condMatches(const CompiledCond& c, std::string_view msg) const {
             }
             break;
         }
+        case QueryOp::Thread:
+        case QueryOp::Tag:
+            return false;  // field conditions go through fieldMatches
     }
     return c.negate ? !hit : hit;
 }
 
-bool Searcher::matches(std::string_view msg) const {
+bool Searcher::fieldMatches(const CompiledCond& c, const LineFields& f) const {
+    auto anyAlt = [&](std::string_view name) {
+        std::string n = c.cs ? std::string(name) : upper(name);
+        for (const std::string& a : c.alts)  // exact name first: names may hold [ ] ? *
+            if (n == a || globWhole(n, a)) return true;
+        return false;
+    };
+    bool hit = false;
+    if (c.op == QueryOp::Thread) {
+        hit = anyAlt(f.thread);
+    } else {  // Tag: any of the line's tags matches any alternative
+        std::string_view rest = f.tags;
+        while (!rest.empty() && !hit) {
+            size_t nl = rest.find('\n');
+            hit = anyAlt(rest.substr(0, nl));
+            if (nl == std::string_view::npos) break;
+            rest.remove_prefix(nl + 1);
+        }
+    }
+    return c.negate ? !hit : hit;
+}
+
+bool Searcher::matches(std::string_view msg, const LineFields* fields) const {
     if (!ok_) return false;
     if (advanced_) {
-        if (anyMode_) {
-            for (const CompiledCond& c : conds_)
-                if (condMatches(c, msg)) return true;
-            return false;
+        // Field conditions without fields (raw-text scans) are skipped; a query
+        // with nothing left to evaluate matches nothing.
+        bool evaluated = false;
+        for (const CompiledCond& c : conds_) {
+            bool field = IsFieldOp(c.op);
+            if (field && !fields) continue;
+            evaluated = true;
+            bool hit = field ? fieldMatches(c, *fields) : condMatches(c, msg);
+            if (anyMode_ && hit) return true;
+            if (!anyMode_ && !hit) return false;
         }
-        for (const CompiledCond& c : conds_)
-            if (!condMatches(c, msg)) return false;
-        return true;
+        return evaluated && !anyMode_;
     }
     if (mode_ == SearchMode::Regex) {
         try {
@@ -144,16 +204,35 @@ bool Searcher::matches(std::string_view msg) const {
     }
 }
 
+void Searcher::LineTagNames(const LogModel& model, const LogLine& line, std::string& out) {
+    out.clear();
+    auto [ids, cnt] = model.lineStyles(line);
+    const auto& styles = model.styleList();
+    for (uint16_t k = 0; k < cnt; ++k) {
+        if (ids[k] >= styles.size()) continue;
+        if (!out.empty()) out += '\n';
+        out += styles[ids[k]].name;
+    }
+}
+
+bool Searcher::matchesLine(const LogModel& model, const LogLine& line) const {
+    if (!usesFields_) return matches(model.msg(line));
+    thread_local std::string tags;  // reused: no allocation per line
+    LineTagNames(model, line, tags);
+    LineFields f{model.threadName(line.threadId), tags};
+    return matches(model.msg(line), &f);
+}
+
 int Searcher::findFrom(const LogModel& model, int startRow, bool forward) const {
     const auto& vis = model.visible();
     int n = (int)vis.size();
     if (!ok_ || n == 0) return -1;
     if (forward) {
         for (int r = std::max(0, startRow); r < n; ++r)
-            if (matches(model.msg(model.line(vis[r])))) return r;
+            if (matchesLine(model, model.line(vis[r]))) return r;
     } else {
         for (int r = std::min(startRow, n - 1); r >= 0; --r)
-            if (matches(model.msg(model.line(vis[r])))) return r;
+            if (matchesLine(model, model.line(vis[r]))) return r;
     }
     return -1;
 }
@@ -208,20 +287,27 @@ std::vector<uint32_t> Searcher::findAll(const LogModel& model) const {
     if (!ok_) return out;
     const auto& vis = model.visible();
     for (uint32_t r = 0; r < vis.size(); ++r)
-        if (matches(model.msg(model.line(vis[r]))))
+        if (matchesLine(model, model.line(vis[r])))
             out.push_back(r);
     return out;
 }
 
 std::vector<uint32_t> Searcher::findAllIn(const std::vector<std::string>& msgs,
-                                          const std::atomic<bool>& abort) const {
+                                          const std::atomic<bool>& abort,
+                                          const std::vector<std::string>* threads,
+                                          const std::vector<std::string>* tags) const {
     std::vector<uint32_t> out;
     if (!ok_) return out;
     for (uint32_t r = 0; r < msgs.size(); ++r) {
         // Checking every iteration is cheap (a relaxed atomic load) next to a
         // regex match, and keeps abort latency low even on huge scans.
         if (abort.load(std::memory_order_relaxed)) break;
-        if (matches(msgs[r])) out.push_back(r);
+        if (threads && tags && r < threads->size() && r < tags->size()) {
+            LineFields f{(*threads)[r], (*tags)[r]};
+            if (matches(msgs[r], &f)) out.push_back(r);
+        } else if (matches(msgs[r])) {
+            out.push_back(r);
+        }
     }
     return out;
 }

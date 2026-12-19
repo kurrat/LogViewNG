@@ -2,6 +2,7 @@
 //   lv_probe <logfile> [maxLinesToDump]
 // Not shipped with the GUI app; a Phase-2 verification harness.
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <filesystem>
@@ -52,6 +53,8 @@ int main(int argc, char** argv) {
             std::printf("unzip FAILED\n");
         }
     }
+    // One source, as the GUI interns it (activity/heatmap count checked sources).
+    model.setCurrentSource(model.internSource(argv[1]));
     const char* fmt = lv::ParseAuto(data, model);
     std::printf("format      : %s\n", fmt);
 
@@ -112,6 +115,49 @@ int main(int argc, char** argv) {
         std::printf("regex 'Profiler'=%zu  glob '*profiler*'=%zu  match=%s  badRegexOk=%s\n",
                     nRe, nGl, nRe == nGl ? "yes" : "NO",
                     bad.ok() ? "ok(unexpected)" : "rejected");
+    }
+
+    // Query field check: thread/tag conditions must agree with direct counts,
+    // NOT must complement, and the text filter must honor them.
+    if (!model.threads().empty() && model.lineCount()) {
+        const std::string thr = model.threads()[0].name;
+        size_t direct = 0, directTag = 0;
+        std::string tagName = model.styleList().empty() ? "" : model.styleList()[0].name;
+        for (uint32_t idx : model.visible()) {
+            const lv::LogLine& l = model.line(idx);
+            if (model.threadName(l.threadId) == thr) ++direct;
+            auto [ids, cnt] = model.lineStyles(l);
+            for (uint16_t k = 0; k < cnt; ++k)
+                if (model.styleList()[ids[k]].name == tagName) { ++directTag; break; }
+        }
+        auto run = [&](lv::QueryOp op, bool neg, const std::string& text) {
+            lv::QuerySpec q;
+            q.conds.push_back({op, neg, false, text});
+            lv::Searcher s;
+            s.setAdvanced(q);
+            return s.findAll(model).size();
+        };
+        size_t nThr = run(lv::QueryOp::Thread, false, " zz_nope , " + thr);  // list + blanks
+        size_t nNot = run(lv::QueryOp::Thread, true, thr);
+        size_t nTag = tagName.empty() ? 0 : run(lv::QueryOp::Tag, false, tagName);
+        // Field-only query without fields (find-in-files path) matches nothing.
+        lv::QuerySpec q;
+        q.conds.push_back({lv::QueryOp::Thread, false, false, thr});
+        lv::Searcher s;
+        s.setAdvanced(q);
+        bool rawNone = !s.matches(model.msg(model.line(model.visible()[0])));
+        model.setTextFilter([&](const lv::LogLine& l) { return s.matchesLine(model, l); });
+        model.applyFilter();
+        size_t filtered = model.visible().size();
+        model.setTextFilter(nullptr);
+        model.applyFilter();
+        bool ok = nThr == direct && nThr + nNot == model.visible().size() && nTag == directTag &&
+                  rawNone && filtered == direct;
+        std::printf("\n== query field check ==\n");
+        std::printf("thread[%s]=%zu (direct %zu)  NOT=%zu  tag[%s]=%zu (direct %zu)  "
+                    "filter=%zu  raw=%s  -> %s\n",
+                    thr.c_str(), nThr, direct, nNot, tagName.c_str(), nTag, directTag, filtered,
+                    rawNone ? "none" : "HIT", ok ? "OK" : "MISMATCH");
     }
 
     // Clipboard builders: tokenize a couple of styled lines and dump the
@@ -314,6 +360,79 @@ int main(int argc, char** argv) {
         std::printf("\n== bookmark round-trip ==\n");
         std::printf("json bytes=%zu  parsed=%s  fields=%s\n", js.size(), parsed ? "yes" : "NO",
                     ok ? "MATCH" : "MISMATCH");
+    }
+
+    // Heatmap: cell totals must equal the activity chart's (same scope), and
+    // every non-empty cell's jump key must lie in that cell's hour.
+    {
+        lv::ActivityData a = lv::ComputeActivity(model);
+        lv::HeatmapData h = lv::ComputeHeatmap(model);
+        uint64_t actTot = 0, heatTot = 0, heatErr = 0, actErr = 0;
+        for (const auto& s : a.counts)
+            for (uint32_t c : s) actTot += c;
+        for (uint32_t c : a.err) actErr += c;
+        bool keysOk = true;
+        for (size_t c = 0; c < h.count.size(); ++c) {
+            heatTot += h.count[c];
+            heatErr += h.err[c];
+            if (h.count[c] && lv::UnpackTsKey(h.firstKey[c]).h != c % 24) keysOk = false;
+        }
+        std::printf("\n== heatmap check ==\n");
+        std::printf("%zu %s x 24h  lines=%llu (activity %llu)  errors=%llu (activity %llu)  "
+                    "max/cell=%u  keys=%s  -> %s\n",
+                    h.rows, h.byWeekday ? "weekdays" : "days", (unsigned long long)heatTot,
+                    (unsigned long long)actTot, (unsigned long long)heatErr,
+                    (unsigned long long)actErr, h.maxCount, keysOk ? "ok" : "BAD",
+                    heatTot == actTot && heatErr == actErr && keysOk ? "OK" : "MISMATCH");
+    }
+
+    // Persisted mutes: a template remembered by text must re-find its cluster in
+    // a fresh mine of the same file (reload), and patterns taken from a
+    // half-mined file must still find their (meanwhile generalized) template in
+    // the full mine (mute during follow-tail, then reload).
+    {
+        lv::Drain full, again, half;
+        const size_t n = model.lineCount();
+        std::vector<int32_t> tplFull(n);
+        for (size_t i = 0; i < n; ++i) {
+            tplFull[i] = full.feed(model.msg(model.line(i)));
+            again.feed(model.msg(model.line(i)));
+            if (i < n / 2) half.feed(model.msg(model.line(i)));
+        }
+        size_t self = 0, selfMiss = 0, selfDup = 0;
+        for (size_t c = 0; c < full.clusters().size(); ++c) {
+            auto pat = lv::SplitTemplate(full.templateText((int32_t)c));
+            if (pat.empty()) continue;
+            ++self;
+            auto best = lv::BestPatternClusters(pat, again.clusters());
+            if (std::find(best.begin(), best.end(), (int32_t)c) == best.end()) ++selfMiss;
+            if (best.size() > 1) ++selfDup;  // Drain kept identical templates in two leaves
+        }
+        // Each half-mined cluster's pattern vs the full-mine cluster its first
+        // line ended up in.
+        std::vector<int32_t> firstLine(half.clusters().size(), -1);
+        {
+            lv::Drain h2;
+            for (size_t i = 0; i < n / 2; ++i) {
+                int32_t c = h2.feed(model.msg(model.line(i)));
+                if (firstLine[(size_t)c] < 0) firstLine[(size_t)c] = (int32_t)i;
+            }
+        }
+        size_t halfN = 0, halfMiss = 0, halfOver = 0;
+        for (size_t c = 0; c < half.clusters().size(); ++c) {
+            auto pat = lv::SplitTemplate(half.templateText((int32_t)c));
+            if (pat.empty() || firstLine[c] < 0) continue;
+            ++halfN;
+            int32_t target = tplFull[(size_t)firstLine[c]];
+            auto best = lv::BestPatternClusters(pat, full.clusters());
+            bool inBest = std::find(best.begin(), best.end(), target) != best.end();
+            if (!inBest) ++halfMiss;
+            if (best.size() > 1) ++halfOver;
+        }
+        std::printf("\n== persisted mute check ==\n");
+        std::printf("reload: %zu templates, %zu missed, %zu duplicate texts  half->full: %zu patterns, %zu missed, "
+                    "%zu mute >1 template  -> %s\n",
+                    self, selfMiss, selfDup, halfN, halfMiss, halfOver, selfMiss == 0 ? "OK" : "MISMATCH");
     }
 
     // Anomaly detectors (analysis/Anomaly.h): mine templates with Drain (same

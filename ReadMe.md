@@ -66,9 +66,12 @@ You can of course also search for simple strings.
 
 The **conditions button** next to the search box opens a builder band under the
 toolbar for queries with **several conditions**. Each row is one condition —
-an operator (*contains text* / *regex* / *glob*), an optional **NOT**, the text,
-and an **Aa** match-case chip — and the rows combine as **ALL** (AND) or **ANY**
-(OR), selectable at the top. The buttons in the band run the whole query as
+an operator (*contains text* / *regex* / *glob* on the message, or *thread* /
+*tag* on the line's thread name or tags — a comma-separated list of names, glob
+`*`/`?` allowed, e.g. `8180, 5380` or `ERROR, EXCEPTION`), an optional **NOT**,
+the text, and an **Aa** match-case chip — and the rows combine as **ALL** (AND)
+or **ANY** (OR), selectable at the top. Find in files has no parsed thread/tag,
+so it skips those rows. The buttons in the band run the whole query as
 **Find next**, **Find all**, **Find in files**, or **Filter view**. **Save
 preset…** stores the query under a name; **Presets ▾** recalls or deletes saved
 queries (kept in `HKCU\Software\LogViewNG`, `QueryPresets`). While the

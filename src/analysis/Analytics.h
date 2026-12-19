@@ -14,10 +14,10 @@
 #include <vector>
 
 #include "analysis/Anomaly.h"
+#include "model/Drain.h"
 
 namespace lv {
 
-class Drain;
 class LogModel;
 class Tokenizer;
 struct LogLine;
@@ -38,6 +38,23 @@ struct ActivityData {
 // The bucket width is the smallest wall-clock-dividing step that keeps the
 // bucket count under `maxBuckets`; lines without a plausible tsKey are skipped.
 ActivityData ComputeActivity(const LogModel& m, size_t maxBuckets = 1000);
+
+// ---- time-of-day heatmap: lines per (day, hour) -----------------------------------
+// Rows are the calendar days from the first to the last plausible timestamp
+// (empty days included, so idle days show as gaps). When that span exceeds
+// `maxDays`, rows fold to the 7 weekdays instead (Mon..Sun, all weeks summed),
+// which is the view that makes daily/weekly rhythms visible on long runs.
+// Same scope as ComputeActivity: checked sources, plausible tsKeys only.
+struct HeatmapData {
+    bool byWeekday = false;
+    size_t rows = 0;                 // cells = rows * 24, row-major
+    std::vector<uint64_t> rowKey;    // calendar: tsKey of the row's 00:00:00.000; weekday: 0..6 (Mon = 0)
+    std::vector<uint8_t> rowWeekday; // 0..6 (Mon = 0) for every row
+    std::vector<uint32_t> count, warn, err;  // per cell
+    std::vector<uint64_t> firstKey;  // earliest tsKey in the cell (jump target), 0 = empty
+    uint32_t maxCount = 0;
+};
+HeatmapData ComputeHeatmap(const LogModel& m, size_t maxDays = 31);
 
 // ---- tags: lines per named style ---------------------------------------------
 struct TagCounts {
@@ -68,6 +85,26 @@ struct RareSeverity { int32_t cluster = -1; uint32_t count = 0; uint32_t firstLi
 std::vector<RareSeverity> RareSeverityTemplates(const LogModel& m, const std::vector<int32_t>& lineTpl,
                                                 size_t clusterCount, uint8_t minSeverity,
                                                 uint32_t maxCount);
+
+// ---- persisted mutes -----------------------------------------------------------
+// Muted templates are remembered by their Drain template *text* (cluster ids
+// only live as long as one loaded set). A stored pattern and a cluster's
+// current template are compatible when they have the same token count, no
+// position where both are literal and differ, and at least one position where
+// both are literal and equal — so a pattern still finds its template after
+// Drain generalized a position to <*> (or before it has), but an all-wildcard
+// pattern can only match an identical template.
+std::vector<std::string> SplitTemplate(std::string_view text);  // on single spaces
+bool TemplateMatchesPattern(const std::vector<std::string>& pattern,
+                            const std::vector<std::string>& tpl);
+// How well a template fits a pattern: 0 = incompatible, else the number of
+// agreeing literal positions; an identical template scores above any partial fit.
+int TemplateMatchScore(const std::vector<std::string>& pattern, const std::vector<std::string>& tpl);
+// The clusters a remembered pattern should mute: those with the best non-zero
+// score (an exact template wins outright), so a pattern doesn't also catch
+// sibling templates that merely share a few literal words.
+std::vector<int32_t> BestPatternClusters(const std::vector<std::string>& pattern,
+                                         const std::vector<Drain::Cluster>& clusters);
 
 // ---- anomalies ---------------------------------------------------------------
 // Detector input over the model's visible set (chronological).

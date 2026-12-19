@@ -4,6 +4,10 @@
 // line rate (lines/s or lines/min depending on the bucket width). Hovering
 // shows a crosshair + per-source counts for the bucket under the cursor;
 // clicking asks the host to jump the main view to that time.
+//
+// A second view mode (the "heatmap" chip) shows lines per (day, hour) as a
+// shaded grid — calendar days for runs up to a month, weekdays beyond — with
+// the same warning/error marks and click-to-jump.
 #pragma once
 
 #include <windows.h>
@@ -13,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "analysis/Analytics.h"
 #include "parse/Style.h"
 #include "view/Theme.h"
 
@@ -43,7 +48,13 @@ class ActivityView {
     void setData(std::vector<Series> series, uint64_t firstKey, uint64_t bucketMs,
                  std::vector<uint32_t> warnCounts = {}, std::vector<uint32_t> errCounts = {});
 
+    // Heatmap mode data (ComputeHeatmap; empty rows clear it).
+    void setHeatmap(HeatmapData h);
+    bool heatmapMode() const { return heatMode_; }
+    void setHeatmapMode(bool on);
+
     std::function<void(uint64_t tsKey)> onJumpToTime;  // click inside the plot
+    std::function<void(bool heatmap)> onModeChanged;   // the heatmap chip was toggled
 
  private:
     static LRESULT CALLBACK WndProcThunk(HWND, UINT, WPARAM, LPARAM);
@@ -52,6 +63,10 @@ class ActivityView {
     void RebuildFont();
     void Paint(HDC hdc, const RECT& rc);
     void DrawHover(HDC hdc, const RECT& rc, const RECT& plot, double rateScale, bool perMin);
+    void DrawChips(HDC hdc, const RECT& rc);  // heatmap + lin/log chips, legend row right
+    void PaintHeatmap(HDC hdc, const RECT& rc);
+    void DrawHeatHover(HDC hdc, const RECT& rc, int cell);
+    int HeatCellAt(POINT p) const;  // cell index under p, -1 = none
     uint64_t spanMs() const { return (uint64_t)buckets_ * bucketMs_; }
     uint64_t KeyAtX(int x) const;  // plot x -> tsKey (clamped to the data span)
 
@@ -74,6 +89,13 @@ class ActivityView {
 
     RECT plot_{};      // data area of the last paint (mouse hit-testing)
     RECT scaleBtn_{};  // lin/log toggle chip (legend row, right edge)
+    RECT modeBtn_{};   // chart/heatmap toggle chip (left of the lin/log chip)
+
+    HeatmapData heat_;
+    bool heatMode_ = false;
+    RECT heatGrid_{};          // cell area of the last heatmap paint
+    double heatCellW_ = 0;     // px per hour column
+    int heatRowH_ = 0;         // px per row
     bool hover_ = false;
     POINT hoverPt_{};
     bool tracking_ = false;

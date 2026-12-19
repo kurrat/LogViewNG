@@ -384,6 +384,40 @@ json Activity(LoadedLog& L, size_t maxBuckets) {
         o["typicalPerBucket"] = med;
         if (!bj.empty()) o["bursts"] = std::move(bj);
     }
+    // Multi-day runs: lines per (day, hour) — the GUI's heatmap view — so daily
+    // rhythms and idle nights show without paging through buckets.
+    HeatmapData h = ComputeHeatmap(L.model);
+    if (h.rows >= 2) {
+        static const char* kWd[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        json hm = json::object();
+        hm["rowsAre"] = h.byWeekday ? "weekdays (all weeks summed)" : "days";
+        json rows = json::array();
+        for (size_t r = 0; r < h.rows; ++r) {
+            json row = json::array();
+            std::string label = kWd[h.rowWeekday[r] % 7];
+            if (!h.byWeekday) {
+                TsParts p = UnpackTsKey(h.rowKey[r]);
+                char b[16];
+                std::snprintf(b, sizeof(b), " %04llu-%02llu-%02llu", (unsigned long long)p.Y,
+                              (unsigned long long)p.M, (unsigned long long)p.D);
+                label += b;
+            }
+            row.push_back(label);
+            json hours = json::array();
+            uint32_t errs = 0;
+            for (size_t k = 0; k < 24; ++k) {
+                hours.push_back(h.count[r * 24 + k]);
+                errs += h.err[r * 24 + k];
+            }
+            row.push_back(std::move(hours));
+            row.push_back(errs);
+            rows.push_back(std::move(row));
+        }
+        hm["columns"] = json::array();
+        for (const char* c : {"day", "linesPerHour00to23", "errors"}) hm["columns"].push_back(c);
+        hm["rows"] = std::move(rows);
+        o["byDayHour"] = std::move(hm);
+    }
     return o;
 }
 

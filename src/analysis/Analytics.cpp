@@ -1,12 +1,14 @@
 #include "analysis/Analytics.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 
 #include "model/Drain.h"
 #include "model/LogModel.h"
 #include "model/Severity.h"
+#include "model/Signature.h"
 #include "model/TimeKey.h"
 #include "parse/Tokenizer.h"
 
@@ -71,6 +73,85 @@ ActivityData ComputeActivity(const LogModel& m, size_t maxBuckets) {
         else if (sv == 1) a.warn[b]++;
     }
     return a;
+}
+
+namespace {
+// Days since 1970-01-01 for a proleptic Gregorian date (H. Hinnant's algorithm).
+int64_t DaysFromCivil(int64_t y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int64_t)doe - 719468;
+}
+void CivilFromDays(int64_t z, int64_t& y, unsigned& m, unsigned& d) {
+    z += 719468;
+    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = (unsigned)(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    y = (int64_t)yoe + era * 400;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    d = doy - (153 * mp + 2) / 5 + 1;
+    m = mp < 10 ? mp + 3 : mp - 9;
+    y += m <= 2;
+}
+uint8_t WeekdayMon0(int64_t days) { return (uint8_t)(((days % 7) + 7 + 3) % 7); }  // 1970-01-01 = Thu
+}  // namespace
+
+HeatmapData ComputeHeatmap(const LogModel& m, size_t maxDays) {
+    HeatmapData h;
+    const auto& srcs = m.sources();
+    auto srcOn = [&](uint32_t id) { return id < srcs.size() && srcs[id].visible; };
+    auto dayOf = [](uint64_t k) {
+        TsParts p = UnpackTsKey(k);
+        return DaysFromCivil((int64_t)p.Y, (unsigned)p.M, (unsigned)p.D);
+    };
+    const size_t n = m.lineCount();
+    int64_t lo = INT64_MAX, hi = INT64_MIN;
+    for (size_t i = 0; i < n; ++i) {
+        const LogLine& l = m.line(i);
+        if (!l.tsKey || !PlausibleTsKey(l.tsKey) || !srcOn(l.srcFileId)) continue;
+        int64_t d = dayOf(l.tsKey);
+        lo = std::min(lo, d);
+        hi = std::max(hi, d);
+    }
+    if (lo > hi) return h;
+    h.byWeekday = (uint64_t)(hi - lo + 1) > (maxDays ? maxDays : 31);
+    h.rows = h.byWeekday ? 7 : (size_t)(hi - lo + 1);
+    for (size_t r = 0; r < h.rows; ++r) {
+        if (h.byWeekday) {
+            h.rowKey.push_back(r);
+            h.rowWeekday.push_back((uint8_t)r);
+        } else {
+            int64_t y;
+            unsigned mo, d;
+            CivilFromDays(lo + (int64_t)r, y, mo, d);
+            h.rowKey.push_back(PackTsKey((uint64_t)y, mo, d, 0, 0, 0, 0));
+            h.rowWeekday.push_back(WeekdayMon0(lo + (int64_t)r));
+        }
+    }
+    const size_t cells = h.rows * 24;
+    h.count.assign(cells, 0);
+    h.warn.assign(cells, 0);
+    h.err.assign(cells, 0);
+    h.firstKey.assign(cells, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const LogLine& l = m.line(i);
+        if (!l.tsKey || !PlausibleTsKey(l.tsKey) || !srcOn(l.srcFileId)) continue;
+        int64_t d = dayOf(l.tsKey);
+        size_t row = h.byWeekday ? WeekdayMon0(d) : (size_t)(d - lo);
+        size_t c = row * 24 + (size_t)UnpackTsKey(l.tsKey).h;
+        if (c >= cells) continue;
+        h.count[c]++;
+        if (!h.firstKey[c] || l.tsKey < h.firstKey[c]) h.firstKey[c] = l.tsKey;
+        uint8_t sv = LineSeverity(m, l);
+        if (sv == 2) h.err[c]++;
+        else if (sv == 1) h.warn[c]++;
+    }
+    for (uint32_t c : h.count) h.maxCount = std::max(h.maxCount, c);
+    return h;
 }
 
 TagCounts CountTags(const LogModel& m) {
@@ -154,6 +235,48 @@ std::vector<RareSeverity> RareSeverityTemplates(const LogModel& m, const std::ve
     for (uint32_t c : order)
         if (acc[c].count <= maxCount) out.push_back(acc[c]);
     return out;
+}
+
+std::vector<std::string> SplitTemplate(std::string_view text) {
+    std::vector<std::string> out;
+    size_t i = 0;
+    while (i < text.size()) {
+        size_t sp = text.find(' ', i);
+        if (sp == std::string_view::npos) sp = text.size();
+        if (sp > i) out.emplace_back(text.substr(i, sp - i));
+        i = sp + 1;
+    }
+    return out;
+}
+
+int TemplateMatchScore(const std::vector<std::string>& pattern, const std::vector<std::string>& tpl) {
+    if (pattern.size() != tpl.size()) return 0;
+    if (pattern == tpl) return (int)pattern.size() + 1;  // identical: beats any partial fit
+    int agree = 0;
+    for (size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern[i] == kSigWildcard || tpl[i] == kSigWildcard) continue;
+        if (pattern[i] != tpl[i]) return 0;
+        ++agree;
+    }
+    return agree;  // 0 also for an all-wildcard pattern vs a different template
+}
+
+bool TemplateMatchesPattern(const std::vector<std::string>& pattern,
+                            const std::vector<std::string>& tpl) {
+    return TemplateMatchScore(pattern, tpl) > 0;
+}
+
+std::vector<int32_t> BestPatternClusters(const std::vector<std::string>& pattern,
+                                         const std::vector<Drain::Cluster>& clusters) {
+    std::vector<int32_t> best;
+    int bestScore = 0;
+    for (size_t c = 0; c < clusters.size(); ++c) {
+        int s = TemplateMatchScore(pattern, clusters[c].tokens);
+        if (s <= 0 || s < bestScore) continue;
+        if (s > bestScore) { best.clear(); bestScore = s; }
+        best.push_back((int32_t)c);
+    }
+    return best;
 }
 
 AnomalyInput BuildAnomalyInput(const LogModel& m, const std::vector<int32_t>& lineTpl,

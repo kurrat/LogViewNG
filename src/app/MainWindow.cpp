@@ -85,6 +85,7 @@ enum MenuId : int {
     ID_SAVEWINPOS_TOGGLE = 1041,
     ID_HELP_ABOUT = 1042,
     ID_HELP_MANUAL = 1043,
+    ID_MUTES_FORGET = 1044,
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -706,6 +707,18 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
             lastMatchRow_ = target;
         }
     };
+    // Activity tab view mode (line chart / time-of-day heatmap) persists.
+    {
+        DWORD hm = 0, cb = sizeof(hm);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"ActivityHeatmap", RRF_RT_REG_DWORD, nullptr,
+                         &hm, &cb) == ERROR_SUCCESS)
+            results_->activity()->setHeatmapMode(hm != 0);
+    }
+    results_->activity()->onModeChanged = [this](bool on) {
+        DWORD v = on ? 1 : 0;
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"ActivityHeatmap", REG_DWORD, &v, sizeof(v));
+        RebuildActivity();  // the hidden mode's data is only computed on demand
+    };
 
     // Canvas provider for the extraction columns (values cached per line/field).
     view_->extractValue = [this](uint32_t lineIdx, size_t f) { return ExtractCell(lineIdx, f); };
@@ -1237,6 +1250,7 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         case ID_HELP_ABOUT:
             if (about_) about_->Show();
             return;
+        case ID_MUTES_FORGET: ForgetMutedTemplates(); return;
         case ID_HELP_MANUAL:
             ShellExecuteW(nullptr, L"open", L"http://www.kurrat.ch/logview/manual.html",
                           nullptr, nullptr, SW_SHOWNORMAL);
@@ -1380,6 +1394,8 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
                 L"Compact columns (thread + time only)");
     AppendMenuW(m, MF_STRING | (saveWinPos_ ? MF_CHECKED : MF_UNCHECKED), ID_SAVEWINPOS_TOGGLE,
                 L"Remember window position");
+    AppendMenuW(m, MF_STRING | (muteText_.empty() ? MF_GRAYED : MF_ENABLED), ID_MUTES_FORGET,
+                (L"Forget muted templates (" + std::to_wstring(muteText_.size()) + L")").c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_UNCHECKED : MF_CHECKED), ID_VIEW_LIGHT,
                 L"Light theme");
@@ -1528,7 +1544,8 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     if (results_) results_->clearLines();  // line matches belong to the old file
     drain_.clear();      // template ids (and thus mutes) belong to the old model too
     lineTpl_.clear();
-    mutedTpl_.clear();
+    mutedTpl_.clear();   // re-derived from the remembered patterns (ApplyPersistedMutes)
+    muteScanLines_ = 0;
     anomFindings_.clear();  // findings reference the old model's line ids/clusters
     if (view_) view_->MutesChanged(false);
     if (!keepFileList) {
@@ -1629,6 +1646,7 @@ void MainWindow::RefreshAfterModelChange() {
     }
     if (view_) view_->OnModelChanged();
     RebuildAnnotationIndex();  // source set changed -> re-resolve note line ids
+    ApplyPersistedMutes();     // remembered mutes find their templates in the new lines
     MarkAnalyticsChanged();
     if (status_) status_->setText(L"Ready");
     UpdateChromeCounts();
@@ -1667,6 +1685,10 @@ void MainWindow::MarkAnomaliesChanged() {
 void MainWindow::RebuildActivity() {
     if (!results_) return;
     activityDirty_ = false;
+    if (results_->activity()->heatmapMode()) {  // same scope, (day, hour) cells
+        results_->activity()->setHeatmap(ComputeHeatmap(model_));
+        return;
+    }
     ActivityData a = ComputeActivity(model_);
     if (!a.firstKey) {
         results_->activity()->setData({}, 0, 1000);
@@ -1777,15 +1799,32 @@ void MainWindow::RebuildTopList() {
 }
 
 // Fold (or unfold) every run of this template in the canvas — the "mute this
-// pattern" affordance. Session-scoped: cluster ids reset with the model, so
-// LoadFile clears the muted set too.
+// pattern" affordance. Cluster ids reset with the model, so the mute is also
+// remembered by template text (HKCU MutedTemplates) and reapplied to whatever
+// cluster carries that template after a reload, a merge or a restart.
 void MainWindow::ToggleMuteTemplate(int32_t cluster) {
-    if (cluster < 0) return;
+    if (cluster < 0 || (size_t)cluster >= drain_.clusters().size()) return;
     bool muted = mutedTpl_.count(cluster) != 0;
-    if (muted)
+    const std::vector<std::string>& tpl = drain_.clusters()[(size_t)cluster].tokens;
+    if (muted) {
         mutedTpl_.erase(cluster);
-    else
+        // Forget every remembered pattern that would re-mute this template.
+        for (size_t i = mutePats_.size(); i-- > 0;)
+            if (TemplateMatchesPattern(mutePats_[i], tpl)) {
+                mutePats_.erase(mutePats_.begin() + (ptrdiff_t)i);
+                muteText_.erase(muteText_.begin() + (ptrdiff_t)i);
+            }
+    } else {
         mutedTpl_.insert(cluster);
+        bool known = false;
+        for (const auto& p : mutePats_)
+            if (TemplateMatchesPattern(p, tpl)) { known = true; break; }
+        if (!known && !tpl.empty()) {  // (an empty template can't be stored in a MULTI_SZ)
+            mutePats_.push_back(tpl);
+            muteText_.push_back(draw::Widen(drain_.templateText(cluster)));
+        }
+    }
+    SaveMutePatterns();
     if (view_) view_->MutesChanged(!mutedTpl_.empty());
     if (results_ && !results_->collapsed() && results_->activeTab() == 8)
         RebuildTopList();  // re-dim the row's muted state
@@ -1793,8 +1832,41 @@ void MainWindow::ToggleMuteTemplate(int32_t cluster) {
         RebuildAnomalies();  // the Anomalies tab dims muted templates too
     if (status_)
         status_->setText(muted ? L"Template unmuted — its lines show normally again"
-                               : L"Template muted — its runs fold in the view "
-                                 L"(right-click to unmute)");
+                               : L"Template muted — its runs fold in the view, also after "
+                                 L"a reload (right-click to unmute)");
+}
+
+void MainWindow::SaveMutePatterns() { WriteMultiSz(L"MutedTemplates", muteText_); }
+
+// Mute the cluster(s) each remembered pattern fits best (BestPatternClusters).
+// Runs after loads, merges and tail growth; Drain generalizes templates as
+// lines arrive, so the patterns are re-checked whenever the miner saw new
+// lines. Mutes found here are sticky for the session.
+void MainWindow::ApplyPersistedMutes() {
+    if (mutePats_.empty()) return;
+    EnsureTemplates();
+    if (lineTpl_.size() == muteScanLines_) return;  // no new lines since the last pass
+    muteScanLines_ = lineTpl_.size();
+    bool changed = false;
+    for (const auto& p : mutePats_)
+        for (int32_t c : BestPatternClusters(p, drain_.clusters()))
+            changed |= mutedTpl_.insert(c).second;
+    if (changed && view_) view_->MutesChanged(true);
+}
+
+// ⋯ menu: forget all remembered mutes and unfold everything muted now.
+void MainWindow::ForgetMutedTemplates() {
+    size_t n = muteText_.size();
+    muteText_.clear();
+    mutePats_.clear();
+    SaveMutePatterns();
+    mutedTpl_.clear();
+    if (view_) view_->MutesChanged(false);
+    MarkAnalyticsChanged();  // un-dim the Top messages / Anomalies rows
+    if (status_)
+        status_->setText(L"Forgot " + std::to_wstring(n) +
+                         (n == 1 ? L" muted template" : L" muted templates") +
+                         L" — all lines show normally");
 }
 
 // Right-click on a Top-messages row: list its lines or toggle its mute.
@@ -2040,6 +2112,10 @@ void MainWindow::LoadConfig() {
     } else {
         favourites_ = ReadMultiSz(L"SearchFavourites");
     }
+
+    // Muted message templates, remembered by text across loads and restarts.
+    muteText_ = ReadMultiSz(L"MutedTemplates");
+    for (const std::wstring& t : muteText_) mutePats_.push_back(SplitTemplate(ToUtf8(t)));
 }
 
 void MainWindow::SaveFavourites() { WriteMultiSz(L"SearchFavourites", favourites_); }
@@ -2498,7 +2574,8 @@ void MainWindow::ApplySearchFilter() {
     // Snapshot the searcher: the model's predicate keeps matching what was in
     // the box when the filter was applied, even if the user keeps typing.
     filterSearcher_ = searcher_;
-    model_.setTextFilter([this](std::string_view m) { return filterSearcher_.matches(m); });
+    model_.setTextFilter(
+        [this](const LogLine& l) { return filterSearcher_.matchesLine(model_, l); });
     model_.applyFilter();
     if (panel_) panel_->Refresh();
     if (view_) view_->OnVisibleChanged();
@@ -2570,6 +2647,10 @@ void MainWindow::StartFindAll() {
         snap.lineNos.push_back(l.srcLineNo);
         snap.tss.emplace_back(model_.ts(l));
         snap.keys.push_back(l.tsKey);
+        if (searcher_.usesFields()) {  // thread/tag conditions need the line's fields too
+            snap.threads.emplace_back(model_.threadName(l.threadId));
+            Searcher::LineTagNames(model_, l, snap.tags.emplace_back());
+        }
     }
     snap.gen = model_.generation();
 
@@ -2590,7 +2671,8 @@ void MainWindow::StartFindAll() {
 
 void MainWindow::FindAllWorker(FindAllResult snap, Searcher s) {
     auto* r = new FindAllResult(std::move(snap));
-    r->rows = s.findAllIn(r->msgs, findAllAbort_);
+    r->rows = s.findAllIn(r->msgs, findAllAbort_, s.usesFields() ? &r->threads : nullptr,
+                          s.usesFields() ? &r->tags : nullptr);
     r->aborted = findAllAbort_.load(std::memory_order_relaxed);
     PostMessageW(hwnd_, WM_APP_FINDALLDONE, 0, (LPARAM)r);
 }
@@ -2699,7 +2781,13 @@ void MainWindow::StartScan(const std::wstring& folder) {
     scanAbort_ = false;
     scanning_ = true;
     if (toolbar_) { toolbar_->setFindFilesActive(true); toolbar_->setFindFilesAborting(false); }
-    if (status_) { status_->setBusy(true); status_->setText(L"Searching " + folder + L" …"); }
+    if (status_) {
+        status_->setBusy(true);
+        // Find-in-files scans raw text: there is no parsed thread/tag to test.
+        status_->setText(L"Searching " + folder + L" …" +
+                         (searcher_.usesFields() ? L"  (thread/tag conditions are ignored here)"
+                                                 : L""));
+    }
 
     // The worker gets a copy of the compiled searcher (see StartFindAll).
     if (scanThread_.joinable()) scanThread_.join();
@@ -2810,6 +2898,7 @@ void MainWindow::PollTail() {
         // New lines may carry threads/tags not seen before; pick them up (and
         // refresh the live counts) so the filter panel stays in sync.
         if (panel_) panel_->Refresh();
+        ApplyPersistedMutes();   // new templates may match a remembered mute
         MarkAnalyticsChanged();  // keep a visible Log Activity chart growing live
         if (status_)
             status_->setText(L"Following (live) — " + std::to_wstring(model_.lineCount()) +

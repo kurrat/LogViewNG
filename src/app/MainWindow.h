@@ -119,6 +119,7 @@ private:
         std::vector<uint32_t> lineNos;   // parallel: each row's source line number
         std::vector<std::string> tss;    // parallel: display timestamp text
         std::vector<uint64_t> keys;      // parallel: tsKey (chronological result order)
+        std::vector<std::string> threads, tags;  // parallel, only for thread/tag queries
         uint64_t gen = 0;                // model_.generation() when the snapshot was taken
         bool aborted = false;
     };
@@ -238,6 +239,9 @@ private:
     void OnTopPick(int32_t cluster);    // Top-messages row clicked: list its lines
     void EnsureTemplates();             // classify lines added since the last Drain pass
     void ToggleMuteTemplate(int32_t cluster);  // (un)fold this template in the canvas
+    void ApplyPersistedMutes();  // mute clusters matching a remembered template pattern
+    void SaveMutePatterns();
+    void ForgetMutedTemplates();  // ⋯ menu: drop every remembered mute
     void ShowTopMenu(int32_t cluster, int screenX, int screenY);  // Top-messages row right-click
 
     // Anomalies tab (analysis/Anomaly.h detectors over the *visible* set — so
@@ -302,6 +306,13 @@ private:
     Drain drain_;
     std::vector<int32_t> lineTpl_;  // parallel to model_.line(i)
     std::set<int32_t> mutedTpl_;    // muted templates: the canvas folds their runs
+    // Mutes persist by template *text* (HKCU MutedTemplates): reapplied to the
+    // current clusters after every load/merge/tail growth (see
+    // TemplateMatchesPattern). muteScanLines_ = lineTpl_.size() at the last
+    // pass, so an unchanged model skips the rescan.
+    std::vector<std::wstring> muteText_;              // as stored (UTF-16)
+    std::vector<std::vector<std::string>> mutePats_;  // parallel, tokenized (UTF-8)
+    size_t muteScanLines_ = 0;
 
     // Results panel: dockable to the bottom (default) or the right edge. The same
     // splitter window resizes it on whichever axis is active; height/width persist

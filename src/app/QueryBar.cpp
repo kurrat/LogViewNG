@@ -26,7 +26,28 @@ const wchar_t* OpLabel(QueryOp op) {
     switch (op) {
         case QueryOp::Regex: return L"regex";
         case QueryOp::Glob:  return L"glob";
+        case QueryOp::Thread: return L"thread";
+        case QueryOp::Tag:   return L"tag";
         default:             return L"contains";
+    }
+}
+
+// Placeholder for a row's text field: field conditions take name lists.
+const wchar_t* OpCue(QueryOp op) {
+    switch (op) {
+        case QueryOp::Thread: return L"thread names, comma-separated (glob ok: GIO*, 8180)";
+        case QueryOp::Tag:    return L"tag names, comma-separated (e.g. ERROR, WARNING)";
+        default:              return L"text this condition looks for\x2026";
+    }
+}
+
+QueryOp OpFromInt(int op) {
+    switch (op) {
+        case 1: return QueryOp::Regex;
+        case 2: return QueryOp::Glob;
+        case 3: return QueryOp::Thread;
+        case 4: return QueryOp::Tag;
+        default: return QueryOp::Contains;
     }
 }
 
@@ -71,7 +92,7 @@ bool ParsePreset(const std::wstring& entry, std::wstring& name, QuerySpec& spec)
         if (p3 == std::wstring::npos) continue;
         QueryCond c;
         int op = _wtoi(f.substr(0, p1).c_str());
-        c.op = (op == 1) ? QueryOp::Regex : (op == 2) ? QueryOp::Glob : QueryOp::Contains;
+        c.op = OpFromInt(op);
         c.negate = f[p1 + 1] == L'1';
         c.caseSensitive = f[p2 + 1] == L'1';
         c.text = ToUtf8(f.substr(p3 + 1));
@@ -223,7 +244,7 @@ void QueryBar::AddRow(const QueryCond* init) {
                              container_, (HMENU)(INT_PTR)(IDC_EDIT_BASE + (int)rows_.size()),
                              hinst_, nullptr);
     SendMessageW(r.edit, WM_SETFONT, (WPARAM)uiFont_, TRUE);
-    SendMessageW(r.edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"text this condition looks for…");
+    SendMessageW(r.edit, EM_SETCUEBANNER, TRUE, (LPARAM)OpCue(r.op));
     SetWindowSubclass(r.edit, &QueryBar::EditSubclass, 1, (DWORD_PTR)this);
     if (init) SetWindowTextW(r.edit, Widen(init->text).c_str());
     rows_.push_back(r);
@@ -235,6 +256,7 @@ void QueryBar::RemoveRow(int i) {
         SetWindowTextW(rows_[0].edit, L"");
         rows_[0].op = QueryOp::Contains;
         rows_[0].negate = rows_[0].cs = false;
+        SendMessageW(rows_[0].edit, EM_SETCUEBANNER, TRUE, (LPARAM)OpCue(QueryOp::Contains));
         InvalidateRect(container_, nullptr, FALSE);
         return;
     }
@@ -524,12 +546,20 @@ void QueryBar::ShowOpMenu(int row) {
                 L"matches regular expression");
     AppendMenuW(m, MF_STRING | (cur == QueryOp::Glob ? MF_CHECKED : 0), 3,
                 L"matches glob pattern  (* and ?)");
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING | (cur == QueryOp::Thread ? MF_CHECKED : 0), 4,
+                L"thread is one of\x2026  (names, comma-separated)");
+    AppendMenuW(m, MF_STRING | (cur == QueryOp::Tag ? MF_CHECKED : 0), 5,
+                L"has tag\x2026  (names, comma-separated)");
     int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0,
                                   container_, nullptr);
     DestroyMenu(m);
     if (cmd == 1) rows_[row].op = QueryOp::Contains;
     else if (cmd == 2) rows_[row].op = QueryOp::Regex;
     else if (cmd == 3) rows_[row].op = QueryOp::Glob;
+    else if (cmd == 4) rows_[row].op = QueryOp::Thread;
+    else if (cmd == 5) rows_[row].op = QueryOp::Tag;
+    SendMessageW(rows_[row].edit, EM_SETCUEBANNER, TRUE, (LPARAM)OpCue(rows_[row].op));
     InvalidateRect(container_, nullptr, FALSE);
 }
 

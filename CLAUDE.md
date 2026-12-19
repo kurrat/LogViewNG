@@ -66,12 +66,16 @@ legacy collection lib) — just the STL. Layout under `src/`:
   (default *warning/error/exception*, stored in `HKCU…\SearchFavourites`): picking one runs
   find-all; Add/Remove curate the list from the current term.
 - **`app/QueryBar.*`** — the **advanced-search builder**: a band docked under the toolbar
-  (toolbar button toggles it). Rows of conditions (op chip *contains/regex/glob* + NOT + text +
-  Aa), combined ALL/ANY; runs through the same `Searcher` (see `setAdvanced`) so Find /
-  Find-all / Find-in-files / **Filter view** all honor it; named presets in `HKCU…\QueryPresets`.
+  (toolbar button toggles it). Rows of conditions (op chip *contains/regex/glob*, or the field
+  ops *thread/tag* — a comma-separated glob list tested against the thread name / any tag name,
+  `QueryOp::Thread/Tag`, evaluated via `Searcher::matchesLine` / `LineFields`; raw-text scans
+  like find-in-files skip them — + NOT + text + Aa), combined ALL/ANY; runs through the same
+  `Searcher` (see `setAdvanced`) so Find / Find-all / Find-in-files / **Filter view** all honor it; named presets in `HKCU…\QueryPresets`.
   The toolbar also gained a **funnel (filter) button**: `MainWindow::ApplySearchFilter` snapshots
   the searcher into `LogModel::setTextFilter`, so the visible set shows only matching lines and
-  follow-tail keeps appending matches live (`filterNewLines` applies the predicate too).
+  follow-tail keeps appending matches live (`filterNewLines` applies the predicate too;
+  `setTextFilter` takes a `LogLine` predicate so thread/tag conditions work there). The find-all
+  worker snapshot carries thread/tag names only when `Searcher::usesFields()`.
 - **`app/Extract.*`** — **data-extraction** rules (Extract tab in the results panel): named
   fields (`Element`, `Element@attr`, `@attr`, `re:pattern` — first capture group) compiled by
   `FieldExtractor` and rendered by the canvas as **right-pinned, drag-resizable columns** with a
@@ -124,7 +128,12 @@ legacy collection lib) — just the STL. Layout under `src/`:
   count, and pushes per-source histograms via `setData`; a dirty flag (`MarkActivityChanged`)
   defers the rebuild until the tab is actually visible (incl. live follow-tail growth). Hover =
   crosshair + per-source counts for the bucket; click fires `onJumpToTime`, which scrolls the
-  canvas to the first visible line at/after that time.
+  canvas to the first visible line at/after that time. A **`heatmap` chip** (left of log/lin,
+  persisted as `ActivityHeatmap`) switches to a **time-of-day grid** from `ComputeHeatmap`
+  (`analysis/Analytics.*`): calendar-day rows × 24 hours, folding to 7 weekday rows when the span
+  exceeds 31 days; cell shade = count (log/lin), red/amber foot = errors/warnings, hover readout,
+  click jumps to the cell's first line. `RebuildActivity` computes only the shown mode
+  (`onModeChanged` rebuilds). lv_probe: `== heatmap check ==`.
 - **`app/TagChartView.*`** — the **Tags** tab's GDI chart: one horizontal count bar per named
   style/tag in its FILTERS-panel swatch color (resolved by probing the tokenizer, dark-adapted
   via `Theme::AdaptFg`), with count + % of all counted lines and a trailing muted "(no tag)"
@@ -149,7 +158,13 @@ legacy collection lib) — just the STL. Layout under `src/`:
   every adjacent run of ≥2 muted-template lines into a `▸ [muted] ×N` summary **even while the
   condense toggle is off** (`LogView::lineMuted` predicate + `MutesChanged`; `foldActive()` =
   condense OR mutes; `DisplayRow.period == 0` marks a muted fold). Muted rows read dimmed in
-  the tab. Session-scoped: cluster ids — and thus mutes — reset with `LoadFile`.
+  the tab. Cluster ids reset with `LoadFile`, so mutes are **persisted by template text**
+  (`HKCU…\MutedTemplates`, `muteText_`/`mutePats_`): `ApplyPersistedMutes` (after load/merge and
+  tail growth) mutes the cluster(s) each pattern fits best — `BestPatternClusters` /
+  `TemplateMatchScore` in `analysis/Analytics.*` (same token count, no conflicting literal, most
+  agreeing literals; an identical template wins), so a pattern survives Drain generalizing a
+  position to `<*>` without catching sibling templates. Unmute drops every matching pattern;
+  `⋯ → Forget muted templates (N)` clears them all. lv_probe: `== persisted mute check ==`.
 - **`app/AnomalyView.*`** — the **Anomalies** tab: ranked findings from
   **`analysis/Anomaly.*`** (roadmap #5 Phase A, self-baseline heuristics — see
   `todo/anomaly-and-diff-design.md`): **rare** templates (count ≪ the log's median template
@@ -235,8 +250,9 @@ legacy collection lib) — just the STL. Layout under `src/`:
 - **`analysis/Analytics.*`** — the analytics tabs' computations as pure functions over a
   `LogModel` (`ComputeActivity`, `CountTags`, `EnsureTemplates`/`RankTemplates`,
   `BuildAnomalyInput` + `AnomalyReason`/`AnomalyGapText`, `RareSeverityTemplates`,
-  `LineSeverity`, `PlainText`). `MainWindow::Rebuild*` only decorate the results (swatch
-  colors, wide strings), so **put new analytics here, not in MainWindow** — lv_report then
+  `LineSeverity`, `PlainText`, `ComputeHeatmap`, the persisted-mute matchers; lv_report's
+  activity JSON adds `byDayHour` for multi-day logs). `MainWindow::Rebuild*` only decorate the
+  results (swatch colors, wide strings), so **put new analytics here, not in MainWindow** — lv_report then
   gets them too.
 - **`report/`** (lv_report only, not linked into the GUI) — `Report.*`: load/(un)zip/merge files,
   `Subset` (time window / thread / regex scope copied into a fresh model), and JSON queries
