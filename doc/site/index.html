@@ -57,11 +57,13 @@
       smooth scrolling at any file size, plus a severity minimap that shows every warning and error
       in the scrollbar.</p></div>
     <div class="card"><div class="ic">🔍</div><h3>Powerful search</h3>
-      <p>Regex or glob, case toggle, find-all with a chronological match list, saved favourites, and
-      recursive find-in-files that looks inside zipped <code>.zlf</code> rotations.</p></div>
+      <p>Regex or glob with every hit boxed in the text, case toggle, find-all with a chronological
+      match list, saved favourites, and recursive find-in-files that looks inside zipped
+      <code>.zlf</code> rotations.</p></div>
     <div class="card"><div class="ic">🧩</div><h3>Advanced query builder</h3>
-      <p>Combine several conditions — contains / regex / glob, each with NOT and match-case — as
-      ALL or ANY, save them as named presets, and search or filter the view with them.</p></div>
+      <p>Combine several conditions — contains / regex / glob on the text, or thread and tag lists,
+      each with NOT and match-case — as ALL or ANY, save them as named presets, and search or
+      filter the view with them.</p></div>
     <div class="card"><div class="ic">🔗</div><h3>Chronological merge</h3>
       <p>Open Pegasus + Audit + DataStore + FlowPilot logs as one timestamp-ordered stream. Each
       source gets its own color; one click completes the view with every related log.</p></div>
@@ -73,13 +75,15 @@
       (±1 to 60 min) into a merged view of the incident.</p></div>
     <div class="card"><div class="ic">🗜️</div><h3>Condense &amp; mute noise</h3>
       <p>Fold thousands of near-identical poll lines and repeated loops into expandable summary
-      rows, or right-click any line to mute its whole message family.</p></div>
+      rows, or right-click any line to mute its whole message family — remembered next time.</p></div>
     <div class="card"><div class="ic">📊</div><h3>Built-in analytics</h3>
-      <p>Activity chart with severity strip, per-tag distribution bars, and a Top-messages view of
-      mined message templates — each one click away from the underlying lines.</p></div>
+      <p>Activity chart with severity strip, a day × hour heatmap, per-tag distribution bars, and a
+      Top-messages view of mined message templates — each one click away from the underlying
+      lines.</p></div>
     <div class="card"><div class="ic">🚨</div><h3>Anomaly detection</h3>
-      <p>Rare messages, suspicious silences, late first appearances and stuck retry loops are
-      ranked automatically from the log's own baseline — no configuration.</p></div>
+      <p>One-off errors, rare messages, suspicious silences, stalled threads, late first
+      appearances and stuck retry loops are ranked automatically from the log's own baseline —
+      no configuration.</p></div>
     <div class="card"><div class="ic">🧮</div><h3>Extraction columns</h3>
       <p>Pull values out of every line — XML elements, attributes or regex captures — into pinned,
       resizable data columns beside the log.</p></div>
@@ -130,8 +134,8 @@
     <div class="feature-row flip">
       <div class="txt">
         <h3>Let the log rank its own anomalies</h3>
-        <p>Rare templates, silence gaps, late first appearances and run-length outliers are
-        detected from the log's own statistics and ranked by how far they deviate. Click a finding
+        <p>Rare errors and templates, silence gaps, stalled threads, late first appearances and
+        run-length outliers are detected from the log's own statistics and ranked by how far they deviate. Click a finding
         to jump to it; the status bar explains why it was flagged.</p>
       </div>
       <a href="images/anomalies.png"><img src="images/anomalies.png" alt="Anomalies tab with ranked findings"></a>
@@ -166,7 +170,7 @@
   executable — no installer, no runtime dependencies, no telemetry. Unzip and run.</p>
   <div class="download-card">
     <div>
-      <h3>LogViewNG for Windows</h3>
+      <h3>LogViewNG 1.1.0 for Windows</h3>
       <p>64-bit · Windows 10 / 11 · portable single <code>.exe</code> · settings live in
       <code>HKCU\Software\LogViewNG</code><br>
       By downloading and using LogViewNG you accept the license agreement shown in the app's
