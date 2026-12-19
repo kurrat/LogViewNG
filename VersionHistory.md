@@ -5,6 +5,14 @@ fixes only. The number lives in `src/logview.rc` (file/product version, shown in
 *About*), `src/logview.manifest` and `src/report/Mcp.cpp` (`kVersion`, the MCP
 server's reported version). Keep all three in step.
 
+## 1.1.1 — 2026-12-19
+
+### Fixes
+- **Load logs around now** no longer merges dormant log families (an old
+  `User_<name>_…` or `Quote_…` log weeks back), which stretched the timeline to
+  that date. A family is loaded only if its newest file was written during the
+  current session (since the newest log started, minus 5 minutes).
+
 ## 1.1.0 — 2026-12-19
 
 ### Analysis

@@ -142,9 +142,17 @@ bool IEqual(const std::wstring& a, const std::wstring& b) {
 
 // For each (folder, family), the single newest (most recently written) log file
 // — i.e. the log currently being written. Skips zipped/rotated (.zlf) logs.
+// Families that went dormant (a User_<name>_ or Quote_ log last written weeks
+// ago) still have a "newest" file; merging it would stretch the timeline back
+// to that date. So only families whose newest file overlaps the *current*
+// session are kept: written at/after the start (creation) of the most recently
+// written file, minus a few minutes' slop.
 std::vector<std::wstring> NewestLogsPerFamily(const std::vector<std::wstring>& folders) {
     namespace fs = std::filesystem;
-    struct Best { std::wstring path; fs::file_time_type t; };
+    auto u64 = [](const FILETIME& ft) {
+        return ((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    };
+    struct Best { std::wstring path; uint64_t written = 0, created = 0; };
     std::map<std::wstring, Best> best;
     for (const std::wstring& folder : folders) {
         std::error_code ec;
@@ -154,16 +162,27 @@ std::vector<std::wstring> NewestLogsPerFamily(const std::vector<std::wstring>& f
             if (!it->is_regular_file(ec2)) continue;
             const fs::path& p = it->path();
             if (!IsLogExtension(p.extension().wstring())) continue;
-            auto t = fs::last_write_time(p, ec2);
-            if (ec2) continue;
+            WIN32_FILE_ATTRIBUTE_DATA fa{};
+            if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &fa)) continue;
+            uint64_t w = u64(fa.ftLastWriteTime);
+            // A copied file gets a fresh creation time later than its last write.
+            uint64_t c = std::min(u64(fa.ftCreationTime), w);
             std::wstring fam = folder + L"|" + FamilyKey(p.filename().wstring());
             auto f = best.find(fam);
-            if (f == best.end() || t > f->second.t) best[fam] = Best{p.wstring(), t};
+            if (f == best.end() || w > f->second.written) best[fam] = Best{p.wstring(), w, c};
         }
     }
+    // Anchor = the most recently written file; its life span is "now".
+    const Best* anchor = nullptr;
+    for (auto& kv : best)
+        if (!anchor || kv.second.written > anchor->written) anchor = &kv.second;
+    constexpr uint64_t kSlop = 5ull * 60 * 10'000'000;  // 5 min in 100 ns FILETIME units
+    const uint64_t cutoff =
+        anchor && anchor->created > kSlop ? anchor->created - kSlop : 0;
     std::vector<std::wstring> out;
     out.reserve(best.size());
-    for (auto& kv : best) out.push_back(kv.second.path);
+    for (auto& kv : best)
+        if (kv.second.written >= cutoff) out.push_back(kv.second.path);
     std::sort(out.begin(), out.end());  // stable order -> stable per-source colors
     return out;
 }
