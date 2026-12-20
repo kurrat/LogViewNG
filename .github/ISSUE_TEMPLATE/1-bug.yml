@@ -1,0 +1,66 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Please do not post real logs or screenshots with customer, patient or company data. Made-up lines are enough.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a log ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the program under ⋯ → About LogViewNG
+      placeholder: 1.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: program
+    attributes:
+      label: Program
+      options:
+        - LogView (the window)
+        - lv_report (command line)
+        - lv_report (MCP server)
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Log format
+      options:
+        - Not related to a format
+        - Pegasus
+        - EVOware / Gemini
+        - FluentControl (.ulf, .zlf)
+        - Director / FlowPilot
+        - BioNex
+        - Zed
+        - BuildMonitor
+        - Other
+  - type: textarea
+    id: lines
+    attributes:
+      label: Made-up log lines that show it
+      render: text
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11, two monitors at 100% and 150%

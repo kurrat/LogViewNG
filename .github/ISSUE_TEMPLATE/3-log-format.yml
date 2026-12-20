@@ -1,0 +1,39 @@
+name: New log format
+description: Ask for support of another kind of log
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Please make up the sample lines, or replace every name, number and path in them. Do not attach real logs.
+  - type: input
+    id: source
+    attributes:
+      label: Which program writes these logs?
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample lines
+      description: 10 to 20 lines, with a warning, an error and a multi-line entry if there are any. Keep spaces and tabs as they are.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: meaning
+    attributes:
+      label: What do the fields mean?
+      description: Date format, levels, thread or component names.
+  - type: input
+    id: filename
+    attributes:
+      label: Typical file name
+      placeholder: Device_2026-01-15.log
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: The sample contains no real customer, patient or company data, and may be used as a test file.
+          required: true

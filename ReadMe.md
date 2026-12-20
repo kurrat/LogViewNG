@@ -13,7 +13,7 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Single exe](https://img.shields.io/badge/install-none%2C%20single%20exe-2ea44f)
 ![Version](https://img.shields.io/badge/version-1.2.0-blue)
-![Freeware](https://img.shields.io/badge/license-freeware-lightgrey)
+[![Freeware](https://img.shields.io/badge/license-freeware-lightgrey)](LICENSE.md)
 
 <img src="doc/site/images/hero-dark.png" alt="LogViewNG showing a Pegasus log in the dark theme: colored markup, thread and tag filters, and the log activity chart" width="900">
 
@@ -82,6 +82,15 @@ architecture and conventions.
 
 `python tests/run_tests.py` checks the built programs against small made-up logs
 of every format. GitHub runs the same checks on every push and pull request.
+
+## Contributing and license
+
+Questions, bug reports, ideas and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Please never post real logs, as everything on GitHub is public.
+
+LogViewNG is free to use for everyone, privately and at work. It may not be sold, and the
+source code may be changed only to contribute or for your own use. The terms are in
+[LICENSE.md](LICENSE.md).
 
 ## Reference
 

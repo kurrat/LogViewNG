@@ -348,7 +348,8 @@ changing the tokenizer or search. Small made-up logs of every format are in `tes
   creates a **draft** release with `LogViewNG-x.y.z.zip` + `lv_report-x.y.z.zip`, to be tried and
   published by hand. `tools/package.py` checks that all version strings and the tag agree and
   takes the release notes from `VersionHistory.md`; the zips' texts are in `tools/package/`
-  (`License.txt` repeats the EULA in `app/AboutBox.cpp` — change both). Actions are pinned by
+  (`License.txt` repeats the EULA in `app/AboutBox.cpp` — change both, and keep `LICENSE.md`,
+  the source-available terms for the repo, in line). Actions are pinned by
   commit SHA. After publishing, put the released viewer zip in `doc/site/download/LogViewNG.zip`.
 
 ## Verification
