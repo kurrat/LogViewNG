@@ -49,11 +49,14 @@
   <a href="#extract"><b>Extraction columns</b><span>Pull values into data columns</span></a>
   <a href="#analytics"><b>Analytics tabs</b><span>Activity, tags, top messages</span></a>
   <a href="#anomalies"><b>Anomalies</b><span>Automatic outlier findings</span></a>
+  <a href="#operations"><b>Operations</b><span>Commands, macros, unit tests &amp; their durations</span></a>
+  <a href="#report"><b>Analysis report</b><span>Export the findings as HTML</span></a>
   <a href="#layout"><b>Layout &amp; window</b><span>Dock the results, remember position</span></a>
   <a href="#bookmarks"><b>Bookmarks</b><span>Save &amp; restore investigations</span></a>
   <a href="#notes"><b>Notes</b><span>Per-line annotations</span></a>
   <a href="#theme"><b>Theme</b><span>Light / dark</span></a>
   <a href="#about"><b>About &amp; license</b><span>Version, EULA, website</span></a>
+  <a href="#palette"><b>Command palette</b><span>Every action by name</span></a>
   <a href="#keys"><b>Keyboard shortcuts</b><span>The full list</span></a>
   <a href="#tags"><b>Tag &amp; style reference</b><span>Markup syntax + named styles</span></a>
   <a href="#syntax"><b>Search syntax reference</b><span>The glob grammar</span></a>
@@ -69,6 +72,9 @@
     <li><b>Drag &amp; drop</b> a file onto the window.</li>
     <li><b>Command line</b> — pass the file as the first argument (so LogViewNG works as an
         <i>Open&nbsp;with</i> target).</li>
+    <li><b>Recent</b> — <code>⋯ → Recent</code> lists the last 10 logs and merged log sets; picking
+        one reopens the whole set. Growing a set (merge, related logs, rotation) updates its entry
+        instead of adding a new one. Missing files are skipped.</li>
   </ul>
   <p>LogViewNG auto-detects the format (Pegasus/Gemini text, classic EVOware, FluentControl
   <code>.ulf</code> XML, Director/FlowPilot .NET logs, BioNex global logs, Zed editor logs) and
@@ -113,6 +119,13 @@ LogView.exe --now</pre>
     <figcaption>The main window: filter panel, canvas with severity minimap, results panel with the
     Log Activity chart.</figcaption>
   </figure>
+
+  <h3>Time-delta column</h3>
+  <p><code>⋯ → Time-delta column</code> adds a column after the timestamp with the time since the
+  <b>previous line</b>, or since the <b>previous line of the same thread</b>. Long pauses stand out:
+  ≥&nbsp;1&nbsp;s reads amber and ≥&nbsp;10&nbsp;s red (same-thread mode: ≥&nbsp;10&nbsp;s / ≥&nbsp;60&nbsp;s,
+  since periodic pollers pause by design). To <b>measure</b> between any two lines, drag a selection
+  from one to the other — the status bar shows the elapsed time and the line count.</p>
 
   <h3>Severity minimap</h3>
   <p>A thin ruler just left of the vertical scrollbar maps the <b>whole visible set</b> onto the
@@ -444,6 +457,11 @@ LogView.exe --now</pre>
         anything. (Only files that appear <i>after</i> tailing starts are added.)</li>
     <li>The <a href="#filterview">search filter</a> and all panel filters stay live — new lines are
         filtered as they arrive.</li>
+    <li><b>Alerts</b> — <code>⋯ → Alerts while following</code>: <i>Alert on new error lines</i>
+        and/or <i>on new lines matching a search favourite</i> (case-insensitive “contains”). The
+        status bar counts the new matches; while LogViewNG is in the background its taskbar button
+        flashes, and with <i>Also show a Windows notification</i> a notification pops up — click it
+        to jump to the line. At most one flash / notification every 10&nbsp;seconds.</li>
   </ul>
   <div class="warn"><b>⚠️ Note</b> Tailing is disabled if any merged source is a zipped
   <code>.zlf</code> log (a decompressed snapshot can't grow).</div>
@@ -561,6 +579,7 @@ LogView.exe --now</pre>
     <tr><td><span class="pill">late</span></td><td>A template whose first appearance is in the last 10% of the run — new behavior shortly before the end.</td></tr>
     <tr><td><span class="pill">run</span></td><td>A consecutive repeat far longer than that template's typical run — stuck retry loops. (The “typical run” is a trimmed mean of the template's run lengths, so a single outlier can't hide itself.)</td></tr>
     <tr><td><span class="pill">error</span></td><td>An error template seen at most twice — a one-off error is the likeliest root cause, so these rank first.</td></tr>
+    <tr><td><span class="pill">slow</span></td><td>An <a href="#operations">operation</a> instance far slower than its kind usually takes (≥&nbsp;10× its median and ≥&nbsp;1&nbsp;s), or one that <b>never finished</b> while ≥&nbsp;90% of its kind did — e.g. a slow device command or the unit test that took 15&nbsp;s.</td></tr>
     <tr><td><span class="pill">stall</span></td><td>One <b>thread</b> went quiet while the others kept logging — a hung worker the whole-log <i>gap</i> can't see. Its silence must stand out from that thread's own pauses; “went silent until the end” only counts for long-lived threads, and a pause many threads share (everyone waiting on one step) is not flagged.</td></tr>
   </table>
   <figure>
@@ -576,6 +595,49 @@ LogView.exe --now</pre>
   </ul>
   <div class="tip"><b>💡 Best practice</b> Filter down to the interesting time range or subsystem
   first — the detectors then baseline on exactly that context, and the findings get sharper.</div>
+</section>
+
+<!-- =================== OPERATIONS =================== -->
+<section id="operations">
+  <h2>⏱️ Operations</h2>
+  <p>The <b>Operations</b> tab finds things that <b>start and end</b> — device commands, driver and
+  script macros, init sequences, thread lifetimes, unit tests — and measures them. It needs no
+  format knowledge: a line with a start word (<i>Sending, started, Init, Start, begin…</i>) and a
+  line with an end word (<i>Completed, finished, done, result, stopped…</i>) belong together when
+  the rest of their leading words match, e.g. <code>Sending command: …</code> /
+  <code>Completed command: …</code> or <code>unloading host</code> / <code>unloading host done</code>.
+  Starts and ends are paired per thread (an end closes the start that shares a command id or
+  name with it); a pair only counts as an operation kind if most of its starts and ends match up.
+  <b>Pegasus unit tests</b> are recognized directly (duration = time since the thread's previous
+  test result).</p>
+  <ul class="tight">
+    <li>One row per kind: <span class="pill">op</span> / <span class="pill">test</span>, the
+        start → end wording, count, <b>median / p95 / max</b> duration, and how many
+        <b>failed</b> (the end line is an error or says failed / nok), <b>never ended</b>, or had
+        error lines on their thread in between. Kinds with problems are listed first.</li>
+    <li><b>Click</b> a kind to expand it: its instances, problems first, then slowest first, each
+        with an <span class="pill">ok</span> / <span class="pill">fail</span> /
+        <span class="pill">open</span> chip and its duration. Click an instance to jump to its
+        start (for a test: its result line); the status bar shows the line range and the typical
+        duration.</li>
+    <li><b>Right-click</b> offers the start template's Top-messages actions.</li>
+    <li>Like Anomalies, the tab works on the <b>visible lines</b>, so filters scope it.
+        Unusually slow or never-finished instances also appear in the Anomalies tab as
+        <span class="pill">slow</span>.</li>
+  </ul>
+  <div class="tip"><b>💡 Tip</b> On a build-server log the <i>Unit tests</i> row shows the slowest
+  tests at a glance; on a field log the device commands and macros show which step was slow or
+  never returned.</div>
+</section>
+
+<!-- =================== REPORT =================== -->
+<section id="report">
+  <h2>🧾 Analysis report</h2>
+  <p><code>⋯ → Export analysis report (HTML)…</code> saves one self-contained HTML page with what the
+  analysis tabs know about the <b>visible lines</b>: file, line counts, time span and
+  error/warning counts, the anomalies, the operations (with every failed or never-ended
+  instance), the top message templates and the tag counts. Attach it to a ticket or a mail;
+  any browser opens it.</p>
 </section>
 
 <!-- =================== LAYOUT =================== -->
@@ -720,12 +782,24 @@ LogView.exe --now</pre>
     <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Go to time</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Add bookmark</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Reset zoom to 100%</td></tr>
+    <tr><td class="k"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Command palette</td></tr>
+    <tr><td class="k">Drag a selection</td><td>Status bar shows the time between its first and last line</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+mouse wheel</td><td>Zoom the log text</td></tr>
     <tr><td class="k">Double-click a line</td><td>Show it in the Detail tab</td></tr>
     <tr><td class="k">Right-click a line</td><td>Notes · find similar · mute · hide/solo thread · hide source</td></tr>
     <tr><td class="k"><kbd>Ctrl</kbd>+double-click</td><td>Open file / restore bookmark in a new window</td></tr>
     <tr><td class="k"><kbd>Esc</kbd></td><td>Close popup / overlay</td></tr>
   </table>
+</section>
+
+<!-- =================== PALETTE =================== -->
+<section id="palette">
+  <h2>🎛️ Command palette</h2>
+  <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> (or <code>⋯ → Command palette…</code>) opens a
+  search box over every toolbar and <code>⋯</code> action, the results tabs and the recent logs.
+  Type a few letters of any words in the name (<i>“delta same”</i>, <i>“tab oper”</i>), move with
+  <kbd>↑</kbd>/<kbd>↓</kbd>, run with <kbd>Enter</kbd>; <kbd>Esc</kbd> closes it. Toggles show
+  their current state on the right.</p>
 </section>
 
 <!-- =================== TAGS =================== -->
@@ -822,6 +896,9 @@ LogView.exe --now</pre>
     <tr><td><code>ActivityHeatmap</code></td><td>Log Activity tab shows the heatmap instead of the chart</td></tr>
     <tr><td><code>FileResultsByHits</code></td><td>Files tab sorted by hit count instead of path</td></tr>
     <tr><td><code>FindInFilesZlf</code></td><td>Find in files also searches zipped <code>.zlf</code> logs (default on)</td></tr>
+    <tr><td><code>RecentFiles</code></td><td>Recently opened logs / log sets (<code>⋯ → Recent</code>)</td></tr>
+    <tr><td><code>DeltaColumn</code></td><td>Time-delta column: 0 off, 1 since the previous line, 2 since the previous line of the same thread</td></tr>
+    <tr><td><code>AlertErrors</code> / <code>AlertFavourites</code> / <code>AlertToast</code></td><td>Follow-tail alerts on new errors / favourite matches, and whether they also show a Windows notification</td></tr>
     <tr><td><code>NoteGraceDays</code></td><td>Days before a note whose log was deleted is removed (0 = never; default 14)</td></tr>
     <tr><td><code>ExtractFields</code> / <code>ExtractPresets</code></td><td>Current extraction fields &amp; named field sets</td></tr>
     <tr><td><code>ResultsHeight</code> / <code>ResultsWidth</code></td><td>Results-panel size when docked bottom / right</td></tr>

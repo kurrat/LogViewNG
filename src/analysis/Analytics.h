@@ -119,6 +119,8 @@ std::string AnomalyGapText(const AnomalyFinding& f);
 // The headline for a ThreadGap finding ("thread 7464 silent for 4.2 min" /
 // "… went silent — 3.1 min until the end").
 std::string AnomalyThreadGapText(const AnomalyFinding& f, std::string_view threadName);
+// The headline for a SlowSpan finding ("Sending command → Completed command took 12 s").
+std::string AnomalySlowSpanText(const AnomalyFinding& f);
 // Headline for any finding: gap texts, else the template text via tplText.
 std::string AnomalyHeadline(const LogModel& m, const AnomalyFinding& f,
                             const std::function<std::string(int32_t)>& tplText);

@@ -16,3 +16,6 @@
 /bin32/
 # New CMake/MinGW build tree (LogView NG)
 /build/
+# Private, kept on disk only
+/log-samples/
+/todo/

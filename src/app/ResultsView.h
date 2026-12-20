@@ -20,6 +20,7 @@
 
 #include "app/ActivityView.h"
 #include "app/AnomalyView.h"
+#include "app/OpsView.h"
 #include "app/Bookmarks.h"  // BmAvail
 #include "app/TagChartView.h"
 #include "app/TopView.h"
@@ -86,7 +87,13 @@ class ResultsView {
     // receives click-to-jump callbacks).
     AnomalyView* anomalies() { return anomView_.get(); }
 
-    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract 6=activity 7=tags 8=top 9=anomalies
+    // Operations tab: the hosted operation-type list (host runs the detection,
+    // owns the expand state and receives clicks).
+    OpsView* ops() { return opsView_.get(); }
+
+    static constexpr int kTabCount = 11;
+
+    void setActiveTab(int tab);  // 0=files 1=lines 2=bookmarks 3=detail 4=notes 5=extract 6=activity 7=tags 8=top 9=anomalies 10=operations
     int activeTab() const { return activeTab_; }
     void expand();               // un-collapse (host re-lays out via collapsed())
     void setCollapsed(bool c);   // restore persisted collapse state (host lays out via collapsed())
@@ -147,7 +154,7 @@ class ResultsView {
     void DrawLineMatch(HDC hdc, const RECT& rc, int idx);  // tokenized, colored row
     void DrawTab(HDC hdc, const RECT& r, const wchar_t* label, bool active);
     void DrawChevron(HDC hdc, const RECT& r);
-    static constexpr int kTabs = 10;
+    static constexpr int kTabs = kTabCount;
     void TabLabels(std::wstring labels[kTabs]) const;  // tab captions incl. live counts
     void HeaderRects(HDC hdc, RECT tabs[kTabs], RECT& dock, RECT& collapse) const;
     // Right dock can get too narrow for the tab row; the tabs then stack as
@@ -181,6 +188,7 @@ class ResultsView {
     std::unique_ptr<TagChartView> tagChart_;  // Tags tab: per-tag count bars
     std::unique_ptr<TopView> topView_;        // Top messages tab: ranked templates
     std::unique_ptr<AnomalyView> anomView_;   // Anomalies tab: ranked findings
+    std::unique_ptr<OpsView> opsView_;        // Operations tab: start/end span types
     HFONT tabFont_ = nullptr;
     HFONT monoFont_ = nullptr;
     HFONT monoBold_ = nullptr;

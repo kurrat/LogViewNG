@@ -15,6 +15,9 @@
 //           other threads keep logging (a hung worker hides inside a busy
 //           log, where the whole-log Gap detector sees no silence at all);
 //           includes a thread that falls silent and never logs again.
+//   SlowSpan — produced by analysis/Operations.h (not by DetectAnomalies): an
+//           operation instance far slower than its type's own median, or one
+//           that never finished; callers merge them in with MergeFindings.
 // STL-only (plus the header-only model/TimeKey.h) so lv_probe can drive it
 // headlessly on the log-samples files.
 #pragma once
@@ -41,7 +44,7 @@ struct AnomalyInput {
 };
 
 struct AnomalyFinding {
-    enum class Kind : uint8_t { Rare, Gap, Late, Run, RareError, ThreadGap };
+    enum class Kind : uint8_t { Rare, Gap, Late, Run, RareError, ThreadGap, SlowSpan };
     Kind kind = Kind::Rare;
     int32_t cluster = -1;    // Rare/Late/Run/RareError: the template; -1 for Gap
     uint32_t line = 0;       // anchor line id (Gap: the line *after* the silence;
@@ -59,6 +62,10 @@ struct AnomalyFinding {
     uint32_t others = 0;     // ThreadGap: lines other threads logged during the silence
     bool toEnd = false;      // ThreadGap: the thread never logged again (anchor = its
                              //   last line; gapMs = silence up to the end of the input)
+                             //   SlowSpan: the operation never ended
+    std::string label;       // SlowSpan: the operation type ("Sending command → Completed command");
+                             //   count = its timed spans, gapMs = this span's duration,
+                             //   typicalMs = the type's median (analysis/Operations.h)
     double score = 0.0;      // cross-type ranking weight (bigger = more anomalous)
 };
 

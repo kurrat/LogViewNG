@@ -5,6 +5,30 @@ fixes only. The number lives in `src/logview.rc` (file/product version, shown in
 *About*), `src/logview.manifest` and `src/report/Mcp.cpp` (`kVersion`, the MCP
 server's reported version). Keep all three in step.
 
+## 1.2.0 — 2026-12-20
+
+### Analysis
+- **Operations tab**: finds things that start and end (device commands, driver
+  and script macros, init sequences, thread lifetimes) from start/finish wording,
+  with no format knowledge, plus **Pegasus unit tests**. Per kind: count,
+  median / p95 / max duration, failed and never-ended instances; expand a kind to
+  see its instances (problems first, then slowest) and click to jump.
+- New **`slow`** anomaly: an operation far slower than its kind usually takes, or
+  one that never finished.
+- `lv_report --section operations` and the MCP tool **`log_operations`**; the full
+  report gains an operations section and `slow-span` findings.
+- **Export analysis report (HTML)**: overview, anomalies, operations, top messages
+  and tags of the shown lines as one page.
+
+### Canvas & workflow
+- **Time-delta column**: time since the previous line, or the previous line of the
+  same thread; long pauses are tinted. Selecting a range shows the elapsed time.
+- **Command palette** (Ctrl+Shift+P): every action by name.
+- **Recent** logs and merged log sets in the ⋯ menu.
+- **Alerts while following**: taskbar flash, and optionally a Windows
+  notification, on new error lines or search-favourite matches.
+- Popups (go-to-time, palette) keep Ctrl+C / Ctrl+A for their own text field.
+
 ## 1.1.1 — 2026-12-19
 
 ### Fixes

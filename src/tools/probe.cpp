@@ -14,6 +14,7 @@
 
 #include "analysis/Analytics.h"
 #include "analysis/Anomaly.h"
+#include "analysis/Operations.h"
 #include "app/Bookmarks.h"
 #include "export/ClipboardExport.h"
 #include "model/Drain.h"
@@ -477,6 +478,32 @@ int main(int argc, char** argv) {
         in.clusterCount = drain.clusters().size();
         auto findings = lv::DetectAnomalies(
             in, [&](int32_t id) { return drain.templateText(id); });
+        {
+            // Operations (analysis/Operations.h): auto-detected start/end spans +
+            // the unit-test recognizer, and the slow-span findings they feed.
+            auto ops = lv::DetectOperations(model, in, [&](int32_t c) -> const std::vector<std::string>* {
+                return (c >= 0 && (size_t)c < drain.clusters().size()) ? &drain.clusters()[(size_t)c].tokens
+                                                                       : nullptr;
+            });
+            uint64_t lastKey = 0;
+            for (uint64_t k : in.tsKey)
+                if (lv::PlausibleTsKey(k)) lastKey = std::max(lastKey, k);
+            auto slow = lv::SlowSpanFindings(ops, lastKey);
+            std::printf("\n== operations ==\n");
+            std::printf("types=%zu slowFindings=%zu\n", ops.types.size(), slow.size());
+            for (size_t t = 0; t < ops.types.size() && t < 12; ++t) {
+                const auto& ty = ops.types[t];
+                std::printf("  %-4s n=%-5zu failed=%u open=%u errIn=%u med=%lldms p95=%lldms max=%lldms%s  %.110s\n",
+                            ty.source == lv::OpType::Source::UnitTest ? "test" : "auto", ty.spans.size(),
+                            ty.failed, ty.unfinished, ty.withErrors, (long long)ty.medianMs,
+                            (long long)ty.p95Ms, (long long)ty.maxMs, ty.crossThread ? " xthr" : "",
+                            ty.label.c_str());
+            }
+            for (size_t k = 0; k < slow.size() && k < 5; ++k)
+                std::printf("  slow: #%u %s · %s\n", model.line(slow[k].line).srcLineNo,
+                            lv::AnomalySlowSpanText(slow[k]).substr(0, 110).c_str(),
+                            lv::AnomalyReason(slow[k]).c_str());
+        }
         size_t nRare = 0, nGap = 0, nLate = 0, nRun = 0, nErr = 0, nStall = 0;
         for (const auto& f : findings) {
             if (f.kind == lv::AnomalyFinding::Kind::Rare) ++nRare;

@@ -22,7 +22,7 @@ namespace lv {
 class AnomalyView {
  public:
     struct Row {
-        int kind = 0;          // 0=rare 1=gap 2=late 3=run 4=error 5=stall — selects the chip label/color
+        int kind = 0;          // 0=rare 1=gap 2=late 3=run 4=error 5=stall 6=slow — selects the chip label/color
         int32_t cluster = -1;  // template findings: enables the context menu
         std::wstring text;     // main description (template preview / gap summary)
         std::wstring note;     // dim reason suffix ("seen 1× — most repeat ≥ 52×")

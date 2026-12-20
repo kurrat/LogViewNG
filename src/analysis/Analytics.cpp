@@ -327,6 +327,11 @@ std::string AnomalyReason(const AnomalyFinding& f) {
             }
             return std::to_string(f.count) + "× in a row · typical run " + typicalRun + "×";
         }
+        case AnomalyFinding::Kind::SlowSpan:
+            if (f.toEnd)
+                return "never finished · " + std::to_string(f.count) + " other runs did" +
+                       (f.typicalMs ? " (typical " + FormatMs(f.typicalMs) + ")" : std::string());
+            return "typical " + FormatMs(f.typicalMs) + " · " + std::to_string(f.count) + " runs";
     }
     return {};
 }
@@ -345,7 +350,15 @@ std::string AnomalyHeadline(const LogModel& m, const AnomalyFinding& f,
     if (f.kind == AnomalyFinding::Kind::ThreadGap)
         return AnomalyThreadGapText(
             f, f.thread < m.threads().size() ? std::string_view(m.threads()[f.thread].name) : "");
+    if (f.kind == AnomalyFinding::Kind::SlowSpan) return AnomalySlowSpanText(f);
     return tplText ? tplText(f.cluster) : std::string();
+}
+
+std::string AnomalySlowSpanText(const AnomalyFinding& f) {
+    if (f.toEnd)
+        return f.label + " \xE2\x80\x94 never finished" +
+               (f.gapMs ? " (" + FormatMs(f.gapMs) + " until the end)" : std::string());
+    return f.label + " took " + FormatMs(f.gapMs);
 }
 
 std::string PlainText(const Tokenizer& tok, std::string_view msg, size_t cap) {

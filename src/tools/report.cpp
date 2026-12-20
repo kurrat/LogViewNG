@@ -42,7 +42,7 @@ void Usage() {
         "  --thread ID     only this thread (repeatable)\n"
         "  --filter REGEX  only lines whose message matches (case-insensitive)\n"
         "  --family NAME   folder input: which log family (default pegasus)\n"
-        "  --section S     only one section: overview|tests|severity|anomalies|top|tags|activity\n",
+        "  --section S     only one section: overview|tests|operations|severity|anomalies|top|tags|activity\n",
         stderr);
 }
 
@@ -111,6 +111,7 @@ int main() {
     else if (section.empty()) out = lv::report::FullReport(*L, top);
     else if (section == "overview") out = lv::report::Overview(*L);
     else if (section == "tests") out = lv::report::Tests(*L);
+    else if (section == "operations") out = lv::report::Operations(*L, top);
     else if (section == "severity") out = lv::report::Severity(*L);
     else if (section == "anomalies") out = lv::report::Anomalies(*L, top);
     else if (section == "rare") out = lv::report::RareErrors(*L, top * 2);

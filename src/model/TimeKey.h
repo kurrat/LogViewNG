@@ -41,6 +41,24 @@ inline bool PlausibleTsKey(uint64_t k) {
     return p.Y >= 2000 && p.Y <= 2200 && p.M >= 1 && p.M <= 12 && p.D >= 1 && p.D <= 31;
 }
 
+// Wall-clock milliseconds since 1970-01-01 for a packed key. The key itself is
+// only linear within a month, so differences across a month boundary must go
+// through the calendar (civil-day number) — use TsSpanMs for durations.
+inline int64_t TsKeyToMs(uint64_t k) {
+    TsParts p = UnpackTsKey(k);
+    int64_t y = (int64_t)p.Y - (p.M <= 2);
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned mm = (unsigned)p.M, dd = (unsigned)p.D;
+    const unsigned doy = (153 * (mm + (mm > 2 ? -3 : 9)) + 2) / 5 + dd - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const int64_t days = era * 146097 + (int64_t)doe - 719468;
+    return ((days * 24 + (int64_t)p.h) * 60 + (int64_t)p.m) * 60000 + (int64_t)p.s * 1000 +
+           (int64_t)p.ms;
+}
+// Milliseconds from key a to key b (negative if b is earlier).
+inline int64_t TsSpanMs(uint64_t a, uint64_t b) { return TsKeyToMs(b) - TsKeyToMs(a); }
+
 // Scan up to 7 numeric groups (Y, M, D, h, m, s, ms) in order and pack them into
 // a sortable uint64_t. This works uniformly across all supported formats because
 // they differ only in their separators:

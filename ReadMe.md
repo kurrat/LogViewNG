@@ -12,7 +12,7 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Single exe](https://img.shields.io/badge/install-none%2C%20single%20exe-2ea44f)
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Freeware](https://img.shields.io/badge/license-freeware-lightgrey)
 
 <img src="doc/site/images/hero-dark.png" alt="LogViewNG showing a Pegasus log in the dark theme: colored markup, thread and tag filters, and the log activity chart" width="900">
@@ -34,15 +34,18 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
   DataStore, Thread …) into one chronological view, load *the logs around now*
   with one click, or jump to a point in time.
 - **Let it point at the problem.** The Anomalies tab flags rare errors, silences,
-  stalled threads, stuck retry loops and late surprises, each with the reason
-  it was flagged. Top messages groups lines into templates; the activity chart
-  and heatmap show when things happened.
+  stalled threads, stuck retry loops, slow operations and late surprises, each
+  with the reason it was flagged. The Operations tab finds what starts and ends
+  (device commands, macros, unit tests) and how long each took. Top messages
+  groups lines into templates; the activity chart and heatmap show when things
+  happened. One click exports it all as an HTML report.
 - **Cut the noise.** Filter by source, thread or tag; fold repeated lines; mute
   chatty message templates (remembered across sessions).
 - **Keep your findings.** Bookmarks snapshot the whole view; notes pin a comment
   to a line; copy keeps the colors (HTML/RTF).
 - **Comfortable.** Light and dark theme across the whole UI, high-DPI aware,
-  live follow-tail that picks up rotated files.
+  a command palette (Ctrl+Shift+P), recent files, a time-delta column, and live
+  follow-tail that picks up rotated files and can alert you on new errors.
 - **Scriptable.** `lv_report` gives the same analysis headless, as a text/JSON
   report or as an MCP server for AI assistants such as Claude Code.
 
@@ -228,7 +231,7 @@ always agree. It reads `.log/.ulf/.zlf/.zip` files, and UNC paths work.
 ```
 lv_report <file|folder> [more files...] [--json|--pretty] [--top N]
           [--from T] [--to T] [--thread ID]... [--filter REGEX] [--family NAME]
-          [--section overview|tests|severity|anomalies|rare|top|tags|activity]
+          [--section overview|tests|operations|severity|anomalies|rare|top|tags|activity]
           [--find PATTERN [--glob]]
 lv_report --mcp
 ```
@@ -240,7 +243,9 @@ lv_report --mcp
 *	Sections: overview (format, span, threads, warning/error totals) ·
 	**unit tests** for Pegasus logs (the *tests done* summary, every failed test
 	with its detail, stack frames and what the thread logged before it, failing
-	classes, CodeGuard checks, slowest tests) · severity by thread (first and last
+	classes, CodeGuard checks, slowest tests) · **operations** (auto-detected
+	start/end pairs such as device commands and macros, plus unit tests: count,
+	median/p95/max duration, failed and never-finished instances) · severity by thread (first and last
 	errors) · **rare errors** (error templates seen at most twice: the one-off
 	root causes the count-ranked lists bury) · anomalies · top error templates ·
 	top templates (with an example line for mostly-`<*>` templates) · tags ·
@@ -251,7 +256,7 @@ lv_report --mcp
 `--mcp` runs it as a stdio **Model Context Protocol** server for Claude Code.
 Parsed logs stay cached, keyed by path + size + mtime + scope, so follow-up
 calls on the same log take milliseconds. The tools are `log_overview`,
-`log_tests`, `log_anomalies`, `log_top`, `log_template_lines`, `log_window`,
+`log_tests`, `log_operations`, `log_anomalies`, `log_top`, `log_template_lines`, `log_window`,
 `log_find`, `log_find_in_files` and `log_list`. `build_gcc.bat` copies the exe to
 `build\mcp\`, and the server should run from there so it never locks the build
 output:

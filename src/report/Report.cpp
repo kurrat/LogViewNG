@@ -120,11 +120,28 @@ std::string TplText(const LoadedLog& L, int32_t cluster) {
 
 void LoadedLog::EnsureMined() { lv::EnsureTemplates(model, drain, lineTpl); }
 
+void LoadedLog::EnsureOps() {
+    if (opsDone) return;
+    EnsureMined();
+    ops = DetectOperations(model, BuildAnomalyInput(model, lineTpl, drain.clusters().size()),
+                           [this](int32_t c) -> const std::vector<std::string>* {
+                               return (c >= 0 && (size_t)c < drain.clusters().size())
+                                          ? &drain.clusters()[(size_t)c].tokens
+                                          : nullptr;
+                           });
+    opsDone = true;
+}
+
 void LoadedLog::EnsureAnomalies() {
     if (anomaliesDone) return;
     EnsureMined();
     anomalies = DetectAnomalies(BuildAnomalyInput(model, lineTpl, drain.clusters().size()),
                                 [this](int32_t id) { return drain.templateText(id); });
+    EnsureOps();
+    uint64_t lastKey = 0;
+    for (uint32_t idx : model.visible())
+        if (PlausibleTsKey(model.line(idx).tsKey)) lastKey = std::max(lastKey, model.line(idx).tsKey);
+    MergeFindings(anomalies, SlowSpanFindings(ops, lastKey));
     anomaliesDone = true;
 }
 
@@ -580,7 +597,7 @@ json Anomalies(LoadedLog& L, size_t n) {
     o["analyzed"] = L.model.visible().size();
     o["found"] = L.anomalies.size();
     json rows = json::array();
-    static const char* kKind[] = {"rare", "gap", "late", "run", "error", "thread-stall"};
+    static const char* kKind[] = {"rare", "gap", "late", "run", "error", "thread-stall", "slow-span"};
     for (size_t k = 0; k < L.anomalies.size() && k < n; ++k) {
         const AnomalyFinding& f = L.anomalies[k];
         json r = json::object();
@@ -765,6 +782,55 @@ json Tests(LoadedLog& L, size_t maxFailures) {
     return o;
 }
 
+json Operations(LoadedLog& L, size_t perType) {
+    L.EnsureOps();
+    if (L.ops.types.empty()) return json();
+    json o = json::object();
+    o["analyzed"] = L.ops.analyzed;
+    json types = json::array();
+    for (const OpType& t : L.ops.types) {
+        json r = json::object();
+        r["type"] = t.source == OpType::Source::UnitTest ? "unit-test" : "auto";
+        r["label"] = Trunc(PlainText(L.tok, t.label, 0), 200);
+        r["count"] = t.spans.size();
+        if (t.medianMs >= 0) {
+            r["medianMs"] = t.medianMs;
+            r["p95Ms"] = t.p95Ms;
+            r["maxMs"] = t.maxMs;
+        }
+        if (t.failed) r["failed"] = t.failed;
+        if (t.unfinished) r["unfinished"] = t.unfinished;
+        if (t.withErrors) r["withErrorsInside"] = t.withErrors;
+        if (t.crossThread) r["crossThread"] = true;
+        auto spanJson = [&](const OpSpan& s) {
+            json j = json::object();
+            if (!s.name.empty()) j["name"] = Trunc(s.name, 160);
+            if (s.ms >= 0) j["ms"] = s.ms;
+            if (s.failed) j["failed"] = true;
+            if (s.unfinished) j["unfinished"] = true;
+            if (s.errorsInside) j["errorsInside"] = s.errorsInside;
+            j["start"] = LineJson(L, s.startLine, 200);
+            if (!s.unfinished && s.endLine != s.startLine) j["end"] = LineJson(L, s.endLine, 200);
+            return j;
+        };
+        // Failed / unfinished first (chronological), then the slowest.
+        json bad = json::array();
+        for (const OpSpan& s : t.spans)
+            if ((s.failed || s.unfinished) && bad.size() < perType) bad.push_back(spanJson(s));
+        if (!bad.empty()) r["failedOrUnfinished"] = std::move(bad);
+        std::vector<const OpSpan*> slow;
+        for (const OpSpan& s : t.spans)
+            if (s.ms >= 0) slow.push_back(&s);
+        std::stable_sort(slow.begin(), slow.end(), [](const OpSpan* a, const OpSpan* b) { return a->ms > b->ms; });
+        json sj = json::array();
+        for (size_t k = 0; k < slow.size() && k < perType; ++k) sj.push_back(spanJson(*slow[k]));
+        if (!sj.empty()) r["slowest"] = std::move(sj);
+        types.push_back(std::move(r));
+    }
+    o["types"] = std::move(types);
+    return o;
+}
+
 json TemplateLines(LoadedLog& L, int32_t cluster, size_t n) {
     L.EnsureMined();
     json o = json::object();
@@ -909,6 +975,8 @@ json FullReport(LoadedLog& L, size_t top) {
     r["anomalies"] = Anomalies(L, top);
     json t = Tests(L);
     if (!t.isNull()) r["tests"] = std::move(t);
+    json ops = Operations(L, 2);
+    if (!ops.isNull()) r["operations"] = std::move(ops);
     return r;
 }
 
@@ -1023,6 +1091,28 @@ std::string RenderText(const json& r) {
         if (f.find("kind")->str() == "error") continue;  // listed under rare errors above
         Line(out, "%-4s %s  — %s  %s", f.find("kind")->str().c_str(), f.find("what")->str().c_str(),
              f.find("why")->str().c_str(), LineRef(*f.find("at")).c_str());
+    }
+
+    if (const json* ops = r.find("operations")) {
+        Line(out, "\n== operations (start/end spans; count, median / p95 / max) ==");
+        for (const json& t : ops->find("types")->items()) {
+            std::string dur = t.find("medianMs")
+                                  ? FormatMs((uint64_t)t.find("medianMs")->integer()) + " / " +
+                                        FormatMs((uint64_t)t.find("p95Ms")->integer()) + " / " +
+                                        FormatMs((uint64_t)t.find("maxMs")->integer())
+                                  : std::string("-");
+            std::string extra;
+            if (const json* f = t.find("failed")) extra += "  failed " + std::to_string(f->integer());
+            if (const json* u = t.find("unfinished")) extra += "  never ended " + std::to_string(u->integer());
+            Line(out, "%6lldx  %s  %s%s", (long long)t.find("count")->integer(), dur.c_str(),
+                 t.find("label")->str().c_str(), extra.c_str());
+            if (const json* bad = t.find("failedOrUnfinished"))
+                for (const json& s : bad->items())
+                    Line(out, "         %s %s  %s", s.find("unfinished") ? "open" : "FAIL",
+                         LineRef(*s.find("start")).c_str(),
+                         s.find("name") ? s.find("name")->str().c_str()
+                                        : s.find("start")->find("text")->str().c_str());
+        }
     }
 
     auto topBlock = [&](const char* title, const json& tp) {

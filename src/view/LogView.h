@@ -167,6 +167,16 @@ public:
     void SetCompactColumns(bool on);
     bool compactColumns() const { return compact_; }
 
+    // Time-delta column (roadmap #11), right after the timestamp: 0 = off,
+    // 1 = time since the previous visible line, 2 = since the previous visible
+    // line of the same thread. Gaps of ≥ 1 s read amber, ≥ 10 s red (per thread:
+    // ≥ 10 s / ≥ 60 s).
+    void SetDeltaMode(int mode);
+    int deltaMode() const { return deltaMode_; }
+    // Fired when a mouse selection ends spanning ≥ 2 rows: the visible rows of
+    // its first and last line (host shows the elapsed time between them).
+    std::function<void(int visFrom, int visTo)> onSelectionSpan;
+
     // Selection commands (also invoked from the menu/accelerators).
     void SelectAll();
     void CopySelection();
@@ -336,6 +346,13 @@ private:
     int caretRow_ = -1, caretCol_ = 0;
     bool copyMeta_ = false;    // prepend line# / thread / timestamp when copying
     bool compact_ = false;     // shrink thread column + show time-of-day only
+    int deltaMode_ = 0;        // time-delta column: 0 off, 1 previous line, 2 previous same-thread line
+    float xDelta_ = 0, wDelta_ = 0;
+    std::vector<int64_t> deltaMs_;  // per visible row; -1 = unknown
+    uint64_t deltaGen_ = ~0ull;
+    size_t deltaN_ = 0;
+    int deltaFor_ = 0;
+    void EnsureDeltas();
 };
 
 }  // namespace lv

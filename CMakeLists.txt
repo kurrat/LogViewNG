@@ -37,6 +37,7 @@ set(LOGVIEW_CORE_SOURCES
   src/model/Drain.cpp
   src/analysis/Anomaly.cpp
   src/analysis/Analytics.cpp
+  src/analysis/Operations.cpp
   src/search/PatMatch.cpp
   src/search/Search.cpp
   src/search/FileScan.cpp
@@ -63,6 +64,9 @@ target_sources(LogView PRIVATE
   src/app/TagChartView.cpp
   src/app/TopView.cpp
   src/app/AnomalyView.cpp
+  src/app/OpsView.cpp
+  src/app/CommandPalette.cpp
+  src/app/HtmlReport.cpp
   src/app/DetailRender.cpp
   src/app/BookmarkDialog.cpp
   src/app/Annotations.cpp

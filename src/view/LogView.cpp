@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "model/LogModel.h"
 #include "model/Severity.h"
 #include "model/Signature.h"
+#include "model/TimeKey.h"
 #include "parse/Tokenizer.h"
 #include "search/Search.h"
 #include "view/DarkMode.h"
@@ -355,7 +357,47 @@ void LogView::RecomputeColumns() {
     xTime_ = xThread_ + wThread_;
     // Full timestamp is yyyy.mm.dd-hh:mm:ss.zzz (23); compact shows hh:mm:ss.zzz.
     wTime_ = (compact_ ? 12 : 23) * cellW_ + 2 * pad;
-    xMsg_ = xTime_ + wTime_ + pad;
+    xDelta_ = xTime_ + wTime_;
+    wDelta_ = deltaMode_ ? 9 * cellW_ + 2 * pad : 0.0f;  // "+12.3 min"
+    xMsg_ = xDelta_ + wDelta_ + pad;
+}
+
+void LogView::SetDeltaMode(int mode) {
+    mode = std::clamp(mode, 0, 2);
+    if (deltaMode_ == mode) return;
+    deltaMode_ = mode;
+    deltaGen_ = ~0ull;  // recompute
+    RecomputeColumns();
+    UpdateScrollBars();
+    Invalidate();
+}
+
+// Per visible row: ms since the previous visible line (mode 1) or since the
+// previous visible line of the same thread (mode 2). O(n), recomputed only when
+// the visible set changed (generation / size) or the mode did.
+void LogView::EnsureDeltas() {
+    const auto& vis = model_.visible();
+    if (deltaGen_ == model_.generation() && deltaN_ == vis.size() && deltaFor_ == deltaMode_) return;
+    deltaGen_ = model_.generation();
+    deltaN_ = vis.size();
+    deltaFor_ = deltaMode_;
+    deltaMs_.assign(vis.size(), -1);
+    if (!deltaMode_) return;
+    std::unordered_map<uint32_t, int64_t> lastByThread;
+    int64_t last = -1;
+    for (size_t i = 0; i < vis.size(); ++i) {
+        const LogLine& l = model_.line(vis[i]);
+        if (!PlausibleTsKey(l.tsKey)) continue;
+        int64_t ms = TsKeyToMs(l.tsKey);
+        if (deltaMode_ == 1) {
+            if (last >= 0 && ms >= last) deltaMs_[i] = ms - last;
+            last = ms;
+        } else {
+            auto it = lastByThread.find(l.threadId);
+            if (it != lastByThread.end() && ms >= it->second) deltaMs_[i] = ms - it->second;
+            lastByThread[l.threadId] = ms;
+        }
+    }
 }
 
 // ---- Condense repeated: display-row layer (feature #9) ---------------------
@@ -897,6 +939,7 @@ void LogView::OnPaint() {
                   D2D1::Point2F(xMsg_ - cellW_ * 0.5f, (float)contentH_),
                   Brush(theme_.gridLine), 1.0f);
 
+    if (deltaMode_) EnsureDeltas();
     const auto& vis = model_.visible();
     int rows = visibleRows();
     int total = displayCount();
@@ -1011,6 +1054,21 @@ void LogView::OnPaint() {
             if (c != std::string_view::npos && c >= 2) tsv.remove_prefix(c - 2);
         }
         DrawTimeColumn(xTime_, y, wTime_, tsv);
+        if (deltaMode_ && vStart < deltaMs_.size() && deltaMs_[vStart] >= 0) {
+            const int64_t d = deltaMs_[vStart];
+            wchar_t buf[24];
+            if (d < 1000) swprintf(buf, 24, L"+%lld ms", (long long)d);
+            else if (d < 60000) swprintf(buf, 24, L"+%.1f s", d / 1000.0);
+            else if (d < 3600000) swprintf(buf, 24, L"+%.1f min", d / 60000.0);
+            else swprintf(buf, 24, L"+%.1f h", d / 3600000.0);
+            // Same-thread deltas are naturally longer (periodic pollers), so
+            // their alert tints start later: 1 s / 10 s overall, 10 s / 60 s per thread.
+            const int64_t warnAt = deltaMode_ == 2 ? 10000 : 1000;
+            const int64_t errAt = deltaMode_ == 2 ? 60000 : 10000;
+            const Color c = d >= errAt ? kSevErrorColor : d >= warnAt ? kSevWarnColor
+                            : d == 0 ? theme_.metaMillisSep : theme_.metaMillis;
+            DrawColumnText(fmt_[0], c, xDelta_, y, wDelta_, buf, true);
+        }
 
         // First row of an expanded run: a ▾ caret in the pad gap before the
         // message so the run can be collapsed again (click zone handled in
@@ -1457,6 +1515,11 @@ void LogView::OnLButtonUp(int x, int y) {
     ReleaseCapture();
     hitTest(x, y, caretRow_, caretCol_);
     Invalidate();
+    if (onSelectionSpan && anchorRow_ >= 0 && caretRow_ >= 0 && anchorRow_ != caretRow_) {
+        int a = displayToVisible(std::min(anchorRow_, caretRow_));
+        int b = displayToVisible(std::max(anchorRow_, caretRow_));
+        if (a >= 0 && b > a) onSelectionSpan(a, b);
+    }
 }
 
 void LogView::OnThemeChanged() {

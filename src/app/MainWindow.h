@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "analysis/Anomaly.h"
+#include "analysis/Operations.h"
+#include "app/CommandPalette.h"
 #include "app/AboutBox.h"
 #include "app/Annotations.h"
 #include "app/Bookmarks.h"
@@ -255,6 +257,28 @@ private:
     void OnAnomalyPick(int index);      // findings row clicked: jump the canvas
     void ShowAnomalyMenu(int index, int screenX, int screenY);  // row right-click
 
+    // Operations tab (analysis/Operations.h: start/end spans + unit tests over
+    // the visible set, same scope as Anomalies). Types expand into instances;
+    // the expand state is kept by type label across rebuilds.
+    OpsResult DetectOps(const AnomalyInput& in);  // run the detection (templates must be mined)
+    void RebuildOps();
+    void RenderOpsRows(bool keepScroll);
+    void OnOpsPick(int index);
+    void ShowOpsMenu(int index, int screenX, int screenY);
+
+    // Recent files / source sets (⋯ → Recent; HKCU RecentFiles, '|'-joined paths).
+    void NoteRecent();
+    void OpenRecent(size_t index);
+    // Follow-tail alerts: flash / notify on new error or favourite-match lines.
+    void CheckAlerts(size_t fromLine);
+    void ShowToast(const std::wstring& title, const std::wstring& text);
+    void RemoveTray();
+    void JumpToLine(uint32_t lineIdx);  // scroll the canvas to a model line if visible
+    // Analysis report (HTML) of the visible view: overview, anomalies, operations, top, tags.
+    void ExportReport();
+    // Command palette (Ctrl+Shift+P).
+    void ShowPalette();
+
     // Data extraction (Extract tab): named fields pulled from each line's inner
     // payload, shown as extra canvas columns. Fields + presets persist in HKCU.
     void ApplyExtractFields(bool save);  // recompile rules + push columns + refresh tab
@@ -294,6 +318,22 @@ private:
     bool tagChartDirty_ = true;   // Tags chart is stale (rebuilt when shown)
     bool topDirty_ = true;        // Top-messages list is stale (rebuilt when shown)
     bool anomaliesDirty_ = true;  // Anomalies list is stale (rebuilt when shown)
+    bool opsDirty_ = true;        // Operations list is stale (rebuilt when shown)
+    int deltaMode_ = 0;           // time-delta column (HKCU DeltaColumn): 0 off, 1 prev line, 2 prev same thread
+    std::vector<std::wstring> recent_;  // MRU entries, '|'-joined source paths
+    bool suppressRecent_ = false;       // OpenMerged: record the set once at the end
+    bool alertErrors_ = false;    // HKCU AlertErrors: alert on new error lines while following
+    bool alertFavs_ = false;      // HKCU AlertFavourites: … and on search-favourite matches
+    bool alertToast_ = false;     // HKCU AlertToast: Windows notification, not just a taskbar flash
+    unsigned long long lastAlertTick_ = 0;
+    uint32_t alertLine_ = UINT32_MAX;  // model line of the last alert (notification click jumps there)
+    bool trayAdded_ = false;
+    std::unique_ptr<CommandPalette> palette_;
+    OpsResult ops_;               // Operations tab data
+    uint64_t opsGen_ = 0;         // model generation ops_ was computed against
+    std::set<std::string> opsExpanded_;  // expanded type labels
+    struct OpsRowRef { int type = -1; int span = -1; };  // span -1 = type row
+    std::vector<OpsRowRef> opsRows_;     // parallel to the tab's rows
 
     // Anomalies: the findings behind the tab's rows (parallel by index) and the
     // model generation they were computed against (a changed generation means

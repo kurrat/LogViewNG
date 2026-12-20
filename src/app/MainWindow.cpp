@@ -26,6 +26,7 @@
 #include "app/BookmarkDialog.h"
 #include "app/DetailRender.h"
 #include "app/DrawUtil.h"
+#include "app/HtmlReport.h"
 #include "app/TagChartView.h"
 #include "app/TopView.h"
 #include "export/ClipboardExport.h"
@@ -89,7 +90,20 @@ enum MenuId : int {
     ID_HELP_MANUAL = 1043,
     ID_MUTES_FORGET = 1044,
     ID_SCAN_ZLF = 1045,
+    ID_RECENT_CLEAR = 1046,
+    ID_ALERT_ERRORS = 1047,
+    ID_ALERT_FAVS = 1048,
+    ID_ALERT_TOAST = 1049,
     ID_NOTE_GRACE_BASE = 1050,  // ..1054: orphaned-note grace choices (kGraceChoices)
+    ID_EXPORT_REPORT = 1056,
+    ID_PALETTE = 1057,
+    ID_DELTA_BASE = 1060,       // ..1062: time-delta column off / previous line / same thread
+    ID_PAL_FINDALL = 1070,      // palette-only actions (toolbar buttons)
+    ID_PAL_FILTER = 1071,
+    ID_PAL_BUILDER = 1072,
+    ID_PAL_CONDENSE = 1073,
+    ID_PAL_TAB_BASE = 1080,     // ..1090: show results tab i
+    ID_RECENT_BASE = 1400,      // 1400+i = open recent entry i
     ID_FOLDER_BASE = 1100,  // 1100+i = remove configured folder i
     ID_FAV_BASE = 1200,     // 1200+i = run find-all for favourite i
     ID_ZOOM_BASE = 1300,    // 1300+i = set zoom to kZoomPresets[i]
@@ -110,6 +124,7 @@ constexpr UINT WM_APP_FINDALLDONE = WM_APP + 6;  // lParam = new MainWindow::Fin
 // Add-sources scans only), so the picker fills while the scan runs.
 constexpr UINT WM_APP_RELPROGRESS = WM_APP + 30;
 constexpr UINT WM_APP_RELITEM = WM_APP + 31;
+constexpr UINT WM_APP_TRAY = WM_APP + 33;       // notification-area icon callback (alerts)
 constexpr UINT WM_APP_NOTESWEEP = WM_APP + 32;  // lParam = new vector<AnnotationStore::Presence>
 constexpr UINT_PTR TIMER_TAIL = 1;
 
@@ -479,6 +494,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     TagChartView::RegisterClass(hinst);
     TopView::RegisterClass(hinst);
     AnomalyView::RegisterClass(hinst);
+    OpsView::RegisterClass(hinst);
+    CommandPalette::RegisterClass(hinst);
     StatusBar::RegisterClass(hinst);
     AboutBox::RegisterClass(hinst);
 
@@ -568,6 +585,10 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
     about_ = std::make_unique<AboutBox>(theme_);
     about_->Create(hinst, hwnd_);
 
+    palette_ = std::make_unique<CommandPalette>(theme_);
+    palette_->Create(hinst, hwnd_);
+    palette_->onRun = [this](int id) { PostMessageW(hwnd_, WM_COMMAND, (WPARAM)id, 0); };
+
     picker_ = std::make_unique<SourcePicker>(theme_);
     picker_->Create(hinst, hwnd_);
     // The picker is only populated by a related-logs scan, so its picks must not
@@ -622,6 +643,16 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"FindInFilesZlf", RRF_RT_REG_DWORD, nullptr,
                          &v, &cb) == ERROR_SUCCESS)
             scanZlf_ = v != 0;
+        auto rd = [&](const wchar_t* name, bool& out) {
+            DWORD x = 0, c = sizeof(x);
+            if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, name, RRF_RT_REG_DWORD, nullptr, &x, &c) ==
+                ERROR_SUCCESS)
+                out = x != 0;
+        };
+        rd(L"AlertErrors", alertErrors_);
+        rd(L"AlertFavourites", alertFavs_);
+        rd(L"AlertToast", alertToast_);
+        recent_ = ReadMultiSz(L"RecentFiles");
     }
     results_->setFileSortByHits(fileSortByHits_);
     results_->onFileSort = [this](bool byHits) {
@@ -671,6 +702,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (!resultsCollapsed_ && results_->activeTab() == 7 && tagChartDirty_) RebuildTagChart();
         if (!resultsCollapsed_ && results_->activeTab() == 8 && topDirty_) RebuildTopList();
         if (!resultsCollapsed_ && results_->activeTab() == 9 && anomaliesDirty_) RebuildAnomalies();
+        if (!resultsCollapsed_ && results_->activeTab() == 10 && opsDirty_) RebuildOps();
     };
     results_->onToggleDock = [this] {
         resultsDockRight_ = !resultsDockRight_;
@@ -741,6 +773,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         if (tab == 7 && tagChartDirty_) RebuildTagChart();
         if (tab == 8 && topDirty_) RebuildTopList();
         if (tab == 9 && anomaliesDirty_) RebuildAnomalies();
+        if (tab == 10 && opsDirty_) RebuildOps();
     };
     results_->tagChart()->onTagClick = [this](int styleId) { OnTagChartClick(styleId); };
     results_->topView()->onPick = [this](int32_t cluster) { OnTopPick(cluster); };
@@ -748,6 +781,8 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         ShowTopMenu(cluster, x, y);
     };
     results_->anomalies()->onPick = [this](int index) { OnAnomalyPick(index); };
+    results_->ops()->onPick = [this](int index) { OnOpsPick(index); };
+    results_->ops()->onContextMenu = [this](int index, int x, int y) { ShowOpsMenu(index, x, y); };
     results_->anomalies()->onContextMenu = [this](int index, int x, int y) {
         ShowAnomalyMenu(index, x, y);
     };
@@ -812,6 +847,7 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
         {FVIRTKEY | FCONTROL, 'G', ID_GOTO},
         {FVIRTKEY | FCONTROL, 'B', ID_BOOKMARK_ADD},
         {FVIRTKEY | FCONTROL, '0', ID_ZOOM_RESET},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'P', ID_PALETTE},
     };
     accel_ = CreateAcceleratorTableW(accels, (int)(sizeof(accels) / sizeof(accels[0])));
 
@@ -835,6 +871,27 @@ bool MainWindow::Create(HINSTANCE hinst, int nCmdShow) {
                        buf[0] == L'1';
         view_->SetCompactColumns(compactCols_);
     }
+
+    // Time-delta column (roadmap #11). Default off.
+    {
+        DWORD v = 0, cb = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, kRegKey, L"DeltaColumn", RRF_RT_REG_DWORD, nullptr, &v,
+                         &cb) == ERROR_SUCCESS)
+            deltaMode_ = (int)std::min<DWORD>(v, 2);
+        view_->SetDeltaMode(deltaMode_);
+    }
+    // Selecting a range of lines shows the elapsed time between its ends.
+    view_->onSelectionSpan = [this](int a, int b) {
+        const auto& vis = model_.visible();
+        if (!status_ || a < 0 || b >= (int)vis.size()) return;
+        const LogLine& la = model_.line(vis[(size_t)a]);
+        const LogLine& lb = model_.line(vis[(size_t)b]);
+        if (!PlausibleTsKey(la.tsKey) || !PlausibleTsKey(lb.tsKey)) return;
+        int64_t d = TsSpanMs(la.tsKey, lb.tsKey);
+        std::wstring dur = d >= 0 ? draw::Widen(FormatMs((uint64_t)d)) : L"-" + draw::Widen(FormatMs((uint64_t)-d));
+        status_->setText(L"\x0394 " + dur + L" from line #" + std::to_wstring(la.srcLineNo) + L" to #" +
+                         std::to_wstring(lb.srcLineNo) + L" (" + std::to_wstring(b - a + 1) + L" lines selected)");
+    };
 
     // Restore the "condense repeated lines" preference (feature #9). Default off.
     {
@@ -946,6 +1003,7 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             if (goto_) goto_->OnDpiChanged(dpi_);
             if (picker_) picker_->OnDpiChanged(dpi_);
             if (about_) about_->OnDpiChanged(dpi_);
+            if (palette_) palette_->OnDpiChanged(dpi_);
             const RECT* r = reinterpret_cast<const RECT*>(lParam);
             SetWindowPos(hwnd_, nullptr, r->left, r->top, r->right - r->left,
                          r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1094,7 +1152,18 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             delete r;
             return 0;
         }
+        case WM_APP_TRAY: {
+            // NOTIFYICON_VERSION_4: the event is in LOWORD(lParam).
+            UINT ev = LOWORD(lParam);
+            if (ev == NIN_BALLOONUSERCLICK || ev == WM_LBUTTONUP || ev == NIN_SELECT) {
+                if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+                SetForegroundWindow(hwnd_);
+                if (alertLine_ != UINT32_MAX) JumpToLine(alertLine_);
+            }
+            return 0;
+        }
         case WM_DESTROY:
+            RemoveTray();
             if (saveWinPos_) SaveWindowPlacement();
             PostQuitMessage(0);
             return 0;
@@ -1346,6 +1415,20 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
         return;
     }
     // A search favourite was chosen: load it into the field and list all matches.
+    if (id >= ID_RECENT_BASE && id < ID_RECENT_BASE + (int)recent_.size()) {
+        OpenRecent((size_t)(id - ID_RECENT_BASE));
+        return;
+    }
+    if (id >= ID_PAL_TAB_BASE && id < ID_PAL_TAB_BASE + ResultsView::kTabCount) {
+        if (results_) {
+            if (results_->collapsed()) results_->expand();
+            results_->setActiveTab(id - ID_PAL_TAB_BASE);
+            resultsCollapsed_ = results_->collapsed();
+            SaveResultsCollapsed();
+            LayoutChildren();
+        }
+        return;
+    }
     if (id >= ID_FAV_BASE && id < ID_FAV_BASE + (int)favourites_.size()) {
         if (toolbar_) {
             toolbar_->setSearch(ToUtf8(favourites_[id - ID_FAV_BASE]), toolbar_->mode(),
@@ -1361,6 +1444,43 @@ void MainWindow::OnCommand(int id, int code, HWND ctl) {
             if (about_) about_->Show();
             return;
         case ID_MUTES_FORGET: ForgetMutedTemplates(); return;
+        case ID_EXPORT_REPORT: ExportReport(); return;
+        case ID_PALETTE: ShowPalette(); return;
+        case ID_PAL_FINDALL: OnFindAll(); return;
+        case ID_PAL_FILTER: OnToggleSearchFilter(); return;
+        case ID_PAL_BUILDER: ToggleQueryBuilder(); return;
+        case ID_PAL_CONDENSE: if (toolbar_ && toolbar_->onToggleCondense) toolbar_->onToggleCondense(); return;
+        case ID_RECENT_CLEAR:
+            recent_.clear();
+            WriteMultiSz(L"RecentFiles", recent_);
+            return;
+        case ID_DELTA_BASE: case ID_DELTA_BASE + 1: case ID_DELTA_BASE + 2: {
+            deltaMode_ = id - ID_DELTA_BASE;
+            if (view_) view_->SetDeltaMode(deltaMode_);
+            DWORD v = (DWORD)deltaMode_;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"DeltaColumn", REG_DWORD, &v, sizeof(v));
+            if (status_)
+                status_->setText(deltaMode_ == 0 ? L"Time-delta column off"
+                                 : deltaMode_ == 1 ? L"Time-delta column: time since the previous line"
+                                                   : L"Time-delta column: time since the previous line of the same thread");
+            return;
+        }
+        case ID_ALERT_ERRORS: case ID_ALERT_FAVS: case ID_ALERT_TOAST: {
+            bool& flag = id == ID_ALERT_ERRORS ? alertErrors_ : id == ID_ALERT_FAVS ? alertFavs_ : alertToast_;
+            flag = !flag;
+            DWORD v = flag ? 1 : 0;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey,
+                            id == ID_ALERT_ERRORS ? L"AlertErrors" : id == ID_ALERT_FAVS ? L"AlertFavourites" : L"AlertToast",
+                            REG_DWORD, &v, sizeof(v));
+            if (id == ID_ALERT_TOAST && !alertToast_) RemoveTray();
+            if (status_)
+                status_->setText(id == ID_ALERT_TOAST
+                                     ? (alertToast_ ? L"Alerts also show a Windows notification"
+                                                    : L"Alerts only flash the taskbar button")
+                                     : (flag ? L"While following, new matching lines flash the taskbar button"
+                                             : L"Alert turned off"));
+            return;
+        }
         case ID_NOTE_GRACE_BASE: case ID_NOTE_GRACE_BASE + 1: case ID_NOTE_GRACE_BASE + 2:
         case ID_NOTE_GRACE_BASE + 3: case ID_NOTE_GRACE_BASE + 4: {
             noteGraceDays_ = kGraceChoices[id - ID_NOTE_GRACE_BASE];
@@ -1496,6 +1616,34 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, ID_FILE_OPEN, L"Open…\tCtrl+O");
     AppendMenuW(m, MF_STRING, ID_EDIT_MERGE, L"Merge logs…");
+    {
+        HMENU rm = CreatePopupMenu();
+        for (size_t i = 0; i < recent_.size(); ++i) {
+            std::vector<std::wstring> parts;
+            size_t a = 0;
+            while (a <= recent_[i].size()) {
+                size_t b = recent_[i].find(L'|', a);
+                if (b == std::wstring::npos) b = recent_[i].size();
+                if (b > a) parts.push_back(recent_[i].substr(a, b - a));
+                a = b + 1;
+            }
+            if (parts.empty()) continue;
+            std::filesystem::path p(parts[0]);
+            std::wstring label = p.filename().wstring();
+            if (parts.size() > 1) label += L" + " + std::to_wstring(parts.size() - 1) + L" more";
+            label += L"   \x2014 " + p.parent_path().wstring();
+            if (label.size() > 90) label = label.substr(0, 87) + L"…";
+            std::wstring esc;
+            for (wchar_t c : label) { esc += c; if (c == L'&') esc += L'&'; }
+            AppendMenuW(rm, MF_STRING, ID_RECENT_BASE + (UINT)i, esc.c_str());
+        }
+        if (recent_.empty()) AppendMenuW(rm, MF_STRING | MF_GRAYED, 0, L"(no recent logs)");
+        else {
+            AppendMenuW(rm, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(rm, MF_STRING, ID_RECENT_CLEAR, L"Clear list");
+        }
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)rm, L"Recent");
+    }
     AppendMenuW(m, MF_STRING, ID_LOAD_NOW, L"Load logs around now");
     AppendMenuW(m, MF_STRING | (sources_.empty() ? MF_GRAYED : MF_ENABLED), ID_COMPLETE,
                 L"Complete with related logs");
@@ -1520,11 +1668,32 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, ID_EDIT_SAVE_RTF, L"Save selection as RTF…");
     AppendMenuW(m, MF_STRING, ID_EDIT_SAVE_HTML, L"Save selection as HTML…");
+    AppendMenuW(m, MF_STRING | (sources_.empty() ? MF_GRAYED : MF_ENABLED), ID_EXPORT_REPORT,
+                L"Export analysis report (HTML)…");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (copyMeta_ ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_COPYMETA,
                 L"Copy line # / thread / timestamp too");
     AppendMenuW(m, MF_STRING | (compactCols_ ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_COMPACT,
                 L"Compact columns (thread + time only)");
+    {
+        HMENU dm = CreatePopupMenu();
+        const wchar_t* labels[3] = {L"Off", L"Time since the previous line",
+                                    L"Time since the previous line of the same thread"};
+        for (int i = 0; i < 3; ++i)
+            AppendMenuW(dm, MF_STRING | (deltaMode_ == i ? MF_CHECKED : 0), ID_DELTA_BASE + i, labels[i]);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)dm, L"Time-delta column");
+    }
+    {
+        HMENU am = CreatePopupMenu();
+        AppendMenuW(am, MF_STRING | (alertErrors_ ? MF_CHECKED : 0), ID_ALERT_ERRORS,
+                    L"Alert on new error lines");
+        AppendMenuW(am, MF_STRING | (alertFavs_ ? MF_CHECKED : 0), ID_ALERT_FAVS,
+                    L"Alert on new lines matching a search favourite");
+        AppendMenuW(am, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(am, MF_STRING | (alertToast_ ? MF_CHECKED : 0), ID_ALERT_TOAST,
+                    L"Also show a Windows notification");
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)am, L"Alerts while following");
+    }
     AppendMenuW(m, MF_STRING | (saveWinPos_ ? MF_CHECKED : MF_UNCHECKED), ID_SAVEWINPOS_TOGGLE,
                 L"Remember window position");
     AppendMenuW(m, MF_STRING | (muteText_.empty() ? MF_GRAYED : MF_ENABLED), ID_MUTES_FORGET,
@@ -1543,6 +1712,7 @@ void MainWindow::ShowOverflowMenu(int x, int y) {
     AppendMenuW(m, MF_STRING | (theme_.dark ? MF_CHECKED : MF_UNCHECKED), ID_VIEW_DARK,
                 L"Dark theme");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, ID_PALETTE, L"Command palette…\tCtrl+Shift+P");
     AppendMenuW(m, MF_STRING, ID_HELP_MANUAL, L"Manual (online)");
     AppendMenuW(m, MF_STRING, ID_HELP_ABOUT, L"About LogViewNG…");
     AppendMenuW(m, MF_STRING, ID_FILE_EXIT, L"Exit");
@@ -1698,6 +1868,7 @@ void MainWindow::LoadFile(const std::wstring& path, bool keepFileList) {
     // Loading while a tail is active replaces the watched (folder, family) set;
     // re-baseline so the new family's pre-existing rotations aren't "new".
     if (following_) SnapshotTailFiles();
+    NoteRecent();
 }
 
 void MainWindow::MergeFile(const std::wstring& path, bool related) {
@@ -1721,6 +1892,7 @@ void MainWindow::MergeFile(const std::wstring& path, bool related) {
     // re-baseline so the files already on disk for those families don't all get
     // slurped in as "newly appeared" on the next monitor tick.
     if (following_) SnapshotTailFiles();
+    NoteRecent();
 }
 
 void MainWindow::OnMergeLogs() {
@@ -1803,11 +1975,13 @@ void MainWindow::MarkAnalyticsChanged() {
     tagChartDirty_ = true;
     topDirty_ = true;
     anomaliesDirty_ = true;
+    opsDirty_ = true;
     if (!results_ || results_->collapsed()) return;
     if (results_->activeTab() == 6) RebuildActivity();
     if (results_->activeTab() == 7) RebuildTagChart();
     if (results_->activeTab() == 8) RebuildTopList();
     if (results_->activeTab() == 9) RebuildAnomalies();
+    if (results_->activeTab() == 10) RebuildOps();
 }
 
 // The anomaly detectors run over the visible set, so they also go stale on
@@ -1815,7 +1989,9 @@ void MainWindow::MarkAnalyticsChanged() {
 // tag solo) — those paths call this narrower hook instead.
 void MainWindow::MarkAnomaliesChanged() {
     anomaliesDirty_ = true;
+    opsDirty_ = true;  // same scope (the visible set)
     if (results_ && !results_->collapsed() && results_->activeTab() == 9) RebuildAnomalies();
+    if (results_ && !results_->collapsed() && results_->activeTab() == 10) RebuildOps();
 }
 
 // Count lines per (source, time bucket) and hand the series to the chart. Only
@@ -2073,8 +2249,15 @@ void MainWindow::RebuildAnomalies() {
     anomaliesDirty_ = false;
     EnsureTemplates();
     const size_t analyzed = model_.visible().size();
-    anomFindings_ = DetectAnomalies(BuildAnomalyInput(model_, lineTpl_, drain_.clusters().size()),
-                                    [this](int32_t id) { return drain_.templateText(id); });
+    const AnomalyInput in = BuildAnomalyInput(model_, lineTpl_, drain_.clusters().size());
+    anomFindings_ = DetectAnomalies(in, [this](int32_t id) { return drain_.templateText(id); });
+    // Slow / never-finished operations (analysis/Operations.h) join the list.
+    {
+        uint64_t lastKey = 0;
+        for (uint64_t k : in.tsKey)
+            if (PlausibleTsKey(k)) lastKey = std::max(lastKey, k);
+        MergeFindings(anomFindings_, SlowSpanFindings(DetectOps(in), lastKey));
+    }
     anomGen_ = model_.generation();
 
     std::vector<AnomalyView::Row> rows;
@@ -2083,15 +2266,17 @@ void MainWindow::RebuildAnomalies() {
         AnomalyView::Row& r = rows.emplace_back();
         r.cluster = f.cluster;
         r.value = draw::Widen(FormatTimeOfDay(f.atKey));
-        r.kind = (int)f.kind;  // Rare/Gap/Late/Run/RareError/ThreadGap = chip 0..5
-        if (f.kind == AnomalyFinding::Kind::Gap || f.kind == AnomalyFinding::Kind::ThreadGap) {
+        r.kind = (int)f.kind;  // Rare/Gap/Late/Run/RareError/ThreadGap/SlowSpan = chip 0..6
+        if (f.kind == AnomalyFinding::Kind::Gap || f.kind == AnomalyFinding::Kind::ThreadGap ||
+            f.kind == AnomalyFinding::Kind::SlowSpan) {
             r.text = draw::Widen(AnomalyHeadline(model_, f, nullptr));
         } else {
             r.text = PlainPreview(drain_.templateText(f.cluster));
             if (r.text.empty()) r.text = L"(empty line)";
         }
         r.note = draw::Widen(AnomalyReason(f));
-        r.muted = f.cluster >= 0 && mutedTpl_.count(f.cluster) != 0;
+        r.muted = f.kind != AnomalyFinding::Kind::SlowSpan && f.cluster >= 0 &&
+                  mutedTpl_.count(f.cluster) != 0;
     }
     results_->anomalies()->setData(std::move(rows), analyzed);
 }
@@ -2144,6 +2329,14 @@ void MainWindow::OnAnomalyPick(int index) {
                              L" while other threads logged " + std::to_wstring(f.others) +
                              L" lines — its typical gap is " + draw::Widen(FormatMs(f.typicalMs)));
             break;
+        case AnomalyFinding::Kind::SlowSpan:
+            status_->setText(draw::Widen(AnomalySlowSpanText(f)) +
+                             (f.toEnd ? L" — " + std::to_wstring(f.count) +
+                                            L" other runs of this operation did finish"
+                                      : L" — its typical duration is " +
+                                            draw::Widen(FormatMs(f.typicalMs)) + L" over " +
+                                            std::to_wstring(f.count) + L" runs (Operations tab)"));
+            break;
         case AnomalyFinding::Kind::RareError:
             status_->setText(L"Rare error: this error message occurs only " +
                              (f.count == 1 ? std::wstring(L"once") : std::to_wstring(f.count) + L"×") +
@@ -2160,10 +2353,526 @@ void MainWindow::ShowAnomalyMenu(int index, int screenX, int screenY) {
     if (cluster >= 0) ShowTopMenu(cluster, screenX, screenY);
 }
 
+// ---- Operations tab ------------------------------------------------------------
+
+OpsResult MainWindow::DetectOps(const AnomalyInput& in) {
+    return DetectOperations(model_, in, [this](int32_t c) -> const std::vector<std::string>* {
+        return (c >= 0 && (size_t)c < drain_.clusters().size()) ? &drain_.clusters()[(size_t)c].tokens
+                                                                : nullptr;
+    });
+}
+
+void MainWindow::RebuildOps() {
+    if (!results_) return;
+    opsDirty_ = false;
+    EnsureTemplates();
+    ops_ = DetectOps(BuildAnomalyInput(model_, lineTpl_, drain_.clusters().size()));
+    opsGen_ = model_.generation();
+    RenderOpsRows(/*keepScroll=*/false);
+}
+
+namespace {
+std::wstring OpsStats(const OpType& t) {
+    std::wstring s;
+    if (t.medianMs >= 0)
+        s = L"median " + draw::Widen(FormatMs((uint64_t)t.medianMs)) + L" \x00B7 p95 " +
+            draw::Widen(FormatMs((uint64_t)t.p95Ms)) + L" \x00B7 max " +
+            draw::Widen(FormatMs((uint64_t)t.maxMs));
+    auto add = [&](const std::wstring& x) { s += (s.empty() ? L"" : L" \x00B7 ") + x; };
+    if (t.failed) add(std::to_wstring(t.failed) + L" failed");
+    if (t.unfinished) add(std::to_wstring(t.unfinished) + L" never ended");
+    if (t.withErrors) add(std::to_wstring(t.withErrors) + L" with errors inside");
+    if (t.crossThread) add(L"ends on other threads");
+    return s;
+}
+}  // namespace
+
+// Flatten ops_ into the tab's rows: one per type, and for expanded types their
+// instances — failed / never-ended first (chronological), then by duration.
+void MainWindow::RenderOpsRows(bool keepScroll) {
+    std::vector<OpsView::Row> rows;
+    opsRows_.clear();
+    for (size_t ti = 0; ti < ops_.types.size(); ++ti) {
+        const OpType& t = ops_.types[ti];
+        const bool exp = opsExpanded_.count(t.label) != 0;
+        OpsView::Row& r = rows.emplace_back();
+        r.level = 0;
+        r.chip = t.source == OpType::Source::UnitTest ? OpsView::kChipTest : OpsView::kChipOp;
+        r.expanded = exp;
+        r.text = PlainPreview(t.label);
+        r.note = OpsStats(t);
+        r.value = draw::Grouped(t.spans.size()) + L"\x00D7";
+        r.alert = t.failed || t.unfinished;
+        opsRows_.push_back({(int)ti, -1});
+        if (!exp) continue;
+        std::vector<int> order(t.spans.size());
+        for (size_t i = 0; i < order.size(); ++i) order[i] = (int)i;
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            const OpSpan& x = t.spans[(size_t)a];
+            const OpSpan& y = t.spans[(size_t)b];
+            bool px = x.failed || x.unfinished, py = y.failed || y.unfinished;
+            if (px != py) return px;
+            if (px) return false;  // problems keep chronological order
+            return x.ms > y.ms;
+        });
+        const int64_t slowFloor = t.medianMs >= 0 ? std::max<int64_t>(1000, 10 * std::max<int64_t>(t.medianMs, 1)) : -1;
+        for (int si : order) {
+            const OpSpan& s = t.spans[(size_t)si];
+            OpsView::Row& ir = rows.emplace_back();
+            ir.level = 1;
+            ir.chip = s.unfinished ? OpsView::kChipOpen : s.failed ? OpsView::kChipFail : OpsView::kChipOk;
+            uint32_t anchor = t.source == OpType::Source::UnitTest ? s.endLine : s.startLine;
+            ir.text = !s.name.empty() ? draw::Widen(s.name)
+                                      : PlainPreview(model_.msg(model_.line(anchor)));
+            if (ir.text.size() > 300) ir.text.resize(300);
+            std::wstring note = L"#" + std::to_wstring(model_.line(anchor).srcLineNo);
+            if (s.errorsInside) note += L" \x00B7 " + std::to_wstring(s.errorsInside) + L" error line(s) inside";
+            if (s.unfinished) note += L" \x00B7 never ended";
+            ir.note = note;
+            ir.value = s.ms >= 0 ? draw::Widen(FormatMs((uint64_t)s.ms)) : (s.unfinished ? L"open" : L"");
+            ir.alert = s.failed || (slowFloor > 0 && s.ms >= slowFloor);
+            opsRows_.push_back({(int)ti, si});
+        }
+    }
+    results_->ops()->setData(std::move(rows), ops_.analyzed, keepScroll);
+}
+
+void MainWindow::OnOpsPick(int index) {
+    if (index < 0 || index >= (int)opsRows_.size() || !view_) return;
+    const OpsRowRef ref = opsRows_[(size_t)index];
+    if (ref.type < 0 || ref.type >= (int)ops_.types.size()) return;
+    const OpType& t = ops_.types[(size_t)ref.type];
+    if (ref.span < 0) {  // type row: toggle
+        if (!opsExpanded_.erase(t.label)) opsExpanded_.insert(t.label);
+        RenderOpsRows(/*keepScroll=*/true);
+        if (status_)
+            status_->setText(PlainPreview(t.label) + L" \x2014 " + std::to_wstring(t.spans.size()) +
+                             L" run(s)" + (t.medianMs >= 0 ? L", typical " + draw::Widen(FormatMs((uint64_t)t.medianMs)) : L""));
+        return;
+    }
+    if (model_.generation() != opsGen_) {
+        RebuildOps();
+        if (status_) status_->setText(L"View changed \x2014 operations recomputed");
+        return;
+    }
+    const OpSpan s = t.spans[(size_t)ref.span];
+    const uint32_t target = t.source == OpType::Source::UnitTest ? s.endLine : s.startLine;
+    const auto& vis = model_.visible();
+    int row = -1;
+    for (size_t i = 0; i < vis.size(); ++i)
+        if (vis[i] == target) { row = (int)i; break; }
+    if (row < 0) {
+        RebuildOps();
+        if (status_) status_->setText(L"View changed \x2014 operations recomputed");
+        return;
+    }
+    view_->GoToVisibleRow(row);
+    lastMatchRow_ = row;
+    if (!status_) return;
+    std::wstring msg = s.name.empty() ? PlainPreview(t.label) : draw::Widen(s.name);
+    if (s.unfinished) msg += L": started here and never ended";
+    else if (s.ms >= 0) msg += L": " + draw::Widen(FormatMs((uint64_t)s.ms));
+    if (t.source == OpType::Source::UnitTest) msg += L" since the thread's previous test result";
+    else if (!s.unfinished)
+        msg += L" (lines #" + std::to_wstring(model_.line(s.startLine).srcLineNo) + L"\x2013#" +
+               std::to_wstring(model_.line(s.endLine).srcLineNo) + L")";
+    if (t.medianMs >= 0 && !s.unfinished) msg += L" \x00B7 typical " + draw::Widen(FormatMs((uint64_t)t.medianMs));
+    if (s.failed) msg += L" \x00B7 FAILED";
+    if (s.errorsInside) msg += L" \x00B7 " + std::to_wstring(s.errorsInside) + L" error line(s) on its thread meanwhile";
+    status_->setText(msg);
+}
+
+// Right-click: a type (or instance) row offers the start template's
+// Top-messages menu (list lines / mute).
+void MainWindow::ShowOpsMenu(int index, int screenX, int screenY) {
+    if (index < 0 || index >= (int)opsRows_.size()) return;
+    const OpsRowRef ref = opsRows_[(size_t)index];
+    if (ref.type < 0 || ref.type >= (int)ops_.types.size()) return;
+    int32_t c = ops_.types[(size_t)ref.type].startCluster;
+    if (c >= 0) ShowTopMenu(c, screenX, screenY);
+}
+
 void MainWindow::OpenMerged(const std::vector<std::wstring>& paths) {
     if (paths.empty()) return;
+    suppressRecent_ = true;  // record the whole set once, not each partial step
     LoadFile(paths[0]);                                   // sole source (clears model)
     for (size_t i = 1; i < paths.size(); ++i) MergeFile(paths[i]);  // append the rest
+    suppressRecent_ = false;
+    NoteRecent();
+}
+
+// ---- recent files ----------------------------------------------------------------
+
+// Remember the current source set at the top of the MRU list. An entry whose
+// first file is the same is replaced, so growing a set (merge, related logs,
+// rotation) updates its entry instead of piling up partial copies.
+void MainWindow::NoteRecent() {
+    if (suppressRecent_ || sources_.empty()) return;
+    std::wstring entry;
+    for (const auto& s : sources_) {
+        if (!entry.empty()) entry += L'|';
+        entry += s.path;
+    }
+    auto firstOf = [](const std::wstring& e) {
+        std::wstring f = e.substr(0, e.find(L'|'));
+        for (wchar_t& c : f) c = (wchar_t)towlower(c);
+        return f;
+    };
+    const std::wstring key = firstOf(entry);
+    recent_.erase(std::remove_if(recent_.begin(), recent_.end(),
+                                 [&](const std::wstring& e) { return firstOf(e) == key; }),
+                  recent_.end());
+    recent_.insert(recent_.begin(), entry);
+    if (recent_.size() > 10) recent_.resize(10);
+    WriteMultiSz(L"RecentFiles", recent_);
+}
+
+void MainWindow::OpenRecent(size_t index) {
+    if (index >= recent_.size()) return;
+    std::vector<std::wstring> paths, missing;
+    const std::wstring e = recent_[index];
+    size_t a = 0;
+    while (a <= e.size()) {
+        size_t b = e.find(L'|', a);
+        if (b == std::wstring::npos) b = e.size();
+        if (b > a) {
+            std::wstring p = e.substr(a, b - a);
+            std::error_code ec;
+            (std::filesystem::exists(std::filesystem::path(p), ec) ? paths : missing).push_back(p);
+        }
+        a = b + 1;
+    }
+    if (paths.empty()) {
+        recent_.erase(recent_.begin() + (ptrdiff_t)index);
+        WriteMultiSz(L"RecentFiles", recent_);
+        if (status_) status_->setText(L"That log no longer exists \x2014 removed from the recent list");
+        return;
+    }
+    OpenMerged(paths);
+    if (!missing.empty() && status_)
+        status_->setText(std::to_wstring(missing.size()) + L" file(s) of that set no longer exist");
+}
+
+// ---- follow-tail alerts ------------------------------------------------------------
+
+void MainWindow::JumpToLine(uint32_t lineIdx) {
+    if (!view_) return;
+    const auto& vis = model_.visible();
+    for (size_t i = 0; i < vis.size(); ++i)
+        if (vis[i] == lineIdx) {
+            view_->GoToVisibleRow((int)i);
+            lastMatchRow_ = (int)i;
+            return;
+        }
+}
+
+// Scan lines appended by the tail for errors (primary style) and/or
+// search-favourite matches (case-insensitive "contains" on the plain text).
+// While LogViewNG is not the foreground window the taskbar button flashes and,
+// if enabled, a Windows notification shows (click = jump to the line). At most
+// one flash/notification per 10 s; the status bar always reports the count.
+void MainWindow::CheckAlerts(size_t fromLine) {
+    if (!alertErrors_ && !alertFavs_) return;
+    const size_t n = model_.lineCount();
+    if (fromLine >= n) return;
+    std::vector<std::wstring> favs;
+    if (alertFavs_)
+        for (const std::wstring& f : favourites_) {
+            std::wstring l = f;
+            for (wchar_t& c : l) c = (wchar_t)towlower(c);
+            if (!l.empty()) favs.push_back(l);
+        }
+    size_t errs = 0, hits = 0;
+    uint32_t first = UINT32_MAX;
+    std::wstring firstWhy;
+    for (size_t i = fromLine, seen = 0; i < n && seen < 20000; ++i, ++seen) {
+        const LogLine& l = model_.line(i);
+        bool isErr = alertErrors_ && LineSeverity(model_, l) >= 2;
+        bool isFav = false;
+        if (!isErr && !favs.empty()) {
+            std::wstring t = draw::Widen(PlainText(tok_, model_.msg(l), 400));
+            for (wchar_t& c : t) c = (wchar_t)towlower(c);
+            for (const std::wstring& f : favs)
+                if (t.find(f) != std::wstring::npos) { isFav = true; break; }
+        }
+        if (!isErr && !isFav) continue;
+        isErr ? ++errs : ++hits;
+        if (first == UINT32_MAX) {
+            first = (uint32_t)i;
+            firstWhy = isErr ? L"New error" : L"New favourite match";
+        }
+    }
+    if (first == UINT32_MAX) return;
+    alertLine_ = first;
+    std::wstring summary;
+    if (errs) summary = std::to_wstring(errs) + L" new error line(s)";
+    if (hits) summary += (summary.empty() ? L"" : L", ") + std::to_wstring(hits) + L" favourite match(es)";
+    if (status_) status_->setText(L"Following (live) \x2014 " + summary);
+    unsigned long long now = GetTickCount64();
+    if (GetForegroundWindow() == hwnd_ || now - lastAlertTick_ < 10000) return;
+    lastAlertTick_ = now;
+    FLASHWINFO fw = {sizeof(fw), hwnd_, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
+    FlashWindowEx(&fw);
+    if (alertToast_) {
+        std::wstring text = PlainPreview(model_.msg(model_.line(first)));
+        if (text.size() > 200) text = text.substr(0, 197) + L"…";
+        ShowToast(L"LogViewNG \x2014 " + firstWhy + (errs + hits > 1 ? L" (" + summary + L")" : L""), text);
+    }
+}
+
+void MainWindow::ShowToast(const std::wstring& title, const std::wstring& text) {
+    NOTIFYICONDATAW nid = {};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd_;
+    nid.uID = 1;
+    if (!trayAdded_) {
+        nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        nid.uCallbackMessage = WM_APP_TRAY;
+        nid.hIcon = (HICON)LoadImageW(hinst_, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON,
+                                      GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
+        lstrcpynW(nid.szTip, L"LogViewNG \x2014 following", ARRAYSIZE(nid.szTip));
+        if (!Shell_NotifyIconW(NIM_ADD, &nid)) return;
+        nid.uVersion = NOTIFYICON_VERSION_4;
+        Shell_NotifyIconW(NIM_SETVERSION, &nid);
+        trayAdded_ = true;
+    }
+    nid.uFlags = NIF_INFO;
+    lstrcpynW(nid.szInfoTitle, title.c_str(), ARRAYSIZE(nid.szInfoTitle));
+    lstrcpynW(nid.szInfo, text.empty() ? L" " : text.c_str(), ARRAYSIZE(nid.szInfo));
+    nid.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
+    Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
+void MainWindow::RemoveTray() {
+    if (!trayAdded_) return;
+    NOTIFYICONDATAW nid = {};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd_;
+    nid.uID = 1;
+    Shell_NotifyIconW(NIM_DELETE, &nid);
+    trayAdded_ = false;
+}
+
+// ---- analysis report (HTML) -------------------------------------------------------
+
+// Everything the analytics tabs know about the visible view, as one HTML page:
+// overview facts, anomalies (incl. slow operations), operations with their
+// failed / never-ended instances, top message templates and tag counts.
+void MainWindow::ExportReport() {
+    if (sources_.empty()) return;
+    wchar_t path[MAX_PATH] = L"LogViewNG-report.html";
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwnd_;
+    ofn.lpstrFilter = L"HTML files\0*.html;*.htm\0All files\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = L"html";
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    if (!GetSaveFileNameW(&ofn)) return;
+
+    SetCursor(LoadCursor(nullptr, IDC_WAIT));
+    EnsureTemplates();
+    const auto& vis = model_.visible();
+    auto u8 = [](const std::wstring& w) { return ToUtf8(w); };
+    auto lineRef = [&](uint32_t idx) {
+        const LogLine& l = model_.line(idx);
+        std::string r = "#" + std::to_string(l.srcLineNo);
+        if (model_.merged() && l.srcFileId < model_.sources().size())
+            r += " " + model_.sources()[l.srcFileId].name;
+        return r;
+    };
+    auto timeOf = [&](uint32_t idx) { return std::string(model_.ts(model_.line(idx))); };
+
+    ReportDoc doc;
+    doc.title = "LogViewNG analysis report";
+    {
+        std::string files;
+        for (const auto& sf : sources_) {
+            if (!files.empty()) files += ", ";
+            files += ToUtf8(std::filesystem::path(sf.path).filename().wstring());
+        }
+        doc.facts.push_back({sources_.size() > 1 ? "Files" : "File", files});
+        doc.facts.push_back({"Folder", ToUtf8(std::filesystem::path(sources_[0].path).parent_path().wstring())});
+        doc.facts.push_back({"Lines", std::to_string(vis.size()) + " shown of " + std::to_string(model_.lineCount()) +
+                                          (vis.size() < model_.lineCount() ? " (filters active — the report covers the shown lines)" : "")});
+        if (!vis.empty())
+            doc.facts.push_back({"Time span", timeOf(vis.front()) + "  \xE2\x80\x93  " + timeOf(vis.back())});
+        size_t errs = 0, warns = 0;
+        for (uint32_t idx : vis) {
+            uint8_t sv = LineSeverity(model_, model_.line(idx));
+            errs += sv >= 2;
+            warns += sv == 1;
+        }
+        doc.facts.push_back({"Errors / warnings", std::to_string(errs) + " / " + std::to_string(warns)});
+        doc.facts.push_back({"Threads", std::to_string(model_.threads().size())});
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        char b[40];
+        std::snprintf(b, sizeof(b), "%04d-%02d-%02d %02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
+        doc.facts.push_back({"Generated", b});
+    }
+
+    const AnomalyInput in = BuildAnomalyInput(model_, lineTpl_, drain_.clusters().size());
+    std::vector<AnomalyFinding> findings =
+        DetectAnomalies(in, [this](int32_t id) { return drain_.templateText(id); });
+    OpsResult ops = DetectOps(in);
+    {
+        uint64_t lastKey = 0;
+        for (uint64_t k : in.tsKey)
+            if (PlausibleTsKey(k)) lastKey = std::max(lastKey, k);
+        MergeFindings(findings, SlowSpanFindings(ops, lastKey));
+    }
+    {
+        static const char* kKind[] = {"rare", "gap", "late", "run", "error", "stall", "slow"};
+        ReportTable t;
+        t.title = "Anomalies";
+        t.note = "Self-baseline findings over the shown lines, most unusual first.";
+        t.columns = {"Kind", "Line", "Time", "Why", "What"};
+        for (size_t i = 0; i < findings.size() && i < 40; ++i) {
+            const AnomalyFinding& f = findings[i];
+            std::string what = AnomalyHeadline(model_, f, [this](int32_t c) { return ToUtf8(PlainPreview(drain_.templateText(c))); });
+            if (what.size() > 300) what = what.substr(0, 300) + "…";
+            t.rows.push_back({kKind[(int)f.kind], lineRef(f.line), timeOf(f.line), AnomalyReason(f), what});
+            if (f.kind == AnomalyFinding::Kind::RareError) t.alertRows.push_back((int)t.rows.size() - 1);
+        }
+        doc.tables.push_back(std::move(t));
+    }
+    {
+        ReportTable t;
+        t.title = "Operations";
+        t.note = "Things that start and end (auto-detected start/finish pairs) and unit tests.";
+        t.columns = {"Count", "Median", "p95", "Max", "Failed", "Never ended", "Operation"};
+        t.numeric = {0, 1, 2, 3, 4, 5};
+        auto ms = [](int64_t v) { return v >= 0 ? FormatMs((uint64_t)v) : std::string("-"); };
+        ReportTable bad;
+        bad.title = "Failed or never-ended operations";
+        bad.columns = {"Outcome", "Duration", "Line", "Time", "Operation / instance"};
+        bad.numeric = {1};
+        for (const OpType& ty : ops.types) {
+            t.rows.push_back({std::to_string(ty.spans.size()), ms(ty.medianMs), ms(ty.p95Ms), ms(ty.maxMs),
+                              ty.failed ? std::to_string(ty.failed) : "", ty.unfinished ? std::to_string(ty.unfinished) : "",
+                              u8(PlainPreview(ty.label))});
+            if (ty.failed || ty.unfinished) t.alertRows.push_back((int)t.rows.size() - 1);
+            for (const OpSpan& sp : ty.spans) {
+                if (!sp.failed && !sp.unfinished) continue;
+                if (bad.rows.size() >= 60) break;
+                uint32_t at = ty.source == OpType::Source::UnitTest ? sp.endLine : sp.startLine;
+                std::string what = sp.name.empty() ? u8(PlainPreview(model_.msg(model_.line(at)))) : sp.name;
+                if (what.size() > 300) what = what.substr(0, 300) + "…";
+                bad.rows.push_back({sp.unfinished ? "never ended" : "failed", ms(sp.ms), lineRef(at), timeOf(at),
+                                    u8(PlainPreview(ty.label)) + " \xC2\xB7 " + what});
+            }
+        }
+        doc.tables.push_back(std::move(t));
+        if (!bad.rows.empty()) {
+            for (size_t i = 0; i < bad.rows.size(); ++i) bad.alertRows.push_back((int)i);
+            doc.tables.push_back(std::move(bad));
+        }
+    }
+    {
+        uint64_t total = 0;
+        auto top = RankTemplates(model_, lineTpl_, drain_.clusters().size(), 25, &total);
+        ReportTable t;
+        t.title = "Top messages";
+        t.note = "Most frequent message templates (variable parts shown as <*>), checked sources.";
+        t.columns = {"Count", "%", "Template"};
+        t.numeric = {0, 1};
+        for (const TemplateCount& tc : top) {
+            char pct[16];
+            std::snprintf(pct, sizeof(pct), "%.1f", total ? 100.0 * tc.count / (double)total : 0.0);
+            std::string tx = u8(PlainPreview(drain_.templateText(tc.cluster)));
+            if (tx.size() > 300) tx = tx.substr(0, 300) + "…";
+            t.rows.push_back({std::to_string(tc.count), pct, tx.empty() ? "(empty line)" : tx});
+        }
+        doc.tables.push_back(std::move(t));
+    }
+    {
+        TagCounts tc = CountTags(model_);
+        const auto& styles = model_.styleList();
+        ReportTable t;
+        t.title = "Tags";
+        t.columns = {"Count", "%", "Tag"};
+        t.numeric = {0, 1};
+        for (const auto& g : tc.tags) {
+            char pct[16];
+            std::snprintf(pct, sizeof(pct), "%.1f", tc.total ? 100.0 * g.count / (double)tc.total : 0.0);
+            t.rows.push_back({std::to_string(g.count), pct, g.styleId < styles.size() ? styles[g.styleId].name : "?"});
+        }
+        doc.tables.push_back(std::move(t));
+    }
+
+    std::string html = BuildReportHtml(doc);
+    std::ofstream out(std::filesystem::path(path), std::ios::binary);
+    if (!out) {
+        MessageBoxW(hwnd_, L"Could not write the file.", L"LogViewNG", MB_ICONERROR);
+        return;
+    }
+    out.write(html.data(), (std::streamsize)html.size());
+    out.close();
+    if (status_) status_->setText(std::wstring(L"Report saved: ") + path);
+}
+
+// ---- command palette ----------------------------------------------------------------
+
+void MainWindow::ShowPalette() {
+    if (!palette_) return;
+    const bool loaded = !sources_.empty();
+    std::vector<CommandPalette::Item> items;
+    auto add = [&](const wchar_t* label, int id, const wchar_t* hint = L"", bool enabled = true) {
+        if (enabled) items.push_back({label, hint, id});
+    };
+    auto on = [](bool b) { return b ? L"on" : L"off"; };
+    add(L"Open log…", ID_FILE_OPEN, L"Ctrl+O");
+    add(L"Merge logs…", ID_EDIT_MERGE);
+    add(L"Load logs around now", ID_LOAD_NOW);
+    add(L"Complete with related logs", ID_COMPLETE, L"", loaded);
+    add(L"Go to time…", ID_GOTO, L"Ctrl+G", loaded);
+    add(L"Find", ID_EDIT_FIND, L"Ctrl+F");
+    add(L"Find next", ID_EDIT_FINDNEXT, L"F3");
+    add(L"Find all (list every match)", ID_PAL_FINDALL);
+    add(L"Find in files…", ID_EDIT_FINDINFILES, L"Ctrl+Shift+F");
+    add(L"Find in files in folder…", ID_EDIT_FINDINFOLDER);
+    add(L"Filter view by the search (toggle)", ID_PAL_FILTER);
+    add(L"Advanced search builder (toggle)", ID_PAL_BUILDER);
+    add(L"Condense repeated lines (toggle)", ID_PAL_CONDENSE, view_ && view_->condensing() ? L"on" : L"off");
+    add(L"Follow tail (toggle)", ID_VIEW_FOLLOW, L"Ctrl+T", loaded);
+    add(L"Add bookmark…", ID_BOOKMARK_ADD, L"Ctrl+B", loaded);
+    add(L"Copy selection", ID_EDIT_COPY, L"Ctrl+C", loaded);
+    add(L"Select all", ID_EDIT_SELECTALL, L"Ctrl+A", loaded);
+    add(L"Save selection as RTF…", ID_EDIT_SAVE_RTF, L"", loaded);
+    add(L"Save selection as HTML…", ID_EDIT_SAVE_HTML, L"", loaded);
+    add(L"Export analysis report (HTML)…", ID_EXPORT_REPORT, L"", loaded);
+    add(L"Time-delta column: off", ID_DELTA_BASE, deltaMode_ == 0 ? L"current" : L"");
+    add(L"Time-delta column: since the previous line", ID_DELTA_BASE + 1, deltaMode_ == 1 ? L"current" : L"");
+    add(L"Time-delta column: since the previous line of the same thread", ID_DELTA_BASE + 2,
+        deltaMode_ == 2 ? L"current" : L"");
+    add(L"Alert on new error lines while following (toggle)", ID_ALERT_ERRORS, on(alertErrors_));
+    add(L"Alert on new search-favourite matches while following (toggle)", ID_ALERT_FAVS, on(alertFavs_));
+    add(L"Alerts also show a Windows notification (toggle)", ID_ALERT_TOAST, on(alertToast_));
+    add(L"Compact columns (toggle)", ID_VIEW_COMPACT, on(compactCols_));
+    add(L"Copy line # / thread / timestamp too (toggle)", ID_VIEW_COPYMETA, on(copyMeta_));
+    add(L"Light theme", ID_VIEW_LIGHT);
+    add(L"Dark theme", ID_VIEW_DARK);
+    add(L"Reset zoom", ID_ZOOM_RESET, L"Ctrl+0");
+    add(L"Forget muted templates", ID_MUTES_FORGET, L"", !muteText_.empty());
+    static const wchar_t* kTabNames[ResultsView::kTabCount] = {
+        L"Show tab: Files", L"Show tab: Line matches", L"Show tab: Bookmarks", L"Show tab: Detail",
+        L"Show tab: Notes", L"Show tab: Extract", L"Show tab: Log Activity", L"Show tab: Tags",
+        L"Show tab: Top messages", L"Show tab: Anomalies", L"Show tab: Operations"};
+    for (int i = 0; i < ResultsView::kTabCount; ++i) add(kTabNames[i], ID_PAL_TAB_BASE + i);
+    for (size_t i = 0; i < recent_.size() && i < 10; ++i) {
+        std::wstring first = recent_[i].substr(0, recent_[i].find(L'|'));
+        std::wstring label = L"Open recent: " + std::filesystem::path(first).filename().wstring();
+        items.push_back({label, std::filesystem::path(first).parent_path().filename().wstring(),
+                         ID_RECENT_BASE + (int)i});
+    }
+    add(L"Manual (online)", ID_HELP_MANUAL);
+    add(L"About LogViewNG…", ID_HELP_ABOUT);
+    add(L"Exit", ID_FILE_EXIT);
+    RECT rc;
+    GetWindowRect(hwnd_, &rc);
+    palette_->Show(rc, std::move(items));
 }
 
 // ---- log folders + load-around-now ------------------------------------------
@@ -2604,6 +3313,7 @@ void MainWindow::ApplyTheme(bool dark) {
     if (goto_) goto_->ApplyTheme(dark);
     if (picker_) picker_->ApplyTheme(dark);
     if (about_) about_->ApplyTheme(dark);
+    if (palette_) palette_->ApplyTheme();
     if (results_) { results_->ApplyTheme(dark); RenderDetail(); }  // re-bake syntax colors
     if (splitter_) InvalidateRect(splitter_, nullptr, TRUE);
     if (status_) status_->ApplyTheme(dark);
@@ -3073,6 +3783,7 @@ void MainWindow::PollTail() {
     if (model_.lineCount() > oldCount) {
         model_.filterNewLines(oldCount);  // merge-sorts the appended tail
         if (view_) view_->OnLinesAppended(atBottom);
+        const size_t alertFrom = oldCount;
         // New lines may carry threads/tags not seen before; pick them up (and
         // refresh the live counts) so the filter panel stays in sync.
         if (panel_) panel_->Refresh();
@@ -3081,6 +3792,7 @@ void MainWindow::PollTail() {
         if (status_)
             status_->setText(L"Following (live) — " + std::to_wstring(model_.lineCount()) +
                              L" lines");
+        CheckAlerts(alertFrom);  // may overwrite the status with the alert summary
     }
 
     // Watch for rotated/new logs of the same family (throttled — a directory

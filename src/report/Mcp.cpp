@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* kVersion = "1.1.1";
+constexpr const char* kVersion = "1.2.0";
 constexpr size_t kCacheEntries = 6;
 
 std::wstring W(std::string_view s) {
@@ -196,10 +196,22 @@ Json ToolList() {
     }
     {
         Json p = Json::object();
+        p["n"] = Prop("integer", "Instances listed per type: failed/unfinished and slowest (default 5).");
+        tools.push_back(Tool("log_operations",
+                             "Operations found in the log: things that start and end (device commands, "
+                             "driver/script macros, init sequences, thread lifetimes — auto-detected from "
+                             "start/finish wording, paired per thread) plus Pegasus unit tests. Per type: "
+                             "count, median/p95/max duration, failed and never-finished instances, slowest "
+                             "instances with their start/end lines.",
+                             std::move(p), {}));
+    }
+    {
+        Json p = Json::object();
         p["n"] = Prop("integer", "Max findings (default 30).");
         tools.push_back(Tool("log_anomalies",
                              "Self-baseline anomalies ranked by score: rare templates, late first "
-                             "appearances, silence gaps, run-length outliers (stuck loops). Each has "
+                             "appearances, silence gaps, run-length outliers (stuck loops), thread stalls, "
+                             "slow or never-finished operations. Each has "
                              "the reason and the anchor line. Template ids work with log_template_lines "
                              "under the same scope arguments.",
                              std::move(p), {}));
@@ -342,6 +354,10 @@ Json CallTool(const std::string& name, const Json& args) {
         return TextResult(t.isNull() ? "no unit-test results in this log" : t.dump());
     }
     if (name == "log_anomalies") return TextResult(Anomalies(*L, Num(args, "n", 30)).dump());
+    if (name == "log_operations") {
+        Json t = Operations(*L, Num(args, "n", 5));
+        return TextResult(t.isNull() ? "no start/end operations or unit tests found in this log" : t.dump());
+    }
     if (name == "log_top") {
         std::string sv = args.find("severity") ? args.find("severity")->str() : "all";
         int minSev = sv == "error" ? 2 : sv == "warning" ? 1 : 0;

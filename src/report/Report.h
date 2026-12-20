@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "analysis/Anomaly.h"
+#include "analysis/Operations.h"
 #include "io/Json.h"
 #include "model/Drain.h"
 #include "model/LogModel.h"
@@ -38,8 +39,11 @@ struct LoadedLog {
     std::vector<int32_t> lineTpl;
     bool anomaliesDone = false;
     std::vector<AnomalyFinding> anomalies;
+    bool opsDone = false;
+    OpsResult ops;  // operations (start/end spans + unit tests) over the visible set
     void EnsureMined();
     void EnsureAnomalies();
+    void EnsureOps();
 };
 
 // Resolve a command-line input: a file stays itself; a folder becomes its
@@ -75,6 +79,10 @@ json Anomalies(LoadedLog& L, size_t n);
 // times — the one-off failures the count-ranked lists bury.
 json RareErrors(LoadedLog& L, size_t n, uint8_t minSeverity = 2, uint32_t maxCount = 2);
 json Tests(LoadedLog& L, size_t maxFailures = 50);
+// Operations: auto-detected start/end span types (+ unit tests) with count,
+// median/p95/max duration, failures, never-finished and the slowest /
+// failed instances (up to `perType` each). Null when none were found.
+json Operations(LoadedLog& L, size_t perType = 5);
 // Lines of one template (cluster id from Top/Anomalies), chronological.
 json TemplateLines(LoadedLog& L, int32_t cluster, size_t n);
 // A page of lines: all lines of the (already scoped) log, or ±context around

@@ -109,7 +109,7 @@ legacy collection lib) — just the STL. Layout under `src/`:
   scrollbar. Custom check rows with a per-source/per-tag color swatch and counts; All/None/Invert
   header actions.
 - **`app/ResultsView.*`** — collapsible results area: Files / Line-matches / Bookmarks / Detail /
-  Notes / Extract / Log Activity / Tags / Top-messages / Anomalies tabs. When docked **right** and too narrow for the tab row, the tabs stack
+  Notes / Extract / Log Activity / Tags / Top-messages / Anomalies / Operations tabs (`kTabCount` = 11). When docked **right** and too narrow for the tab row, the tabs stack
   **vertically** under the buttons-only header (`tabsVertical()`/`bandHeight()`). Tabs sit over
   owner-drawn (`LBS_OWNERDRAWFIXED`) list boxes, plus a **Detail** tab backed by a read-only
   **RichEdit** (`MSFTEDIT_CLASS`, loaded via `Msftedit.dll`). **Note:** owner-drawn list boxes need
@@ -190,7 +190,9 @@ legacy collection lib) — just the STL. Layout under `src/`:
   pause (pauses everyone shared don't count) and ≥ 20 other-thread lines were logged
   meanwhile; a trailing "went silent until the end" only counts for threads active over ≥ 25%
   of the run; silences overlapping another thread's candidate are a phase change and dropped.
-  lv_probe checks it on synthetic input (`== stall detector (synthetic) ==`). Each row = typed chip + description + dim reason +
+  lv_probe checks it on synthetic input (`== stall detector (synthetic) ==`). **Slow spans**
+  (`Kind::SlowSpan`, teal `slow` chip) come from `analysis/Operations.*` (`SlowSpanFindings`,
+  merged in with `MergeFindings` by MainWindow / lv_report — not by `DetectAnomalies`). Each row = typed chip + description + dim reason +
   time column; click jumps the canvas (status bar explains why it was flagged), right-click on a
   template finding reuses the Top-messages menu (list lines / mute). Detectors are STL-only
   pure functions over `(visible lines, tsKeys, Drain cluster ids)` — unlike the other analytics
@@ -198,6 +200,31 @@ legacy collection lib) — just the STL. Layout under `src/`:
   (`MarkAnomaliesChanged` re-marks on text-filter/tag-solo changes that bypass
   `MarkAnalyticsChanged`); findings anchor model line ids and re-detect if the view changed
   under them. lv_probe runs the detectors on every file (`== anomaly check ==`).
+- **`app/OpsView.*`** — the **Operations** tab: operation types from **`analysis/Operations.*`**
+  (`DetectOperations` over the visible set, input = `BuildAnomalyInput` + Drain template tokens).
+  Auto-detected spans: a line whose template (or, where Drain made it `<*>`, its own token) has a
+  start verb (*Sending, started, Init…*) or end verb (*Completed, finished, done, result…*) gets
+  a role and a key = leading literal words minus the verbs; per key, starts and ends pair per
+  thread (an end closes the open start sharing most variable tokens, else the innermost), falling
+  back to cross-thread; a key is a type only if ≥ 2 pairs and pairs ≥ half of max(starts, ends).
+  Recognizer: **Pegasus unit tests** (`testing <clear>Class (n) name <ok|nok>`; duration = since
+  the thread's previous result). Per span: duration, failed, unfinished, error lines inside. Rows
+  = type (chevron, `op`/`test` chip, stats) expanding to instances (problems, then slowest);
+  expand state by label in `opsExpanded_`. DF driver macros: no recognizer yet — waiting for
+  field logs (auto-detection may already catch them). lv_probe `== operations ==`, lv_report
+  `--section operations` / MCP `log_operations`.
+- **`app/CommandPalette.*`** — Ctrl+Shift+P popup (owned `WS_POPUP`, edit + owner-drawn list,
+  word-prefix ranking); `MainWindow::ShowPalette` builds the items from command ids (palette-only
+  ids `ID_PAL_*`). `main.cpp` only translates accelerators for messages to the main window tree,
+  so owned popups keep Ctrl+C/Ctrl+A for their edit fields.
+- **`app/HtmlReport.*`** — `⋯ → Export analysis report (HTML)`: `MainWindow::ExportReport` fills a
+  `ReportDoc` (overview facts, anomalies incl. slow spans, operations + failed/never-ended
+  instances, top templates, tags; visible scope) and `BuildReportHtml` lays it out.
+- **Recent files** (`⋯ → Recent`, `RecentFiles` REG_MULTI_SZ of `|`-joined source paths;
+  `NoteRecent` after Load/Merge replaces the entry with the same first file; `OpenMerged`
+  suppresses the partial steps). **Follow-tail alerts** (`AlertErrors` / `AlertFavourites` /
+  `AlertToast`): `CheckAlerts` scans tail-appended lines, flashes the taskbar when not
+  foreground (≤ 1 per 10 s), optional notification-area balloon (`WM_APP_TRAY`, click jumps).
 - **`app/StatusBar.*`** — follow dot + message + info + busy bar. `app/DrawUtil.h` holds shared
   GDI helpers.
 - **`view/LogView.*`** — the virtualized Direct2D canvas. Only viewport lines are laid
@@ -215,6 +242,11 @@ legacy collection lib) — just the STL. Layout under `src/`:
   ordinary debug lines, so scanning the whole style set (or the message text, which flagged paths
   like `class\exception\exception.pts`) lit up hundreds of non-error lines.
   Click/drag the ruler to jump (`MinimapJumpTo`); a faint accent box marks the current viewport.
+  **Time-delta column** (`SetDeltaMode`, host pref `DeltaColumn`): after the timestamp, ms since
+  the previous visible line (1) or previous same-thread line (2), cached per visible row
+  (`EnsureDeltas`, keyed by model generation + size); `onSelectionSpan` reports a multi-row mouse
+  selection so the host shows the elapsed time. Calendar-correct ms: `TsKeyToMs`/`TsSpanMs` in
+  `model/TimeKey.h` (the packed key is only linear within a month).
 - **`view/Theme.h`** — the single source of truth for all colors (canvas **and** chrome),
   light + dark. Every owner-drawn widget reads from it, so the dark toggle recolors everything.
 - **`model/LogModel.*`** — contiguous `std::vector<LogLine>` + a shared text pool (offsets/

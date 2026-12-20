@@ -75,7 +75,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (TranslateAcceleratorW(win.hwnd(), win.accel(), &msg))
+        // Accelerators only for the main window and its children: owned popups
+        // (go-to-time, command palette) keep Ctrl+C / Ctrl+A for their edit field.
+        if (msg.hwnd && GetAncestor(msg.hwnd, GA_ROOT) == win.hwnd() &&
+            TranslateAcceleratorW(win.hwnd(), win.accel(), &msg))
             continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
