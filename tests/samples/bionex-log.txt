@@ -1,0 +1,10 @@
+2026-01-15	12:00:01.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 1 completed
+2026-01-15	12:00:02.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 2 completed
+2026-01-15	12:00:03.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 3 completed
+2026-01-15	12:00:04.500	WARN 	[Centrifuge thread]	Demo1	-	Door sensor reading is unstable
+2026-01-15	12:00:05.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 5 completed
+2026-01-15	12:00:06.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 6 completed
+2026-01-15	12:00:07.500	ERROR	[Centrifuge thread]	Demo1	-	Imbalance detected, spin stopped
+2026-01-15	12:00:08.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 8 completed
+2026-01-15	12:00:09.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 9 completed
+2026-01-15	12:00:10.500	INFO 	[Centrifuge thread]	Demo1	-	Spin cycle 10 completed

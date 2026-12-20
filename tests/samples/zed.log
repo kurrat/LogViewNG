@@ -1,0 +1,10 @@
+2026-01-15T11:00:01+01:00 INFO  [editor] Opened buffer 1
+2026-01-15T11:00:02+01:00 INFO  [editor] Opened buffer 2
+2026-01-15T11:00:03+01:00 INFO  [editor] Opened buffer 3
+2026-01-15T11:00:04+01:00 INFO  [editor] Opened buffer 4
+2026-01-15T11:00:05+01:00 WARN  [project::lsp] Language server is slow to respond
+2026-01-15T11:00:06+01:00 INFO  [editor] Opened buffer 6
+2026-01-15T11:00:07+01:00 INFO  [editor] Opened buffer 7
+2026-01-15T11:00:08+01:00 ERROR [project::lsp] Language server exited with code 1
+2026-01-15T11:00:09+01:00 INFO  [editor] Opened buffer 9
+2026-01-15T11:00:10+01:00 INFO  [editor] Opened buffer 10

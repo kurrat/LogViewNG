@@ -1,0 +1,10 @@
+2026-01-15 13:00:01.750 INFO runner api: job 1 accepted
+2026-01-15 13:00:02.750 INFO runner api: job 2 accepted
+2026-01-15 13:00:03.750 INFO runner api: job 3 accepted
+2026-01-15 13:00:04.750 WARN commit watch: poll failed, trying again
+2026-01-15 13:00:05.750 INFO runner api: job 5 accepted
+2026-01-15 13:00:06.750 INFO runner api: job 6 accepted
+2026-01-15 13:00:07.750 INFO runner api: job 7 accepted
+2026-01-15 13:00:08.750 INFO runner api: job 8 accepted
+2026-01-15 13:00:09.750 ERROR runner api: job 8 failed (exit code 3)
+2026-01-15 13:00:10.750 INFO runner api: job 10 accepted

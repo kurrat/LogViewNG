@@ -23,3 +23,5 @@
 /UserLogStyles.cpp -text
 /UserLogStyles.dfm -text
 /UserLogStyles.h -text
+# Test logs are compared byte by byte (line ends, checksums)
+/tests/samples/** -text

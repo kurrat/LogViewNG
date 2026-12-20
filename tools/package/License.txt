@@ -1,0 +1,56 @@
+LogViewNG - END-USER LICENSE AGREEMENT
+======================================
+
+Please read this agreement before using the software. By installing, copying
+or otherwise using LogViewNG (the "Software") you agree to be bound by the
+terms below. If you do not agree, do not use the Software.
+
+1. Ownership
+The Software is the property of Roger Kurrat (the "Author") and is protected
+by copyright law and international treaties. The Software is licensed, not
+sold. All right, title and interest in and to the Software, including all
+copyright and other intellectual-property rights, remain exclusively with
+the Author. All rights not expressly granted in this agreement are reserved.
+
+2. License grant
+The Author grants you a free-of-charge, non-exclusive, non-transferable
+license to install and use the Software, in unmodified binary form, on any
+number of computers, for both private and commercial purposes.
+
+3. Restrictions
+You may not: (a) modify, adapt, translate or create derivative works of the
+Software; (b) reverse engineer, decompile, disassemble or otherwise attempt
+to derive the source code of the Software, except to the extent such a
+restriction is expressly prohibited by applicable law; (c) remove or alter
+any copyright or other proprietary notices; (d) sell, rent, lease or
+sublicense the Software, or charge any fee for its use or distribution; (e)
+redistribute the Software other than as a complete, unmodified copy, free of
+charge and accompanied by this agreement.
+
+4. No warranty
+The Software is provided "AS IS" and "as available", without warranty of any
+kind, express or implied, including but not limited to warranties of
+merchantability, fitness for a particular purpose, accuracy or non-
+infringement. The Author does not warrant that the Software is free of
+errors or that it will operate without interruption. The entire risk arising
+out of the use or performance of the Software remains with you.
+
+5. No liability
+The Software may be used as it is, but any fault, malfunction or incorrect
+output of the Software is solely the user's responsibility. To the maximum
+extent permitted by applicable law, the Author shall not be liable for any
+damages whatsoever - including, without limitation, loss or corruption of
+data, loss of profits, business interruption, or any direct, indirect,
+incidental, consequential or special damages - arising out of the use of, or
+inability to use, the Software, even if advised of the possibility of such
+damages. You are solely responsible for verifying any results produced with
+the Software before relying on them.
+
+6. Termination
+This license terminates automatically if you fail to comply with any of its
+terms. Upon termination you must stop using the Software and destroy all
+copies in your possession.
+
+7. Governing law
+This agreement is governed by the laws of Switzerland, excluding its
+conflict-of-law provisions.

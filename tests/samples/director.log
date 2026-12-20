@@ -1,0 +1,13 @@
+2026-01-15 10:00:01.125 [INFORMATION] Workflow step 1 finished in 7 ms
+2026-01-15 10:00:02.125 [INFORMATION] Workflow step 2 finished in 14 ms
+2026-01-15 10:00:03.125 [INFORMATION] Workflow step 3 finished in 21 ms
+2026-01-15 10:00:04.125 [WARNING] Queue length 4 above threshold
+2026-01-15 10:00:05.125 [INFORMATION] Workflow step 5 finished in 35 ms
+2026-01-15 10:00:06.125 [INFORMATION] Workflow step 6 finished in 42 ms
+2026-01-15 10:00:07.125 [INFORMATION] Workflow step 7 finished in 49 ms
+2026-01-15 10:00:08.125 [WARNING] Queue length 8 above threshold
+2026-01-15 10:00:09.125 [INFORMATION] Workflow step 9 finished in 63 ms
+2026-01-15 10:00:10.125 [ERROR] Instrument service is unreachable
+   at Demo.Service.Connect() in C:\Demo\Service.cs:line 42
+2026-01-15 10:00:11.125 [INFORMATION] Workflow step 11 finished in 77 ms
+2026-01-15 10:00:12.125 [INFORMATION] Workflow step 12 finished in 84 ms

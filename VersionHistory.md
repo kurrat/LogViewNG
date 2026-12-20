@@ -29,6 +29,10 @@ server's reported version). Keep all three in step.
   notification, on new error lines or search-favourite matches.
 - Popups (go-to-time, palette) keep Ctrl+C / Ctrl+A for their own text field.
 
+### lv_report
+- **Separate download**: the command line tool and MCP server for AI assistants
+  now comes with every release, with setup instructions.
+
 ## 1.1.1 — 2026-12-19
 
 ### Fixes

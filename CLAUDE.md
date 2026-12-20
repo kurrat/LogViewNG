@@ -12,8 +12,9 @@ follow-tail, copy-with-formatting, and a light/dark theme.
 
 This is a **ground-up rewrite** ("LogView NG") of a legacy Borland/Embarcadero C++Builder
 (VCL) app that could no longer be maintained. The legacy sources have been removed; all
-current code lives under **`src/`**. (`CppBuilder/` holds leftover legacy project files only.)
-There is no unit-test suite — it's a GUI app — but `lv_probe` is a headless harness (below).
+current code lives under **`src/`**.
+There are no unit tests — it's a GUI app — but `lv_probe` is a headless harness and
+`tests/run_tests.py` drives it and `lv_report` over made-up logs of every format (below).
 `lv_report` is a second console tool: a headless log overview (CLI + stdio MCP server for
 Claude Code) built from the same core.
 
@@ -320,7 +321,9 @@ legacy collection lib) — just the STL. Layout under `src/`:
 ## Log formats & tag syntax
 
 The inline-tag and search-pattern syntax is documented in **`ReadMe.md`** — consult it before
-changing the tokenizer or search. Sample files for every format live in `log-samples/`.
+changing the tokenizer or search. Small made-up logs of every format are in `tests/samples/`.
+`log-samples/` (real logs) and `todo/` are private: on the maintainer's disk only, gitignored,
+**never commit them**, nor internal server / project names.
 
 ## Conventions
 
@@ -340,7 +343,18 @@ changing the tokenizer or search. Sample files for every format live in `log-sam
   `L'…'` literals (→ "empty character constant"). Set those code points via a small `python`
   heredoc through Bash, then verify with an `ord()` check.
 
+- **Releases:** GitHub Actions. `build.yml` (push to develop/master, pull requests) builds, runs
+  `tests/run_tests.py --gui` and packs the zips; `release.yml` (a `x.y.z` tag) does the same and
+  creates a **draft** release with `LogViewNG-x.y.z.zip` + `lv_report-x.y.z.zip`, to be tried and
+  published by hand. `tools/package.py` checks that all version strings and the tag agree and
+  takes the release notes from `VersionHistory.md`; the zips' texts are in `tools/package/`
+  (`License.txt` repeats the EULA in `app/AboutBox.cpp` — change both). Actions are pinned by
+  commit SHA. After publishing, put the released viewer zip in `doc/site/download/LogViewNG.zip`.
+
 ## Verification
+
+- **All of it, quickly:** `python tests/run_tests.py` (stdlib only). A new format or parser change
+  needs a made-up log in `tests/samples/` and its line in `EXPECTED`.
 
 - **Build/standalone:** as above; confirm only system DLLs.
 - **Parsing (headless):** `build/mingw-x64/bin/lv_probe.exe <file>` prints format, line/thread/

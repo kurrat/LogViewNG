@@ -62,6 +62,10 @@ LogView.exe "D:\Logs\Pegasus_2026.12.19-09.18.03#001.log"
 The [manual](http://www.kurrat.ch/logview/manual.html) walks through every feature
 with screenshots.
 
+The command line tool and MCP server `lv_report` is a separate download on the
+[releases page](https://github.com/kurrat/LogViewNG/releases/latest); see
+[its section](#headless-report-and-mcp-server-lv_report) for the setup.
+
 ### Building from source
 
 MSYS2 UCRT64 (GCC, C++23) with CMake and Ninja; the result is one statically
@@ -75,6 +79,9 @@ cmake --build build/mingw-x64 --target LogView lv_report lv_probe
 
 On Windows, `build_gcc.bat` builds all three. See [CLAUDE.md](CLAUDE.md) for the
 architecture and conventions.
+
+`python tests/run_tests.py` checks the built programs against small made-up logs
+of every format. GitHub runs the same checks on every push and pull request.
 
 ## Reference
 
@@ -223,7 +230,7 @@ automatically while *follow-tail* is on as new threads or tags appear in the
 incoming lines.
 
 ### Headless report and MCP server (`lv_report`)
-`lv_report.exe` (built next to `LogView.exe`) gives a one-page overview of a log
+`lv_report.exe` ([download](https://github.com/kurrat/LogViewNG/releases/latest)) gives a one-page overview of a log
 without the GUI. It uses the same parsers and analytics as the GUI's Log
 Activity / Tags / Top messages / Anomalies tabs, so the report and the app
 always agree. It reads `.log/.ulf/.zlf/.zip` files, and UNC paths work.
@@ -253,17 +260,23 @@ lv_report --mcp
 *	`--find` is the GUI's *find all*: hit count, hits per thread, first/last and
 	the first hits.
 
-`--mcp` runs it as a stdio **Model Context Protocol** server for Claude Code.
+`--mcp` runs it as a stdio **Model Context Protocol** server for Claude Code and
+other MCP clients, so an AI assistant can analyse a log itself. Register it with:
+
+```
+claude mcp add logview --scope user -- C:\Tools\lv_report\lv_report.exe --mcp
+```
+
+The server runs locally and only reads logs, but its answers, log lines included,
+go to your AI assistant and its provider. Check that this is allowed before using
+it on logs with customer, patient or company data.
+
 Parsed logs stay cached, keyed by path + size + mtime + scope, so follow-up
 calls on the same log take milliseconds. The tools are `log_overview`,
 `log_tests`, `log_operations`, `log_anomalies`, `log_top`, `log_template_lines`, `log_window`,
-`log_find`, `log_find_in_files` and `log_list`. `build_gcc.bat` copies the exe to
-`build\mcp\`, and the server should run from there so it never locks the build
-output:
-
-```
-claude mcp add logview --scope user -- D:\Projects\LogView\build\mcp\lv_report.exe --mcp
-```
+`log_find`, `log_find_in_files` and `log_list`. If you build it yourself, register
+the copy `build_gcc.bat` puts in `build\mcp\`, so a running server never locks the
+build output.
 
 ### Merging logs (chronological multi-source view)
 

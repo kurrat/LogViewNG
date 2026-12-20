@@ -1,0 +1,51 @@
+100 : 2026.01.15-08:00:00.040 : <threaddef>Main<clear>H@CIJEIG
+200 : 2026.01.15-08:00:00.080 : <threaddef>Pump<clear>IHCKENLI
+100 : 2026.01.15-08:00:00.120 : Runtime engine <mark>Demo 1.0<clear> startedN@JBLMEN
+100 : 2026.01.15-08:00:00.160 : <nok>Cannot open settings file C:\Demo\settings.ini, using defaultsNHLNMLIG
+100 : 2026.01.15-08:00:00.200 : <note>Profiler: startingFNOHHGDN
+200 : 2026.01.15-08:00:00.230 : Sending command: ASPIRATE id 1 volume 10BKE@EIOG
+100 : 2026.01.15-08:00:00.250 : Heartbeat 1LNFKNDCN
+200 : 2026.01.15-08:00:00.310 : Completed command: ASPIRATE id 1DGHE@HIO
+200 : 2026.01.15-08:00:00.340 : Sending command: ASPIRATE id 2 volume 20KCJB@AA@
+100 : 2026.01.15-08:00:00.360 : Heartbeat 2AF@INH@J
+200 : 2026.01.15-08:00:00.420 : Completed command: ASPIRATE id 2EE@MCLNB
+200 : 2026.01.15-08:00:00.450 : Sending command: ASPIRATE id 3 volume 30AGOHDANJ
+100 : 2026.01.15-08:00:00.470 : Heartbeat 3E@@LLHNM
+200 : 2026.01.15-08:00:00.530 : Completed command: ASPIRATE id 3HBGKNAID
+200 : 2026.01.15-08:00:00.560 : Sending command: ASPIRATE id 4 volume 40NAAMDDNJ
+100 : 2026.01.15-08:00:00.580 : Heartbeat 4LNBJ@EDI
+200 : 2026.01.15-08:00:00.595 : <WARNING>Pressure above limit, retryingNOGHKEAG
+200 : 2026.01.15-08:00:00.655 : Completed command: ASPIRATE id 4MANBIAAO
+200 : 2026.01.15-08:00:00.685 : Sending command: ASPIRATE id 5 volume 50AIICABKA
+100 : 2026.01.15-08:00:00.705 : Heartbeat 5OHO@EFN@
+200 : 2026.01.15-08:00:00.765 : Completed command: ASPIRATE id 5KFEEALDO
+200 : 2026.01.15-08:00:00.795 : Sending command: ASPIRATE id 6 volume 60EICHI@EF
+100 : 2026.01.15-08:00:00.815 : Heartbeat 6NMGNNG@A
+200 : 2026.01.15-08:00:00.875 : Completed command: ASPIRATE id 6FEHBELDO
+200 : 2026.01.15-08:00:00.905 : Sending command: ASPIRATE id 7 volume 70JFJKHIIK
+100 : 2026.01.15-08:00:00.925 : Heartbeat 7DCFMBKFD
+200 : 2026.01.15-08:00:00.985 : Completed command: ASPIRATE id 7AI@DCJJH
+200 : 2026.01.15-08:00:01.015 : Sending command: ASPIRATE id 8 volume 80CCD@OOOO
+100 : 2026.01.15-08:00:01.035 : Heartbeat 8@CBEAFFJ
+200 : 2026.01.15-08:00:01.050 : <WARNING>Pressure above limit, retryingHLBBNFCE
+200 : 2026.01.15-08:00:01.110 : Completed command: ASPIRATE id 8EAHFCFOK
+200 : 2026.01.15-08:00:01.140 : Sending command: ASPIRATE id 9 volume 90BCEJFDLB
+100 : 2026.01.15-08:00:01.160 : Heartbeat 9OKIADEGJ
+200 : 2026.01.15-08:00:05.160 : <ERROR>Pump reported error 42: plunger overloadCKFMKKOM
+200 : 2026.01.15-08:00:07.660 : Completed command: ASPIRATE id 9ABINLGJM
+200 : 2026.01.15-08:00:07.690 : Sending command: ASPIRATE id 10 volume 100MLBENOBA
+100 : 2026.01.15-08:00:07.710 : Heartbeat 10NEKADIOI
+200 : 2026.01.15-08:00:07.770 : Completed command: ASPIRATE id 10BHNMBLIK
+200 : 2026.01.15-08:00:07.800 : Sending command: ASPIRATE id 11 volume 110AKGILBGE
+100 : 2026.01.15-08:00:07.820 : Heartbeat 11@AGNA@KF
+200 : 2026.01.15-08:00:07.880 : Completed command: ASPIRATE id 11IBKHKFAJ
+200 : 2026.01.15-08:00:07.910 : Sending command: ASPIRATE id 12 volume 120@M@IFDLL
+100 : 2026.01.15-08:00:07.930 : Heartbeat 12HK@HHMEJ
+200 : 2026.01.15-08:00:07.945 : <WARNING>Pressure above limit, retryingHNINBCFB
+200 : 2026.01.15-08:00:08.005 : Completed command: ASPIRATE id 12LBDLELJL
+100 : 2026.01.15-08:00:08.125 : testing <clear>TestParser (1) basic case <ok>passedN@@INNH@
+100 : 2026.01.15-08:00:08.245 : testing <clear>TestParser (2) basic case <ok>passedFJ@AEMKN
+100 : 2026.01.15-08:00:08.365 : testing <clear>TestPump (1) basic case <nok>failed<clear> expected 5, got 4E@LEFAKM
+100 : 2026.01.15-08:00:08.366 : TESTPUMP::RUN#demo\class\testpump.pts:27JCDBB@AI
+100 : 2026.01.15-08:00:08.486 : testing <clear>TestPump (2) basic case <ok>passedIAM@GHDE
+100 : 2026.01.15-08:00:08.526 : 4 tests done, 3 passed, 1 failedIHBJCIFN

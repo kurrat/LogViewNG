@@ -51,6 +51,7 @@
   <a href="#anomalies"><b>Anomalies</b><span>Automatic outlier findings</span></a>
   <a href="#operations"><b>Operations</b><span>Commands, macros, unit tests &amp; their durations</span></a>
   <a href="#report"><b>Analysis report</b><span>Export the findings as HTML</span></a>
+  <a href="#lvreport"><b>lv_report &amp; MCP</b><span>Command line, AI assistants</span></a>
   <a href="#layout"><b>Layout &amp; window</b><span>Dock the results, remember position</span></a>
   <a href="#bookmarks"><b>Bookmarks</b><span>Save &amp; restore investigations</span></a>
   <a href="#notes"><b>Notes</b><span>Per-line annotations</span></a>
@@ -638,6 +639,31 @@ LogView.exe --now</pre>
   error/warning counts, the anomalies, the operations (with every failed or never-ended
   instance), the top message templates and the tag counts. Attach it to a ticket or a mail;
   any browser opens it.</p>
+</section>
+
+<!-- =================== LV_REPORT =================== -->
+<section id="lvreport">
+  <h2>🤖 lv_report: command line &amp; MCP server</h2>
+  <p><code>lv_report.exe</code> gives the same analysis without the window. It is a separate download
+  on the <a href="https://github.com/kurrat/LogViewNG/releases/latest">GitHub releases page</a>.
+  It only reads logs and never changes them.</p>
+  <h3>For AI assistants</h3>
+  <p>As an <b>MCP server</b> it lets an assistant query a log itself (overview, anomalies,
+  operations, unit tests, search, line windows) instead of reading the raw file. Unzip it to a
+  folder where it can stay and register it, for Claude Code with:</p>
+  <pre>claude mcp add logview --scope user -- C:\Tools\lv_report\lv_report.exe --mcp</pre>
+  <p>For other MCP clients, set the program as the command and <code>--mcp</code> as its argument; the
+  ReadMe in the zip has the config snippet. Then ask, for example, <i>“What went wrong in
+  C:\Logs\run.log?”</i></p>
+  <div class="warn"><b>⚠️ Privacy</b> The server runs on your PC and sends nothing by itself, but its
+  answers, log lines included, go to your AI assistant and from there to its provider. Check that
+  this is allowed before using it on logs with customer, patient or company data.</div>
+  <h3>On the command line</h3>
+  <pre>lv_report run.log                            overview of one log
+lv_report a.log b.log                        several logs merged by time
+lv_report run.log --from 10:00 --to 10:15    only this time window
+lv_report run.log --find "timeout|abort"     search with a regular expression
+lv_report run.log --json                     everything as JSON</pre>
 </section>
 
 <!-- =================== LAYOUT =================== -->

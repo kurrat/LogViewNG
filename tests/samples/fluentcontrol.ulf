@@ -1,0 +1,14 @@
+<xmllog>
+<Log MsgID="1001" TimeStamp="2026-01-15 09:00:01.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Normal" Message="Moving arm to position 5" />
+<Log MsgID="1002" TimeStamp="2026-01-15 09:00:02.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Warning" Message="Position tolerance 2 &gt; 0.5 mm" />
+<Log MsgID="1003" TimeStamp="2026-01-15 09:00:03.250" Channel="Demo/Scheduler" Type="GeneralMessage" Severity="Normal" Message="Step 3 scheduled" />
+<Log MsgID="1004" TimeStamp="2026-01-15 09:00:04.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Normal" Message="Moving arm to position 20" />
+<Log MsgID="1005" TimeStamp="2026-01-15 09:00:05.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Warning" Message="Position tolerance 5 &gt; 0.5 mm" />
+<Log MsgID="1006" TimeStamp="2026-01-15 09:00:06.250" Channel="Demo/Scheduler" Type="GeneralMessage" Severity="Normal" Message="Step 6 scheduled" />
+<Log MsgID="1007" TimeStamp="2026-01-15 09:00:07.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Normal" Message="Moving arm to position 35" />
+<Log MsgID="1008" TimeStamp="2026-01-15 09:00:08.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Warning" Message="Position tolerance 8 &gt; 0.5 mm" />
+<Log MsgID="1009" TimeStamp="2026-01-15 09:00:09.250" Channel="Demo/Scheduler" Type="GeneralMessage" Severity="Normal" Message="Step 9 scheduled" />
+<Log MsgID="1010" TimeStamp="2026-01-15 09:00:10.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Normal" Message="Moving arm to position 50" />
+<Log MsgID="1011" TimeStamp="2026-01-15 09:00:11.250" Channel="Demo/Arm" Type="GeneralMessage" Severity="Error" Message="Arm &quot;Left&quot; lost its reference" />
+<Log MsgID="1012" TimeStamp="2026-01-15 09:00:12.250" Channel="Demo/Scheduler" Type="GeneralMessage" Severity="Normal" Message="Step 12 scheduled" />
+</xmllog>
