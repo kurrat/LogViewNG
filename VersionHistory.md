@@ -7,13 +7,17 @@ server's reported version). Keep all three in step.
 
 ## 1.3.0 — 2026-12-24
 
-### Formats
+### New format
 - **Nimbra** mail app logs (`nimbra.log`, `nimbra.old.log`): the app's lines, GPUI's
   (`[LEVEL crate]`, the crate as thread) and what else went to stderr (a panic).
   Severity comes from the wording where the app wrote no level; each start of the
-  app is bold and has the tag `START`. The log has times but no dates: the lines are dated back from the
-  day the file was last written, one day per midnight in the file. A pause of more
-  than a day cannot be seen, so dates before it are too late.
+  app is bold and has the tag `START`. The log has times but no dates: the lines
+  are dated back from the day the file was last written, one day per midnight in
+  the file. A pause of more than a day cannot be seen, so dates before it are too
+  late.
+
+All formats so far are read as before: Pegasus, EVOware/Gemini, FluentControl,
+Director/FlowPilot, BioNex, Zed and BuildMonitor.
 
 ## 1.2.0 — 2026-12-20
 
