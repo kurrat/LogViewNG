@@ -30,8 +30,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo === Building LogView, lv_probe, lv_report ===
-cmake --build build/mingw-x64 --target LogView lv_probe lv_report
+echo === Building LogView, lv_probe, lv_report, lv_tests ===
+cmake --build build/mingw-x64 --target LogView lv_probe lv_report lv_tests
 if errorlevel 1 (
   echo.
   echo BUILD FAILED.
@@ -46,10 +46,19 @@ for %%E in (LogView lv_probe lv_report) do (
   )
 )
 if not exist "build\mcp" mkdir "build\mcp"
-copy /y "build\mingw-x64\bin\lv_report.exe" "build\mcp\lv_report.exe" >nul
+REM A running server locks its exe against overwriting, not against renaming: it is
+REM moved aside and goes on as it is, and the next one started is the new one.
+del /q "build\mcp\lv_report.old*.exe" >nul 2>nul
+copy /y "build\mingw-x64\bin\lv_report.exe" "build\mcp\lv_report.exe" >nul 2>nul
 if errorlevel 1 (
-  echo WARNING: build\mcp\lv_report.exe is in use by an MCP session - not updated.
-  echo          Restart the logview MCP server ^(/mcp in Claude Code^) and build again.
+  move /y "build\mcp\lv_report.exe" "build\mcp\lv_report.old%RANDOM%.exe" >nul
+  copy /y "build\mingw-x64\bin\lv_report.exe" "build\mcp\lv_report.exe" >nul
+  if errorlevel 1 (
+    echo WARNING: build\mcp\lv_report.exe could not be replaced.
+  ) else (
+    echo NOTE: an MCP session still runs the old lv_report.exe.
+    echo       Reconnect logview ^(/mcp in Claude Code^) to use the new one.
+  )
 )
 echo === SUCCESS: build\mingw-x64\bin\LogView.exe, lv_probe.exe, lv_report.exe ===
 

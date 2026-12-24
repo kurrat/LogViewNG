@@ -3,7 +3,8 @@
 
     python tests/run_tests.py [--bin build/mingw-x64/bin] [--gui]
 
-Covers: the exes need only Windows system DLLs, every log format is detected and
+Covers: the unit tests of the core (lv_tests, tests/unit/), the exes need only
+Windows system DLLs, every log format is detected and
 parsed as expected (tests/samples/, all made-up data), lv_probe's self-checks, and
 the lv_report MCP server. --gui also starts LogView.exe on a sample for a few
 seconds; that touches the user's LogViewNG settings, so it is meant for CI.
@@ -27,6 +28,7 @@ EXPECTED = {
     "director.log": ("Director/FlowPilot", 13, 2, 1, 1),
     "evoware.log": ("EVOware/Gemini", 14, 0, 0, 3),
     "fluentcontrol.ulf": ("FluentControl ULF", 12, 3, 1, 2),
+    "nimbra.log": ("Nimbra", 13, 2, 4, 3),
     "pegasus.log": ("Pegasus", 51, 3, 2, 2),
     "zed.log": ("Zed", 10, 1, 1, 3),
 }
@@ -51,8 +53,8 @@ def check(name, ok, detail=""):
     failures += not ok
 
 
-def run(args, **kw):
-    return subprocess.run([str(a) for a in args], capture_output=True, timeout=60, **kw)
+def run(args, timeout=60, **kw):
+    return subprocess.run([str(a) for a in args], capture_output=True, timeout=timeout, **kw)
 
 
 def imported_dlls(exe):
@@ -90,6 +92,15 @@ def test_standalone(bin_dir):
         dlls = imported_dlls(bin_dir / exe)
         extra = {d for d in dlls if d not in SYSTEM_DLLS and not d.startswith("api-ms-win-crt-")}
         check(f"{exe} needs only system DLLs", bool(dlls) and not extra, ", ".join(sorted(extra)))
+
+
+def test_units(bin_dir):
+    r = run([bin_dir / "lv_tests.exe"], timeout=300)
+    out = r.stdout.decode("utf-8", errors="replace")
+    summary = next((l for l in out.splitlines() if "test cases:" in l), "no summary")
+    check("unit tests (lv_tests)", r.returncode == 0, summary)
+    if r.returncode:
+        print(out)
 
 
 def test_report(bin_dir, path, expected):
@@ -151,6 +162,7 @@ def main():
     a = ap.parse_args()
     bin_dir = a.bin.resolve()
 
+    test_units(bin_dir)
     test_standalone(bin_dir)
     check("every sample has an expectation", {p.name for p in SAMPLES.iterdir()} == set(EXPECTED))
     with tempfile.TemporaryDirectory() as tmp:

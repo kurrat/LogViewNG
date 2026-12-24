@@ -1,0 +1,14 @@
+23:58:40 nimbra 0.1.80 started (Windows 11)
+23:58:40 nimbra: opened 30 stored threads
+23:58:41 nimbra: Inbox from the kept mail (2 changed threads)
+23:58:41 nimbra: Inbox listed (30 threads, 12 already in memory, 8 sidebar counts)
+23:59:10 nimbra: signing in to the mail server took over 5 s; trying a second connection
+00:00:05 nimbra: indexed Inbox (100 of 240 messages) in 130 ms
+00:00:20 nimbra [WARN gpui_windows::window] the window could not be drawn this frame
+00:01:02 nimbra: checking for new mail failed: The mail server took too long to answer. Reload to try again.
+00:03:15 nimbra: 2 new unread threads
+00:04:30 
+00:04:30 thread 'main' (4242) panicked at src\example.rs:10:5:
+00:04:30 called `Option::unwrap()` on a `None` value
+00:04:30 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+08:15:00 nimbra 0.1.80 started (Windows 11)

@@ -28,14 +28,33 @@ you have replaced everything sensitive. That goes for screenshots, too.
    python tests/run_tests.py
    ```
 
-   A new or changed parser needs a made-up log in `tests/samples/` and its line in `EXPECTED` in
-   `tests/run_tests.py`.
+   It runs the unit tests (`lv_tests`, in `tests/unit/`) and checks the built programs on the
+   sample logs. See [Tests](#tests) for what a change needs.
 5. If you changed the window, try it in the light and the dark theme.
 6. Open a pull request against `develop`. GitHub runs the build and the checks on it.
 
 Keep a pull request to one topic. LogViewNG stays a single program without extra DLLs, so please ask
 before adding a library. AI-assisted code is fine if you understand it, have tested it and can
 answer for it.
+
+## Tests
+
+The core (parsers, model, search, analysis: everything in `src/` that needs no window) has unit
+tests in `tests/unit/`, written with [doctest](https://github.com/doctest/doctest), which is one
+header in `third_party/`. The window itself is not tested this way; try it by hand.
+
+- **A fix** comes with a test that fails without it.
+- **A new or changed parser** needs a made-up log in `tests/samples/`, its line in `EXPECTED` in
+  `tests/run_tests.py`, its name in the lists in `tests/unit/test_detect.cpp` and
+  `tests/unit/test_parsers.cpp`, and a test case for what is special about the format.
+- **Test data is made up.** No line from a real log goes into a sample or a test, not even a
+  harmless-looking one: write lines of your own in the same form, with invented names, hosts,
+  paths and numbers.
+- A test's name says what should be true ("a log fed in two parts parses as the whole"). Put a
+  new `test_*.cpp` in the `lv_tests` list in `CMakeLists.txt`.
+
+Run only some tests with `build/mingw-x64/bin/lv_tests.exe -tc="Nimbra*"` (by name) or
+`-sf="*parsers*"` (by file); `--help` lists the rest.
 
 ## Terms for contributions
 

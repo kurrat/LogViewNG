@@ -2,7 +2,7 @@ LogViewNG @VERSION@ - fast log viewer for Windows
 
 A fast, standalone viewer for instrument and service log files (Pegasus,
 EVOware/Gemini, FluentControl .ulf/.zlf, Director/FlowPilot, BioNex, Zed,
-BuildMonitor) with colored markup rendering, powerful search, chronological
+BuildMonitor, Nimbra) with colored markup rendering, powerful search, chronological
 multi-log merge, live follow-tail and built-in analytics.
 
 Getting started

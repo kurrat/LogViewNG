@@ -32,6 +32,7 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/EVOwareParser.cpp
   src/parse/ZedParser.cpp
   src/parse/BuildMonitorParser.cpp
+  src/parse/NimbraParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/model/Drain.cpp
@@ -87,6 +88,24 @@ target_compile_features(lv_probe PRIVATE cxx_std_23)
 set_target_properties(lv_probe PROPERTIES CXX_EXTENSIONS ON)
 target_link_options(lv_probe PRIVATE -static -static-libgcc -static-libstdc++)
 target_link_libraries(lv_probe PRIVATE z)
+
+# Unit tests of the core (tests/unit, doctest in third_party/). Not shipped.
+add_executable(lv_tests
+  tests/unit/main.cpp
+  tests/unit/test_timekey.cpp
+  tests/unit/test_detect.cpp
+  tests/unit/test_parsers.cpp
+  tests/unit/test_text.cpp
+  tests/unit/test_model.cpp
+  ${LOGVIEW_CORE_SOURCES})
+target_include_directories(lv_tests PRIVATE src third_party tests/unit)
+target_compile_features(lv_tests PRIVATE cxx_std_23)
+set_target_properties(lv_tests PROPERTIES CXX_EXTENSIONS ON)
+target_compile_definitions(lv_tests PRIVATE
+  LV_SAMPLES_DIR="${CMAKE_SOURCE_DIR}/tests/samples")
+target_compile_options(lv_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_options(lv_tests PRIVATE -static -static-libgcc -static-libstdc++)
+target_link_libraries(lv_tests PRIVATE z)
 
 # Headless log overview + MCP server (src/report): same core as the GUI's
 # analytics tabs, so the report and the app never disagree.

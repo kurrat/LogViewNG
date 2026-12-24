@@ -27,6 +27,14 @@ public:
     virtual void parse(std::string_view data, LogModel& model) = 0;
 
     virtual const char* name() const = 0;
+
+    // The local date the file was last written, for formats whose lines carry
+    // a time but no date (Nimbra). Call after reset(), before the first feed().
+    virtual void setFileDate(int /*year*/, int /*month*/, int /*day*/) {}
+
+    // True for such a format: its dates are right only when the first feed()
+    // holds the whole file as it is now, with setFileDate called before.
+    virtual bool datedByFile() const { return false; }
 };
 
 }  // namespace lv

@@ -4,9 +4,12 @@
 #pragma once
 
 #include <cstdint>
+#include <ctime>
 #include <cwctype>
 #include <filesystem>
 #include <string>
+
+#include <sys/stat.h>
 
 #include "model/TimeKey.h"
 
@@ -71,6 +74,19 @@ inline bool IsLogExtension(const std::wstring& ext) {
     std::wstring e;
     for (wchar_t c : ext) e += (wchar_t)towlower(c);
     return e == L".log" || e == L".ulf" || e == L".trc" || e == L".txt";
+}
+
+// The local date `path` was last written (a log with times but no dates is
+// dated from it, ILogParser::setFileDate). False when the file cannot be read.
+inline bool FileLocalDate(const std::wstring& path, int& year, int& month, int& day) {
+    struct _stat64 st;
+    if (_wstat64(path.c_str(), &st) != 0) return false;
+    std::tm tm{};
+    if (localtime_s(&tm, &st.st_mtime) != 0) return false;
+    year = tm.tm_year + 1900;
+    month = tm.tm_mon + 1;
+    day = tm.tm_mday;
+    return true;
 }
 
 }  // namespace lv

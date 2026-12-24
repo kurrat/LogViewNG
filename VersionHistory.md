@@ -5,6 +5,16 @@ fixes only. The number lives in `src/logview.rc` (file/product version, shown in
 *About*), `src/logview.manifest` and `src/report/Mcp.cpp` (`kVersion`, the MCP
 server's reported version). Keep all three in step.
 
+## 1.3.0 — 2026-12-24
+
+### Formats
+- **Nimbra** mail app logs (`nimbra.log`, `nimbra.old.log`): the app's lines, GPUI's
+  (`[LEVEL crate]`, the crate as thread) and what else went to stderr (a panic).
+  Severity comes from the wording where the app wrote no level; each start of the
+  app is bold and has the tag `START`. The log has times but no dates: the lines are dated back from the
+  day the file was last written, one day per midnight in the file. A pause of more
+  than a day cannot be seen, so dates before it are too late.
+
 ## 1.2.0 — 2026-12-20
 
 ### Analysis

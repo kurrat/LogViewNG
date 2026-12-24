@@ -205,6 +205,7 @@ std::unique_ptr<LoadedLog> Load(const std::vector<std::string>& paths, std::stri
         L->model.setCurrentSource(sid);
         auto parser = MakeParser(data);
         parser->reset();
+        if (int y, m, d; FileLocalDate(Widen(path), y, m, d)) parser->setFileDate(y, m, d);
         parser->feed(data, L->model, /*final=*/true);
         if (L->format.empty()) L->format = parser->name();
         L->bytes += data.size();

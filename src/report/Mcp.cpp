@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* kVersion = "1.2.0";
+constexpr const char* kVersion = "1.3.0";
 constexpr size_t kCacheEntries = 6;
 
 std::wstring W(std::string_view s) {
@@ -441,7 +441,7 @@ int RunMcp() {
                 r["serverInfo"]["version"] = kVersion;
                 r["instructions"] =
                     "Log analysis from LogViewNG's parsers (Pegasus, EVOware, FluentControl .ulf/.zlf, "
-                    "FlowPilot/Director, Zed, BioNex, BuildMonitor). Call log_overview first on any log you would "
+                    "FlowPilot/Director, Zed, BioNex, BuildMonitor, Nimbra). Call log_overview first on any log you would "
                     "otherwise grep; then narrow with log_window / log_template_lines. Parsed logs are "
                     "cached, so repeated calls on the same file are fast.";
                 Send(Reply(*id, std::move(r)));

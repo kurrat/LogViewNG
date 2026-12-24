@@ -1833,6 +1833,7 @@ void MainWindow::AddSourceFromData(const std::wstring& path, std::string& data, 
     model_.setCurrentSource(sf.sourceId);
     sf.parser = MakeParser(data);  // sniff format per file; keep for tailing
     sf.parser->reset();
+    if (int y, m, d; FileLocalDate(path, y, m, d)) sf.parser->setFileDate(y, m, d);
     sf.parser->feed(data, model_, /*final=*/true);
     sf.parsedOffset = data.size();
     sources_.push_back(std::move(sf));

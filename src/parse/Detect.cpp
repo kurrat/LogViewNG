@@ -6,6 +6,7 @@
 #include "parse/DirectorParser.h"
 #include "parse/EVOwareParser.h"
 #include "parse/FluentUlfParser.h"
+#include "parse/NimbraParser.h"
 #include "parse/PegasusParser.h"
 #include "parse/ZedParser.h"
 
@@ -22,6 +23,8 @@ std::unique_ptr<ILogParser> MakeParser(std::string_view head) {
         return std::make_unique<DirectorParser>();
     if (BuildMonitorParser::looksLikeBuildMonitor(head))
         return std::make_unique<BuildMonitorParser>();
+    if (NimbraParser::looksLikeNimbra(head))
+        return std::make_unique<NimbraParser>();
     if (EVOwareParser::looksLikeEVOware(head))
         return std::make_unique<EVOwareParser>();
     return std::make_unique<PegasusParser>();

@@ -22,8 +22,8 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
 ## Why LogViewNG
 
 - **Reads your logs as they are meant to look.** Pegasus, EVOware/Gemini,
-  FluentControl (`.ulf`, zipped `.zlf`), Director/FlowPilot, BioNex, Zed and
-  BuildMonitor logs are detected automatically, and their inline markup tags
+  FluentControl (`.ulf`, zipped `.zlf`), Director/FlowPilot, BioNex, Zed,
+  BuildMonitor and Nimbra logs are detected automatically, and their inline markup tags
   render as colors and styles.
 - **Fast on big files.** A GPU-rendered, virtualized canvas only draws what is on
   screen; search and analysis run in the background, so the window never freezes.
@@ -74,7 +74,7 @@ linked exe that depends on system DLLs only.
 ```sh
 export PATH="/c/msys64/ucrt64/bin:$PATH"
 cmake --preset mingw-x64
-cmake --build build/mingw-x64 --target LogView lv_report lv_probe
+cmake --build build/mingw-x64 --target LogView lv_report lv_probe lv_tests
 ```
 
 On Windows, `build_gcc.bat` builds all three. See [CLAUDE.md](CLAUDE.md) for the

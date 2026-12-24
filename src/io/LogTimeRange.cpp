@@ -5,6 +5,7 @@
 #include <map>
 #include <mutex>
 
+#include "io/LogFiles.h"
 #include "io/Zip.h"
 #include "model/LogModel.h"
 #include "model/TimeKey.h"
@@ -20,12 +21,16 @@ constexpr size_t kTailBytes = 256 * 1024;
 // Parse a chunk and report its first and last non-zero tsKey. The throwaway
 // model interns no source, so addLine stamps tsKeys straight from the timestamp
 // text (continuation lines inherit the previous key, as in the real model).
-bool ChunkKeys(std::string_view chunk, uint64_t& first, uint64_t& last) {
+// `whole` names the file when the chunk is all of it: a format without dates
+// (ILogParser::datedByFile) is then dated from the file.
+bool ChunkKeys(std::string_view chunk, uint64_t& first, uint64_t& last,
+               const std::wstring* whole = nullptr) {
     if (chunk.empty()) return false;
     LogModel m;
     auto p = MakeParser(chunk);
     if (!p) return false;
     p->reset();
+    if (int y, mo, d; whole && FileLocalDate(*whole, y, mo, d)) p->setFileDate(y, mo, d);
     p->feed(chunk, m, /*final=*/true);
     if (m.lineCount() == 0) return false;
     // Only trust plausibly-dated keys: a chunk parsed without its file's date
@@ -64,7 +69,7 @@ LogTimeRange Compute(const std::wstring& path, uintmax_t size) {
             if (UnzipFirstEntry(all, un)) all = std::move(un);
         }
         uint64_t f = 0, l = 0;
-        if (ChunkKeys(all, f, l)) { r.valid = true; r.firstKey = f; r.lastKey = l; }
+        if (ChunkKeys(all, f, l, &path)) { r.valid = true; r.firstKey = f; r.lastKey = l; }
         return r;
     }
 
@@ -81,8 +86,20 @@ LogTimeRange Compute(const std::wstring& path, uintmax_t size) {
         std::string un;
         if (UnzipFirstEntry(all, un)) {
             uint64_t f = 0, l = 0;
-            if (ChunkKeys(un, f, l)) { r.valid = true; r.firstKey = f; r.lastKey = l; }
+            if (ChunkKeys(un, f, l, &path)) { r.valid = true; r.firstKey = f; r.lastKey = l; }
         }
+        return r;
+    }
+
+    // A format without dates is dated from the whole file (such logs are small).
+    if (auto p = MakeParser(head); p && p->datedByFile()) {
+        in.clear();
+        in.seekg(0);
+        std::string all((size_t)size, '\0');
+        in.read(all.data(), (std::streamsize)size);
+        all.resize((size_t)in.gcount());
+        uint64_t f = 0, l = 0;
+        if (ChunkKeys(all, f, l, &path)) { r.valid = true; r.firstKey = f; r.lastKey = l; }
         return r;
     }
 

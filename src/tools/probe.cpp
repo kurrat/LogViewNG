@@ -18,6 +18,7 @@
 #include "app/Bookmarks.h"
 #include "export/ClipboardExport.h"
 #include "model/Drain.h"
+#include "io/LogFiles.h"
 #include "io/LogTimeRange.h"
 #include "io/Zip.h"
 #include "model/LogModel.h"
@@ -56,7 +57,13 @@ int main(int argc, char** argv) {
     }
     // One source, as the GUI interns it (activity/heatmap count checked sources).
     model.setCurrentSource(model.internSource(argv[1]));
-    const char* fmt = lv::ParseAuto(data, model);
+    auto mainParser = lv::MakeParser(data);
+    mainParser->reset();
+    if (int y, mo, d; lv::FileLocalDate(std::filesystem::path(argv[1]).wstring(), y, mo, d))
+        mainParser->setFileDate(y, mo, d);  // as the GUI dates a log without dates
+    mainParser->feed(data, model, /*final=*/true);
+    model.applyFilter();
+    const char* fmt = mainParser->name();
     std::printf("format      : %s\n", fmt);
 
     size_t crcOk = 0, crcBad = 0, crcNone = 0;

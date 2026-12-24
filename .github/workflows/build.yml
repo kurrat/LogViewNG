@@ -42,7 +42,7 @@ jobs:
         run: |
           g++ --version | head -1
           cmake -S . -B build/mingw-x64 -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/mingw-x64 --target LogView lv_probe lv_report
+          cmake --build build/mingw-x64 --target LogView lv_probe lv_report lv_tests
 
       - name: Test
         run: python tests/run_tests.py --gui

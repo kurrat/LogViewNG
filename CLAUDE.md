@@ -13,8 +13,10 @@ follow-tail, copy-with-formatting, and a light/dark theme.
 This is a **ground-up rewrite** ("LogView NG") of a legacy Borland/Embarcadero C++Builder
 (VCL) app that could no longer be maintained. The legacy sources have been removed; all
 current code lives under **`src/`**.
-There are no unit tests — it's a GUI app — but `lv_probe` is a headless harness and
-`tests/run_tests.py` drives it and `lv_report` over made-up logs of every format (below).
+The core (everything in `src/` that needs no window) has **unit tests**: `lv_tests`, from
+`tests/unit/` (doctest, one header in `third_party/doctest/`). The GUI has none. `lv_probe` is a
+headless harness, and `tests/run_tests.py` runs `lv_tests` and drives `lv_probe` and `lv_report`
+over made-up logs of every format (below).
 `lv_report` is a second console tool: a headless log overview (CLI + stdio MCP server for
 Claude Code) built from the same core.
 
@@ -28,11 +30,12 @@ C++23. The `.exe` is statically linked (no MSYS2 DLLs) and depends only on syste
 export PATH="/c/msys64/ucrt64/bin:$PATH"
 cmake --preset mingw-x64
 cmake --build build/mingw-x64 --target LogView     # -> build/mingw-x64/bin/LogView.exe
-cmake --build build/mingw-x64 --target lv_probe lv_report
+cmake --build build/mingw-x64 --target lv_probe lv_report lv_tests
 ```
 
-- `build_gcc.bat` builds all three exes and copies `lv_report.exe` to `build\mcp\` (the copy
-  the MCP server runs, so a running server never locks the link output). From the harness, run
+- `build_gcc.bat` builds all exes and copies `lv_report.exe` to `build\mcp\` (the copy
+  the MCP server runs, so a running server never locks the link output; a running copy there is
+  renamed to `lv_report.old*.exe`, reconnect with `/mcp` to get the new one). From the harness, run
   it through the **PowerShell** tool (`cmd /c "D:\Projects\LogView\build_gcc.bat"`); via
   `cmd.exe /c` from the bash shell it only prints the banner.
 - MinGW entry point is `wWinMain`, which needs the `-municode` link flag (already in
@@ -284,6 +287,15 @@ legacy collection lib) — just the STL. Layout under `src/`:
     `panic`, not after a `0 ` count; a failed *poll* = warning). `[component]` and old
     `YYYY/MM/DD` stamps are honored; untimed lines (HTTP bodies) attach as continuations. Runs
     after Director in `Detect.cpp` (Director has `.mmm [` — a bracket after the stamp).
+  - `NimbraParser` — the Nimbra mail app's `nimbra.log` (`HH:MM:SS nimbra: msg`, stderr with the
+    time before each line). Thread `nimbra`, GPUI's crate for `nimbra [LEVEL target] msg`, `stderr`
+    for the rest (a panic and its lines = error). Severity from the wording (a count of none, `0 passed
+    over`, is neither). Each start of the app has the tag `START`. **No dates in the log**:
+    `ILogParser::setFileDate` (the file's last-write day, `FileLocalDate` in `io/LogFiles.h`; called by
+    MainWindow, Report, lv_probe and `LogTimeRange`) lets the first `feed()` count the midnights (a time
+    earlier than the line before) and date the lines back from the last one. `datedByFile()` tells
+    `LogTimeRange` to read such a file whole. Without the date, lines show the time only. Runs before
+    EVOware in `Detect.cpp`.
   - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.
@@ -354,8 +366,15 @@ changing the tokenizer or search. Small made-up logs of every format are in `tes
 
 ## Verification
 
-- **All of it, quickly:** `python tests/run_tests.py` (stdlib only). A new format or parser change
-  needs a made-up log in `tests/samples/` and its line in `EXPECTED`.
+- **All of it, quickly:** `python tests/run_tests.py` (stdlib only; runs `lv_tests` first). A new
+  format or parser change needs a made-up log in `tests/samples/`, its line in `EXPECTED`, its
+  name in the sample lists of `tests/unit/test_detect.cpp` and `test_parsers.cpp`, and a test case
+  for what is special about it.
+- **Unit tests:** `tests/unit/test_*.cpp` (`helpers.h`: `Sample`, `Parse`, `ParseSplit`; a new file
+  goes into the `lv_tests` list in `CMakeLists.txt`). A fix in the core comes with a test that
+  fails without it. One test: `lv_tests.exe -tc="Nimbra*"`. Only made-up lines in tests and
+  samples, never a line of a real log. The samples have Windows line endings (`-text`): use
+  `WithLineEndings` before comparing endings.
 
 - **Build/standalone:** as above; confirm only system DLLs.
 - **Parsing (headless):** `build/mingw-x64/bin/lv_probe.exe <file>` prints format, line/thread/

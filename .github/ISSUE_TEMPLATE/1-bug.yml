@@ -53,6 +53,7 @@ body:
         - BioNex
         - Zed
         - BuildMonitor
+        - Nimbra
         - Other
   - type: textarea
     id: lines
