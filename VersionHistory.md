@@ -5,6 +5,49 @@ fixes only. The number lives in `src/logview.rc` (file/product version, shown in
 *About*), `src/logview.manifest` and `src/report/Mcp.cpp` (`kVersion`, the MCP
 server's reported version). Keep all three in step.
 
+## 1.4.0 — 2026-12-26
+
+LogViewNG now reads the logs of general use too, not only those of the instruments.
+
+### New formats
+- **Windows event logs** (`.evtx`): read directly from the file, without the
+  Windows event log service, so a log saved on any machine opens — and fast (a
+  20 MB log with 36 000 events in a fraction of a second). The provider is the
+  thread, the level the severity (an audit failure is a warning), the time is
+  local as in Event Viewer, the message is the event ID and the event's own data
+  (`[4624] TargetUserName=…, LogonType=…`). The sentence Event Viewer shows
+  comes from the provider's message files and is not looked up. Events are shown
+  in the order of their time. No follow-tail.
+- **Any text with a date and a time in front** (Log4j, Logback, log4net, NLog,
+  Serilog, Python `logging`, Spring Boot, Windows CBS/DISM logs …): the level
+  (bare, `[LEVEL]` or `LEVEL:`) becomes the severity, a `[thread]` the thread,
+  lines without a time (a stack) stay with their entry. Such a text was read as
+  Pegasus before.
+- **Syslog**: the classic form (`Jan 15 14:00:01 host program[pid]: …`), RFC 5424
+  and rsyslog's ISO time. The program is the thread; the severity comes from the
+  priority (`<34>`) or, without one, from the wording. The classic form has no
+  year: it is taken from the day the file was last written.
+- **JSON lines** (Serilog compact, pino, bunyan, zap, Docker …) and **logfmt**:
+  time, level, message and logger are found by their usual names, the other
+  fields follow the message as `key=value`. A value of several lines (a stack)
+  continues on lines of its own.
+- **Apache** access log (Common / Combined, also what nginx writes) and error
+  log; **nginx** error log; **IIS** W3C logs (`u_ex*.log`, also HTTPERR). For
+  access logs the client is the thread and the status the severity (5xx = error,
+  4xx = warning). Times are shown as logged: IIS writes UTC.
+- **Android logcat** (`threadtime` and `time` output): the tag is the thread.
+
+### Files
+- **UTF-16** logs (either byte order, with or without the mark at their start)
+  open as text; follow-tail works on them too.
+- **`.gz`** logs (as log rotation leaves them) open like `.zlf` ones, also in
+  find-in-files and in lv_report. A compressed log cannot be followed.
+- The file dialogs offer `.evtx`, `.gz`, `.jsonl` and `.zlf`.
+
+### Changed
+- Zed and BuildMonitor logs are recognised more strictly (by what follows the
+  time), so that other logs with the same kind of time are not taken for them.
+
 ## 1.3.0 — 2026-12-24
 
 ### New format

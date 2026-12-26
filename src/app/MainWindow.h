@@ -395,11 +395,15 @@ private:
         std::wstring path;
         std::unique_ptr<ILogParser> parser;
         unsigned long long parsedOffset = 0;  // bytes parsed so far
-        bool fromZip = false;                 // can't follow-tail a decompressed zip
+        bool fromZip = false;                 // can't follow-tail: a zip, a gzip, an event log
+        int utf16 = 0;                        // the file's text: 0 UTF-8, 1 UTF-16 LE, 2 UTF-16 BE
         bool related = false;                 // added by a related-logs scan (no window anchor)
         uint32_t sourceId = 0;
     };
     std::vector<SourceFile> sources_;
+    // What ReadSource found, for the AddSourceFromData that follows it.
+    unsigned long long lastReadSize_ = 0;  // the file's size on disk
+    int lastReadUtf16_ = 0;
     bool following_ = false;
     bool followSuspended_ = false;  // follow auto-dropped by scrolling away; scrolling
                                     // back to the bottom re-engages it

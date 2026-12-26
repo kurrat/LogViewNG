@@ -76,9 +76,30 @@ bool isComponentChar(char c) {
 }
 }  // namespace
 
+namespace {
+// Does a stamped line go on as BuildMonitor's do: an optional level, then
+// "component: " (letters only) or "[component]"? Other logs with this time
+// (Java's, .NET's) go on with a thread, a class or the message.
+bool hasComponent(std::string_view rest) {
+    while (!rest.empty() && rest.front() == ' ') rest.remove_prefix(1);
+    size_t we = rest.find(' ');
+    if (we != npos && !explicitLevel(rest.substr(0, we)).empty()) {
+        rest.remove_prefix(we);
+        while (!rest.empty() && rest.front() == ' ') rest.remove_prefix(1);
+    }
+    size_t colon = rest.find(": ");
+    if (colon == npos && !rest.empty() && rest.back() == ':') colon = rest.size() - 1;
+    if (colon == npos || colon == 0 || colon > 40) return false;
+    size_t sp = rest.find(' ');
+    for (char c : rest.substr(0, sp < colon ? sp : colon))
+        if (!std::isalpha((unsigned char)c) && c != '-' && c != '_') return false;
+    return true;
+}
+}  // namespace
+
 bool BuildMonitorParser::looksLikeBuildMonitor(std::string_view head) {
     size_t pos = 0;
-    int nonEmpty = 0, headers = 0;
+    int nonEmpty = 0, headers = 0, components = 0;
     while (pos < head.size() && nonEmpty < 64) {
         size_t nl = head.find('\n', pos);
         if (nl == npos) break;  // ignore a possibly truncated last line
@@ -86,11 +107,14 @@ bool BuildMonitorParser::looksLikeBuildMonitor(std::string_view head) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
         if (!line.empty()) {
             ++nonEmpty;
-            if (headerLen(line)) ++headers;
+            if (size_t n = headerLen(line)) {
+                ++headers;
+                if (hasComponent(line.substr(n))) ++components;
+            }
         }
         pos = nl + 1;
     }
-    return headers > 0 && headers * 4 >= nonEmpty;
+    return headers > 0 && headers * 4 >= nonEmpty && components * 2 >= headers;
 }
 
 void BuildMonitorParser::reset() {

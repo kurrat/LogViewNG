@@ -28,6 +28,7 @@
 #include "app/DrawUtil.h"
 #include "app/HtmlReport.h"
 #include "app/TagChartView.h"
+#include "io/Decode.h"
 #include "app/TopView.h"
 #include "export/ClipboardExport.h"
 #include "io/LogFiles.h"
@@ -244,7 +245,7 @@ std::vector<std::wstring> EnumerateLogFiles(const std::vector<std::wstring>& fol
             const fs::path& p = it->path();
             std::wstring ext;
             for (wchar_t c : p.extension().wstring()) ext += (wchar_t)towlower(c);
-            if (IsLogExtension(p.extension().wstring()) || ext == L".zlf") out.push_back(p.wstring());
+            if (IsLogExtension(p.extension().wstring()) || ext == L".zlf" || ext == L".gz") out.push_back(p.wstring());
         }
     }
     return out;
@@ -1762,7 +1763,7 @@ void MainWindow::OnOpen() {
     OPENFILENAMEW ofn = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = hwnd_;
-    ofn.lpstrFilter = L"Log files\0*.log;*.ulf;*.trc;*.txt\0All files\0*.*\0";
+    ofn.lpstrFilter = L"Log files\0*.log;*.ulf;*.zlf;*.trc;*.txt;*.jsonl;*.evtx;*.gz\0All files\0*.*\0";
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH;
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER;
@@ -1808,17 +1809,17 @@ bool MainWindow::ReadSource(const std::wstring& path, std::string& data, bool& f
         MessageBoxW(hwnd_, err.c_str(), L"LogViewNG", MB_ICONERROR);
         return false;
     }
-    fromZip = false;
-    if (IsZip(data)) {
-        std::string un;
-        if (!UnzipFirstEntry(data, un)) {
-            MessageBoxW(hwnd_, L"Could not read the zipped log file.", L"LogViewNG",
-                        MB_ICONERROR);
-            return false;
-        }
-        data = std::move(un);
-        fromZip = true;
+    // A zip or gzip is unpacked, UTF-16 text becomes UTF-8.
+    lastReadSize_ = data.size();
+    DecodeInfo info;
+    if (!DecodeLogBytes(data, &info)) {
+        MessageBoxW(hwnd_, L"Could not read the compressed log file.", L"LogViewNG",
+                    MB_ICONERROR);
+        return false;
     }
+    fromZip = info.compressed;
+    lastReadUtf16_ = info.encoding == TextEncoding::Utf16LE ? 1
+                     : info.encoding == TextEncoding::Utf16BE ? 2 : 0;
     return true;
 }
 
@@ -1835,7 +1836,11 @@ void MainWindow::AddSourceFromData(const std::wstring& path, std::string& data, 
     sf.parser->reset();
     if (int y, m, d; FileLocalDate(path, y, m, d)) sf.parser->setFileDate(y, m, d);
     sf.parser->feed(data, model_, /*final=*/true);
-    sf.parsedOffset = data.size();
+    if (sf.parser->wholeFile()) sf.fromZip = true;  // an event log is not followed either
+    sf.utf16 = lastReadUtf16_;
+    // Follow-tail goes on where the file ended (its size on disk: the text in
+    // `data` may be unpacked or converted).
+    sf.parsedOffset = lastReadSize_;
     sources_.push_back(std::move(sf));
 }
 
@@ -1903,7 +1908,7 @@ void MainWindow::OnMergeLogs() {
     OPENFILENAMEW ofn = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = hwnd_;
-    ofn.lpstrFilter = L"Log files\0*.log;*.ulf;*.trc;*.txt\0All files\0*.*\0";
+    ofn.lpstrFilter = L"Log files\0*.log;*.ulf;*.zlf;*.trc;*.txt;*.jsonl;*.evtx;*.gz\0All files\0*.*\0";
     ofn.lpstrFile = buf.data();
     ofn.nMaxFile = (DWORD)buf.size();
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_ALLOWMULTISELECT;
@@ -3704,7 +3709,7 @@ void MainWindow::ToggleFollow() {
     if (following_ && (sources_.empty() || anyZip)) {
         following_ = false;
         if (anyZip)
-            MessageBoxW(hwnd_, L"Follow-tail is not available for zipped (.zlf) logs.",
+            MessageBoxW(hwnd_, L"Follow-tail is not available for compressed logs (.zlf, .gz) and Windows event logs.",
                         L"LogViewNG", MB_ICONINFORMATION);
         else
             MessageBeep(MB_ICONWARNING);
@@ -3762,7 +3767,7 @@ void MainWindow::PollTail() {
     // Poll each source independently, appending only its own new bytes under its
     // own source id so merged lines are stamped correctly.
     for (auto& sf : sources_) {
-        if (!sf.parser) continue;
+        if (!sf.parser || sf.fromZip) continue;
         std::error_code ec;
         std::filesystem::path path(sf.path);
         auto sz = std::filesystem::file_size(path, ec);
@@ -3777,6 +3782,14 @@ void MainWindow::PollTail() {
         if (chunk.empty()) continue;
 
         model_.setCurrentSource(sf.sourceId);
+        if (sf.utf16) {
+            // UTF-16: hand on the whole lines, as UTF-8.
+            std::string utf8;
+            size_t used = DecodeUtf16Lines(chunk, sf.utf16 == 2, utf8);
+            if (used) sf.parser->feed(utf8, model_, /*final=*/false);
+            sf.parsedOffset += used;
+            continue;
+        }
         size_t consumed = sf.parser->feed(chunk, model_, /*final=*/false);
         sf.parsedOffset += consumed;
     }

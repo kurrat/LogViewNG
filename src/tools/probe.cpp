@@ -20,6 +20,7 @@
 #include "model/Drain.h"
 #include "io/LogFiles.h"
 #include "io/LogTimeRange.h"
+#include "io/Decode.h"
 #include "io/Zip.h"
 #include "model/LogModel.h"
 #include "model/TimeKey.h"
@@ -46,14 +47,12 @@ int main(int argc, char** argv) {
 
     lv::LogModel model;
     std::printf("file        : %s (%zu bytes)\n", argv[1], data.size());
-    if (lv::IsZip(data)) {
-        std::string un;
-        if (lv::UnzipFirstEntry(data, un)) {
-            std::printf("unzipped    : %zu -> %zu bytes\n", data.size(), un.size());
-            data = std::move(un);
-        } else {
-            std::printf("unzip FAILED\n");
-        }
+    {
+        const size_t rawSize = data.size();
+        lv::DecodeInfo info;
+        if (!lv::DecodeLogBytes(data, &info)) std::printf("unzip FAILED\n");
+        else if (info.compressed) std::printf("unzipped    : %zu -> %zu bytes\n", rawSize, data.size());
+        if (info.encoding != lv::TextEncoding::Utf8) std::printf("encoding    : UTF-16\n");
     }
     // One source, as the GUI interns it (activity/heatmap count checked sources).
     model.setCurrentSource(model.internSource(argv[1]));

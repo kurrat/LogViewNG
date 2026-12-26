@@ -7,8 +7,10 @@ One program, two uses:
   ask those questions itself instead of reading the raw log.
 
 It reads the same formats as LogViewNG (Pegasus, EVOware/Gemini, FluentControl
-.ulf/.zlf, Director/FlowPilot, BioNex, Zed, BuildMonitor, Nimbra), also zipped. It only
-reads logs and never changes them. Requires Windows 10/11, 64-bit.
+.ulf/.zlf, Director/FlowPilot, BioNex, Zed, BuildMonitor, Nimbra, Apache, nginx,
+IIS, syslog, JSON lines, logfmt, Android logcat, Windows .evtx, any text with a
+date and time in front), also zipped (.zip, .gz). It only reads logs and never
+changes them. Requires Windows 10/11, 64-bit.
 
 Use as an MCP server
 --------------------

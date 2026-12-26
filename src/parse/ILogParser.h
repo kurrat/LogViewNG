@@ -35,6 +35,10 @@ public:
     // True for such a format: its dates are right only when the first feed()
     // holds the whole file as it is now, with setFileDate called before.
     virtual bool datedByFile() const { return false; }
+
+    // True for a format that is no text growing by lines (a Windows event log):
+    // it is read whole, and cannot be followed.
+    virtual bool wholeFile() const { return false; }
 };
 
 }  // namespace lv

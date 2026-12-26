@@ -73,7 +73,8 @@ inline std::wstring FamilyKey(const std::wstring& filename) {
 inline bool IsLogExtension(const std::wstring& ext) {
     std::wstring e;
     for (wchar_t c : ext) e += (wchar_t)towlower(c);
-    return e == L".log" || e == L".ulf" || e == L".trc" || e == L".txt";
+    return e == L".log" || e == L".ulf" || e == L".trc" || e == L".txt" || e == L".jsonl" ||
+           e == L".evtx";
 }
 
 // The local date `path` was last written (a log with times but no dates is

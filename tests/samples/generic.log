@@ -1,0 +1,10 @@
+2026-01-15 16:00:01,120 INFO  [main] com.example.App - Starting demo 1.0
+2026-01-15 16:00:02,120 DEBUG [main] com.example.Config - Loaded 12 settings
+2026-01-15 16:00:03,120 INFO  [worker-1] com.example.Queue - Job 1 accepted
+2026-01-15 16:00:04,120 INFO  [worker-2] com.example.Queue - Job 2 accepted
+2026-01-15 16:00:05,120 WARN  [worker-1] com.example.Queue - Job 1 is slow (4 s)
+2026-01-15 16:00:06,120 INFO  [worker-2] com.example.Queue - Job 2 finished in 2 s
+2026-01-15 16:00:07,120 ERROR [worker-1] com.example.Queue - Job 1 failed
+java.lang.IllegalStateException: pump not ready
+	at com.example.Pump.start(Pump.java:42)
+2026-01-15 16:00:08,120 INFO  [main] com.example.App - Stopped

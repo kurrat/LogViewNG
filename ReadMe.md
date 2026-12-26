@@ -23,7 +23,9 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
 
 - **Reads your logs as they are meant to look.** Pegasus, EVOware/Gemini,
   FluentControl (`.ulf`, zipped `.zlf`), Director/FlowPilot, BioNex, Zed,
-  BuildMonitor, Nimbra, Apache (access and error) and IIS (W3C) logs are detected automatically, and their inline markup tags
+  BuildMonitor, Nimbra, Apache (access and error), nginx, IIS (W3C), syslog, JSON-lines, logfmt,
+  Android logcat and Windows event logs (`.evtx`), and any text with a date and time in front
+  (Log4j, Serilog, Python …) are detected automatically, and their inline markup tags
   render as colors and styles.
 - **Fast on big files.** A GPU-rendered, virtualized canvas only draws what is on
   screen; search and analysis run in the background, so the window never freezes.

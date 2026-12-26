@@ -30,7 +30,19 @@ bool ZedParser::looksLikeZed(std::string_view head) {
         size_t nl = head.find('\n', pos);
         std::string_view line = head.substr(pos, (nl == npos ? head.size() : nl) - pos);
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-        if (!line.empty()) return isHeaderLine(line);
+        if (!line.empty()) {
+            // "<time> LEVEL …": other formats start with such a time too (syslog,
+            // container logs), but go on with a host or the message.
+            if (!isHeaderLine(line)) return false;
+            size_t i = line.find(' ');
+            while (i < line.size() && line[i] == ' ') ++i;
+            size_t e = i < line.size() ? line.find(' ', i) : npos;
+            if (e == npos) return false;
+            std::string_view level = line.substr(i, e - i);
+            for (const char* l : {"INFO", "WARN", "ERROR", "DEBUG", "TRACE"})
+                if (level == l) return true;
+            return false;
+        }
         pos = (nl == npos) ? head.size() : nl + 1;
     }
     return false;

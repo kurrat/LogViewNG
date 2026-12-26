@@ -1,0 +1,9 @@
+--------- beginning of main
+01-15 21:00:01.100  1234  1234 I DemoApp : Starting demo 1.0
+01-15 21:00:02.100  1234  1250 D PumpService: Connected to pump 1
+01-15 21:00:03.100  1234  1250 W PumpService: Pressure 4 above threshold
+01-15 21:00:04.100  1234  1251 E PumpService: Valve 2 did not close
+01-15 21:00:04.100  1234  1251 E PumpService: 	at com.example.Pump.close(Pump.java:42)
+--------- beginning of system
+01-15 21:00:05.100   900   915 I ActivityManager: Displayed com.example.demo/.MainActivity: +350ms
+01-15 21:00:06.100  1234  1234 V DemoApp : Stopped

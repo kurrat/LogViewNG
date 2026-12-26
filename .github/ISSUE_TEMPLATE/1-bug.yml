@@ -54,6 +54,12 @@ body:
         - Zed
         - BuildMonitor
         - Nimbra
+        - Apache / nginx / IIS
+        - Syslog
+        - JSON lines / logfmt
+        - Android logcat
+        - Windows event log (.evtx)
+        - Generic (date and time in front)
         - Other
   - type: textarea
     id: lines

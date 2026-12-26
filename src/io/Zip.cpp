@@ -67,4 +67,40 @@ bool UnzipFirstEntry(std::string_view data, std::string& out, std::string* err) 
     return ret == Z_STREAM_END || !out.empty();
 }
 
+bool IsGzip(std::string_view d) {
+    return d.size() >= 3 && (uint8_t)d[0] == 0x1F && (uint8_t)d[1] == 0x8B && (uint8_t)d[2] == 8;
+}
+
+bool Gunzip(std::string_view data, std::string& out, std::string* err) {
+    auto fail = [&](const char* m) {
+        if (err) *err = m;
+        return false;
+    };
+    out.clear();
+    z_stream s{};
+    if (inflateInit2(&s, 15 + 16) != Z_OK) return fail("inflateInit failed");  // 16: gzip
+    s.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data()));
+    s.avail_in = (uInt)data.size();
+
+    char buf[65536];
+    int ret = Z_OK;
+    while (true) {
+        s.next_out = reinterpret_cast<Bytef*>(buf);
+        s.avail_out = sizeof(buf);
+        ret = inflate(&s, Z_NO_FLUSH);
+        if (ret != Z_OK && ret != Z_STREAM_END && ret != Z_BUF_ERROR) break;
+        out.append(buf, sizeof(buf) - s.avail_out);
+        if (ret == Z_STREAM_END) {
+            // Another member may follow (files written in several goes).
+            if (s.avail_in < 3 || s.next_in[0] != 0x1F || s.next_in[1] != 0x8B) break;
+            if (inflateReset(&s) != Z_OK) break;
+        } else if (s.avail_in == 0 && s.avail_out != 0) {
+            break;  // the file ends inside its data: keep what was read
+        }
+    }
+    inflateEnd(&s);
+    if (ret != Z_STREAM_END && out.empty()) return fail("gunzip failed (corrupt data)");
+    return true;
+}
+
 }  // namespace lv

@@ -1,0 +1,7 @@
+{"time":"2026-01-15T18:00:01.250Z","level":"info","logger":"app","msg":"Starting demo","version":"1.0"}
+{"time":"2026-01-15T18:00:02.250Z","level":"debug","logger":"config","msg":"Loaded settings","count":12}
+{"time":"2026-01-15T18:00:03.250Z","level":"info","logger":"queue","msg":"Job accepted","job":1}
+{"time":"2026-01-15T18:00:04.250Z","level":"warn","logger":"queue","msg":"Job is slow","job":1,"seconds":4}
+{"time":"2026-01-15T18:00:05.250Z","level":"info","logger":"queue","msg":"Job finished","job":2,"user":"anna b"}
+{"time":"2026-01-15T18:00:06.250Z","level":"error","logger":"queue","msg":"Job failed","job":1,"stack":"IllegalStateException: pump not ready\n  at Pump.start (pump.js:42)","tags":["pump","retry"]}
+{"time":"2026-01-15T18:00:07.250Z","level":"info","logger":"app","msg":"Stopped"}

@@ -73,3 +73,46 @@ TEST_CASE("web server logs are told from text that only looks like them") {
     CHECK(FormatOf("#Fields: date time c-ip\n2026-01-15 15:00:01 10.0.0.21\n") == "IIS/W3C");
     CHECK(FormatOf("# a comment\n2026-01-15 15:00:01 runner api: step\n") != "IIS/W3C");
 }
+
+TEST_CASE("the samples of the general formats are detected") {
+    CHECK(FormatOf(Sample("generic.log")) == "Generic");
+    CHECK(FormatOf(Sample("syslog.log")) == "Syslog");
+    CHECK(FormatOf(Sample("jsonlines.jsonl")) == "JSON lines");
+    CHECK(FormatOf(Sample("logfmt.log")) == "logfmt");
+    CHECK(FormatOf(Sample("nginx-error.log")) == "nginx error");
+    CHECK(FormatOf(Sample("logcat.log")) == "Android logcat");
+    CHECK(FormatOf(Sample("eventlog.evtx")) == "Windows event log");
+    for (const char* name : {"generic.log", "syslog.log", "jsonlines.jsonl", "logfmt.log",
+                             "nginx-error.log", "logcat.log"}) {
+        const std::string text = Sample(name);
+        CAPTURE(std::string(name));
+        CHECK(FormatOf(WithLineEndings(text, true)) == FormatOf(WithLineEndings(text, false)));
+    }
+}
+
+TEST_CASE("a date and a time in front: which format it is") {
+    // The time alone says little: what follows it decides.
+    CHECK(FormatOf("2026-01-15T10:00:01+01:00 INFO  [editor] step\n") == "Zed");
+    CHECK(FormatOf("2026-01-15T10:00:01+01:00 demo-host pumpd[940]: step\n") == "Syslog");
+    CHECK(FormatOf("2026-01-15T10:00:01.123456789Z step by a container\n") == "Generic");
+    CHECK(FormatOf("2026-01-15 10:00:01.125 [INFORMATION] step\n") == "Director/FlowPilot");
+    CHECK(FormatOf("2026/01/15 10:00:01 [error] 1234#0: *5 step\n") == "nginx error");
+    CHECK(FormatOf("2026/01/15 10:00:01 runner api: step\n") == "BuildMonitor");
+    CHECK(FormatOf("2026-01-15 10:00:01.125 INFO runner api: step\n") == "BuildMonitor");
+    CHECK(FormatOf("2026-01-15 10:00:01.125  1234  1250 I Tag: step\n") == "Android logcat");
+    // A Java log has the same time as BuildMonitor's, but no "component: ".
+    CHECK(FormatOf("2026-01-15 10:00:01.125 INFO [main] com.example.App - step\n") == "Generic");
+    CHECK(FormatOf("2026-01-15 10:00:01,125 INFO  [main] com.example.App - step\n") == "Generic");
+    CHECK(FormatOf("2026-01-15 10:00:01 step\nand\nthree\nmore\nlines without\n") == "Pegasus");
+}
+
+TEST_CASE("structured lines are told from text that only starts like them") {
+    CHECK(FormatOf("{\"msg\":\"x\"}\n") == "JSON lines");
+    CHECK(FormatOf("{\n  \"pretty\": \"printed\"\n}\n") == "Pegasus");
+    CHECK(FormatOf("{braces} but no object\n") == "Pegasus");
+    CHECK(FormatOf("level=info msg=x\n") == "logfmt");
+    CHECK(FormatOf("a=1 b=2\n") == "Pegasus");          // none of the names of a log
+    CHECK(FormatOf("level=info and words\n") == "Pegasus");
+    CHECK(FormatOf("Jan 15 17:00:01 demo-host pumpd: x\n") == "Syslog");
+    CHECK(FormatOf("January 15 was a good day\n") == "Pegasus");
+}

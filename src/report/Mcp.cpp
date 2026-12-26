@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* kVersion = "1.3.0";
+constexpr const char* kVersion = "1.4.0";
 constexpr size_t kCacheEntries = 6;
 
 std::wstring W(std::string_view s) {
@@ -149,7 +149,7 @@ void ScopeProps(Json& props) {
 Json Tool(const char* name, const char* desc, Json props, std::vector<const char*> required,
           bool scope = true) {
     Json pathProp = Prop("string",
-                         "Log file (.log/.ulf/.zlf/.zip, UNC ok) or a folder (its newest log of "
+                         "Log file (.log/.ulf/.zlf/.zip/.gz/.jsonl/.evtx, UNC ok) or a folder (its newest log of "
                          "'family', default pegasus). An array merges several files.");
     Json all = Json::object();
     all["path"] = std::move(pathProp);
@@ -441,7 +441,7 @@ int RunMcp() {
                 r["serverInfo"]["version"] = kVersion;
                 r["instructions"] =
                     "Log analysis from LogViewNG's parsers (Pegasus, EVOware, FluentControl .ulf/.zlf, "
-                    "FlowPilot/Director, Zed, BioNex, BuildMonitor, Nimbra, Apache access/error, IIS W3C). Call log_overview first on any log you would "
+                    "FlowPilot/Director, Zed, BioNex, BuildMonitor, Nimbra, Apache access/error, nginx error, IIS W3C, syslog, JSON lines, logfmt, Android logcat, Windows .evtx, generic timestamped text; .gz and UTF-16 too). Call log_overview first on any log you would "
                     "otherwise grep; then narrow with log_window / log_template_lines. Parsed logs are "
                     "cached, so repeated calls on the same file are fast.";
                 Send(Reply(*id, std::move(r)));

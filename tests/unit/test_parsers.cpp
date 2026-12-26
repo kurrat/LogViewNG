@@ -10,7 +10,9 @@ namespace {
 const char* const kSamples[] = {"pegasus.log",  "evoware.log", "fluentcontrol.ulf",
                                 "director.log", "bionex-log.txt", "zed.log",
                                 "buildmonitor.log", "nimbra.log", "apache-access.log",
-                                "apache-error.log", "iis-w3c.log"};
+                                "apache-error.log", "iis-w3c.log", "generic.log",
+                                "syslog.log", "jsonlines.jsonl", "logfmt.log",
+                                "nginx-error.log", "logcat.log"};
 
 bool SameLines(const Parsed& a, const Parsed& b) {
     if (a.size() != b.size()) return false;

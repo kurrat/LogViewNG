@@ -9,6 +9,7 @@
 #include <thread>
 #include <vector>
 
+#include "io/Decode.h"
 #include "io/Zip.h"
 #include "search/Search.h"
 
@@ -22,7 +23,7 @@ bool IsScannableExt(const fs::path& p, bool includeZlf) {
     std::wstring ext = p.extension().wstring();
     for (auto& c : ext) c = (wchar_t)towlower(c);
     return ext == L".log" || ext == L".ulf" || ext == L".trc" || ext == L".txt" ||
-           (includeZlf && ext == L".zlf");  // .zlf = a zipped (rotated) log; inflated first
+           ext == L".jsonl" || (includeZlf && (ext == L".zlf" || ext == L".gz"));  // .zlf = a zipped (rotated) log; inflated first
 }
 
 // Count the lines of `content` that match. `content` is already decompressed.
@@ -77,7 +78,7 @@ void ScanFolder(const fs::path& root, const Searcher& s,
     std::atomic<int> scanned{0};
 
     auto worker = [&]() {
-        std::string content, inflated;
+        std::string content;
         std::stringstream ss;
         for (;;) {
             if (abort) return;
@@ -96,11 +97,9 @@ void ScanFolder(const fs::path& root, const Searcher& s,
             content = ss.str();
 
             // Transparently inflate a zipped (.zlf) log before searching.
-            if (IsZip(content)) {
-                inflated.clear();
-                if (!UnzipFirstEntry(content, inflated)) continue;  // corrupt zip: skip
-                content.swap(inflated);
-            }
+            // (also a gzip, and UTF-16 text; an event log is not text: skipped)
+            if (!DecodeLogBytes(content)) continue;  // corrupt zip: skip
+            if (content.starts_with("ElfFile")) continue;
 
             int hits = CountMatches(content, s, abort);
             if (abort) return;  // don't report a partial count from an aborted file

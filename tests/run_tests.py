@@ -10,6 +10,7 @@ the lv_report MCP server. --gui also starts LogView.exe on a sample for a few
 seconds; that touches the user's LogViewNG settings, so it is meant for CI.
 """
 import argparse
+import gzip
 import json
 import re
 import struct
@@ -28,11 +29,18 @@ EXPECTED = {
     "bionex-log.txt": ("BioNex", 10, 1, 1, 1),
     "buildmonitor.log": ("BuildMonitor", 10, 1, 1, 3),
     "director.log": ("Director/FlowPilot", 13, 2, 1, 1),
+    "eventlog.evtx": ("Windows event log", 5, 2, 1, 3),
     "evoware.log": ("EVOware/Gemini", 14, 0, 0, 3),
     "fluentcontrol.ulf": ("FluentControl ULF", 12, 3, 1, 2),
+    "generic.log": ("Generic", 10, 1, 1, 4),
     "iis-w3c.log": ("IIS/W3C", 14, 2, 1, 4),
+    "jsonlines.jsonl": ("JSON lines", 8, 1, 1, 4),
+    "logcat.log": ("Android logcat", 9, 1, 2, 4),
+    "logfmt.log": ("logfmt", 6, 1, 1, 3),
+    "nginx-error.log": ("nginx error", 6, 1, 2, 4),
     "nimbra.log": ("Nimbra", 13, 2, 4, 3),
     "pegasus.log": ("Pegasus", 51, 3, 2, 2),
+    "syslog.log": ("Syslog", 9, 1, 1, 7),
     "zed.log": ("Zed", 10, 1, 1, 3),
 }
 
@@ -182,6 +190,15 @@ def main():
         with zipfile.ZipFile(zlf, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(SAMPLES / "fluentcontrol.ulf", "fluentcontrol.ulf")
         test_report(bin_dir, zlf, EXPECTED["fluentcontrol.ulf"])
+        gz = Path(tmp) / "syslog.log.2.gz"  # as logrotate leaves them
+        gz.write_bytes(gzip.compress((SAMPLES / "syslog.log").read_bytes()))
+        test_report(bin_dir, gz, EXPECTED["syslog.log"])
+        text = (SAMPLES / "generic.log").read_bytes().decode("utf-8")
+        for name, encoding in (("utf16.log", "utf-16"), ("utf16-nomark.log", "utf-16-le"),
+                               ("utf16-be.log", "utf-16-be")):
+            (Path(tmp) / name).write_bytes(text.encode(encoding))
+            test_report(bin_dir, Path(tmp) / name, EXPECTED["generic.log"])
+            test_probe(bin_dir, Path(tmp) / name, tmp)
     test_mcp(bin_dir)
     if a.gui:
         test_gui(bin_dir)

@@ -1,0 +1,9 @@
+Jan 15 17:00:01 demo-host systemd[1]: Started Demo Pump Service.
+Jan 15 17:00:02 demo-host sshd[812]: Accepted publickey for anna from 10.0.0.21 port 50112 ssh2
+Jan 15 17:00:03 demo-host kernel: usb 1-1: new high-speed USB device number 4
+Jan 15 17:00:04 demo-host pumpd[940]: warning: pressure 4 above threshold
+Jan 15 17:00:05 demo-host cron[955]: (root) CMD (run-parts /etc/cron.hourly)
+Jan 15 17:00:06 demo-host pumpd[940]: error: valve 2 did not close
+Jan 15 17:00:07 demo-host sshd[812]: Disconnected from user anna 10.0.0.21 port 50112
+Jan 15 17:00:08 other-host pumpd[77]: started
+Jan 15 17:00:09 demo-host systemd[1]: Stopped Demo Pump Service.

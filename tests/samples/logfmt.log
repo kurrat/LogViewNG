@@ -1,0 +1,6 @@
+time=2026-01-15T19:00:01Z level=info component=app msg="Starting demo" version=1.0
+time=2026-01-15T19:00:02Z level=info component=queue msg="Job accepted" job=1
+time=2026-01-15T19:00:03Z level=warn component=queue msg="Job is slow" job=1 seconds=4
+time=2026-01-15T19:00:04Z level=info component=queue msg="Job finished" job=2 user="anna b"
+time=2026-01-15T19:00:05Z level=error component=queue msg="Job failed" job=1 err="pump not ready"
+time=2026-01-15T19:00:06Z level=info component=app msg=Stopped

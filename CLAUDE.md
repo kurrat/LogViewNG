@@ -308,6 +308,37 @@ legacy collection lib) — just the STL. Layout under `src/`:
     = timestamp (UTC as logged; without a date column the day of `#Date:`), `c-ip` = thread
     (`w3c` without), `sc-status` = severity; message = the other columns. These three run before
     Zed in `Detect.cpp`. A chunk without `#Fields:` (a `LogTimeRange` tail) assumes date, time first.
+  - **General formats** (`GeneralParsers.h`; `TextParser` = the line loop they share, `ParseUtil.h`
+    = `ScanTimestamp`, `LevelStyle`, `InferSeverity`, `YearGuess`, `LineSink`):
+    - `GenericParser` (`GeneralParsers.cpp`) — the fallback for any text whose lines start with a
+      date and time (`yyyy-mm-dd[ T]hh:mm:ss[.,frac][zone]`, `yyyy/mm/dd`, `dd.mm.yyyy`, also in
+      brackets): then a level (bare / `[LEVEL]` / `LEVEL:`) and a `[thread]` in any order; Python's
+      `name - LEVEL - msg` and Spring Boot's `LEVEL pid --- [thread]` too. Thread `log` /
+      INFORMATION when absent. Covers Log4j, log4net, NLog, Serilog, Windows CBS/DISM. Runs last,
+      before the Pegasus fallback.
+    - `SyslogParser` — RFC 3164 (`Jan 15 14:00:01 host tag[pid]: msg`), RFC 5424 (`<pri>1 ts host
+      app pid id sd msg`) and rsyslog's ISO time. Tag = thread (`host/tag` for a host other than
+      the file's first), message = `[pid] msg`, severity from `<pri>` else the wording. No year in
+      3164: `YearGuess` counts back from `setFileDate` (not `datedByFile`: a chunk is enough).
+    - `JsonLinesParser` / `LogfmtParser` (`StructuredParser.cpp`) — a line of named fields;
+      `StructuredParser::emit` picks time / level / message / logger by the usual key names
+      (number as time = epoch s/ms/µs/ns → local time; number as level = pino's), the other fields
+      follow as `key=value`; a multi-line value (a stack) continues on lines with the same line#.
+    - `NginxErrorParser` (`yyyy/mm/dd hh:mm:ss [level] pid#tid: *conn msg`, thread `worker <pid>`)
+      and `LogcatParser` (Android `threadtime` / `time` output; tag = thread, level letter;
+      year as for syslog).
+    - Detection order matters where a leading date/time is shared: Zed now needs its `LEVEL`
+      after the time, BuildMonitor needs `component: ` on half its stamped lines, nginx and logcat
+      run before BuildMonitor (see `test_detect.cpp` "a date and a time in front").
+  - `EvtxParser` — **Windows event logs (.evtx)** read natively (no wevtapi): file header, 64 KiB
+    chunks, records of binary XML (templates + substitution values, names/templates by chunk
+    offset). `BinXml` walks a record and tells a `Visitor`; `Record` picks provider (= thread,
+    less `Microsoft-Windows-`), `EventID`, `Level` (+ audit-failure keyword), `TimeCreated` (shown
+    in **local** time) and the `EventData`/`UserData` values → `[id] Name=value, …`. The provider's
+    message DLL text is not resolved. Chunks are ordered by first record id and the events sorted
+    by time. `wholeFile()`: no follow-tail, `LogTimeRange` reads it whole. Checked against
+    `wevtutil qe` on real exports (provider / id / level / time of every event); the committed
+    sample is made by `tests/make_evtx_sample.py`.
   - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.
@@ -318,7 +349,12 @@ legacy collection lib) — just the STL. Layout under `src/`:
   keeps `resultFiles_` sorted by path; its right-click menu can show most hits first
   (`FileResultsByHits`, `RebuildFileResults`).
 - **`export/ClipboardExport.*`** — builds plain + CF_HTML + RTF together for the clipboard and
-  for Save-as. **`io/Zip.*`** — transparent unzip of `.zlf` rotated logs. **`io/LogTimeRange.*`**
+  for Save-as. **`io/Zip.*`** — transparent unzip of `.zlf` rotated logs, and gunzip (`.gz`).
+  **`io/Decode.*`** — `DecodeLogBytes`, the one step between a file's bytes and its parser,
+  used by every loader (GUI, lv_report, lv_probe, find-in-files, `LogTimeRange`): unzip/gunzip,
+  UTF-16 (LE/BE, by its mark or by the zero bytes) → UTF-8, UTF-8 mark dropped; `.evtx` stays
+  binary. Follow-tail of a UTF-16 log converts the appended whole lines (`DecodeUtf16Lines`,
+  `SourceFile::utf16`; `parsedOffset` is the size on disk). **`io/LogTimeRange.*`**
   — a log file's `[firstKey,lastKey]` tsKey span from a head + tail chunk (no full parse; inflates
   zips), cached per `path+mtime+size`; powers *Complete with related logs* (merge configured logs
   whose span overlaps the loaded view, ±5 min slop) and, later, *load at timepoint*.

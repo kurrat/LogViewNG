@@ -17,6 +17,7 @@
 
 #include "analysis/Analytics.h"
 #include "io/LogFiles.h"
+#include "io/Decode.h"
 #include "io/Zip.h"
 #include "model/TimeKey.h"
 #include "parse/Detect.h"
@@ -165,7 +166,7 @@ std::vector<std::string> ResolveInput(const std::string& input, const std::strin
         fs::path f = e.path();
         std::wstring ext = f.extension().wstring();
         for (wchar_t& c : ext) c = (wchar_t)towlower(c);
-        if (!IsLogExtension(ext) && ext != L".zlf" && ext != L".zip") continue;
+        if (!IsLogExtension(ext) && ext != L".zlf" && ext != L".zip" && ext != L".gz") continue;
         auto t = e.last_write_time(ec2);
         if (ec2) continue;
         if (bestAny.empty() || t > tAny) { bestAny = f; tAny = t; }
@@ -193,13 +194,9 @@ std::unique_ptr<LoadedLog> Load(const std::vector<std::string>& paths, std::stri
         std::ostringstream ss;
         ss << in.rdbuf();
         std::string data = std::move(ss).str();
-        if (IsZip(data)) {
-            std::string un, zerr;
-            if (!UnzipFirstEntry(data, un, &zerr)) {
-                err = "cannot unzip " + path + (zerr.empty() ? "" : ": " + zerr);
-                return nullptr;
-            }
-            data = std::move(un);
+        if (std::string zerr; !DecodeLogBytes(data, nullptr, &zerr)) {
+            err = "cannot unpack " + path + (zerr.empty() ? "" : ": " + zerr);
+            return nullptr;
         }
         uint32_t sid = L->model.internSource(path);
         L->model.setCurrentSource(sid);

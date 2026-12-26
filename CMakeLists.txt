@@ -35,6 +35,9 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/NimbraParser.cpp
   src/parse/ApacheParser.cpp
   src/parse/W3CParser.cpp
+  src/parse/GeneralParsers.cpp
+  src/parse/StructuredParser.cpp
+  src/parse/EvtxParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/model/Drain.cpp
@@ -46,6 +49,7 @@ set(LOGVIEW_CORE_SOURCES
   src/search/FileScan.cpp
   src/export/ClipboardExport.cpp
   src/io/Zip.cpp
+  src/io/Decode.cpp
   src/io/LogTimeRange.cpp
   src/app/Bookmarks.cpp
 )
@@ -99,6 +103,8 @@ add_executable(lv_tests
   tests/unit/test_parsers.cpp
   tests/unit/test_text.cpp
   tests/unit/test_model.cpp
+  tests/unit/test_decode.cpp
+  tests/unit/test_general.cpp
   ${LOGVIEW_CORE_SOURCES})
 target_include_directories(lv_tests PRIVATE src third_party tests/unit)
 target_compile_features(lv_tests PRIVATE cxx_std_23)
