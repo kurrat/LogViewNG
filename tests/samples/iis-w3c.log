@@ -1,0 +1,14 @@
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2026-01-15 15:00:00
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) sc-status sc-substatus sc-win32-status time-taken
+2026-01-15 15:00:01 10.0.0.5 GET /index.html - 80 - 10.0.0.21 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 200 0 0 15
+2026-01-15 15:00:02 10.0.0.5 GET /css/site.css - 80 - 10.0.0.21 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 200 0 0 3
+2026-01-15 15:00:03 10.0.0.5 GET /index.html - 80 - 10.0.0.22 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 304 0 0 1
+2026-01-15 15:00:04 10.0.0.5 GET /favicon.ico - 80 - 10.0.0.21 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 404 0 2 2
+2026-01-15 15:00:05 10.0.0.5 POST /login - 80 - 10.0.0.23 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 302 0 0 48
+2026-01-15 15:00:06 10.0.0.5 GET /account - 80 anna 10.0.0.23 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 200 0 0 22
+2026-01-15 15:00:07 10.0.0.5 GET /search q=pump 80 - 10.0.0.22 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 200 0 0 31
+2026-01-15 15:00:08 10.0.0.5 POST /api/orders - 80 anna 10.0.0.23 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 500 0 0 640
+2026-01-15 15:00:09 10.0.0.5 GET /admin - 80 - 10.0.0.21 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 403 14 5 2
+2026-01-15 15:00:10 10.0.0.5 GET /index.html - 80 - 10.0.0.22 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Demo/1.0 200 0 0 12

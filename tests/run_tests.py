@@ -23,11 +23,14 @@ SAMPLES = Path(__file__).resolve().parent / "samples"
 
 # file -> (format, lines, warnings, errors, threads)
 EXPECTED = {
+    "apache-access.log": ("Apache access", 12, 2, 1, 4),
+    "apache-error.log": ("Apache error", 11, 1, 2, 6),
     "bionex-log.txt": ("BioNex", 10, 1, 1, 1),
     "buildmonitor.log": ("BuildMonitor", 10, 1, 1, 3),
     "director.log": ("Director/FlowPilot", 13, 2, 1, 1),
     "evoware.log": ("EVOware/Gemini", 14, 0, 0, 3),
     "fluentcontrol.ulf": ("FluentControl ULF", 12, 3, 1, 2),
+    "iis-w3c.log": ("IIS/W3C", 14, 2, 1, 4),
     "nimbra.log": ("Nimbra", 13, 2, 4, 3),
     "pegasus.log": ("Pegasus", 51, 3, 2, 2),
     "zed.log": ("Zed", 10, 1, 1, 3),

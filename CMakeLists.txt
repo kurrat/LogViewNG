@@ -33,6 +33,8 @@ set(LOGVIEW_CORE_SOURCES
   src/parse/ZedParser.cpp
   src/parse/BuildMonitorParser.cpp
   src/parse/NimbraParser.cpp
+  src/parse/ApacheParser.cpp
+  src/parse/W3CParser.cpp
   src/parse/Detect.cpp
   src/model/LogModel.cpp
   src/model/Drain.cpp

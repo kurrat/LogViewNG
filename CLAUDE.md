@@ -296,6 +296,18 @@ legacy collection lib) — just the STL. Layout under `src/`:
     earlier than the line before) and date the lines back from the last one. `datedByFile()` tells
     `LogTimeRange` to read such a file whole. Without the date, lines show the time only. Runs before
     EVOware in `Detect.cpp`.
+  - `ApacheAccessParser` / `ApacheErrorParser` (`ApacheParser.*`) — Apache HTTP Server. Access
+    log (Common/Combined, also nginx; `host ident user [dd/Mon/yyyy:hh:mm:ss zone] "request"
+    status bytes …`, an optional `vhost:port` in front): client host = thread, status = severity
+    (5xx error, 4xx warning), message = the request onward (a user's name in front). Error log
+    (`[Www Mmm dd hh:mm:ss[.µs] yyyy] [module:level] …`, 2.2 without module): module = thread
+    (`httpd` without one), level = severity, lines without the stamp are continuations. Times as
+    logged (zone dropped).
+  - `W3CParser` — IIS / HTTP.sys W3C extended logs (`#Software` / `#Fields:` directives, kept as
+    `NOTE` lines). Columns come from the last `#Fields:` (it may change mid-file): `date`+`time`
+    = timestamp (UTC as logged; without a date column the day of `#Date:`), `c-ip` = thread
+    (`w3c` without), `sc-status` = severity; message = the other columns. These three run before
+    Zed in `Detect.cpp`. A chunk without `#Fields:` (a `LogTimeRange` tail) assumes date, time first.
   - `Tokenizer` — single source of truth that turns a raw message into styled runs (named
     styles, `<color=>`/`<background=>`/`<style=>`, `<chr=nn>` chips, `<logstyledef>`); shared
     by the canvas and the exporters so screen and copied output never drift.

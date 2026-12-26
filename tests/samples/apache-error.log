@@ -1,0 +1,11 @@
+[Thu Jan 15 14:00:00.104512 2026] [mpm_event:notice] [pid 4120:tid 1300] AH00489: Apache/2.4.58 (Unix) configured -- resuming normal operations
+[Thu Jan 15 14:00:00.104901 2026] [core:notice] [pid 4120:tid 1300] AH00094: Command line: '/usr/sbin/httpd -D FOREGROUND'
+[Thu Jan 15 14:00:04.220118 2026] [core:info] [pid 4120:tid 1320] [client 10.0.0.21:50112] AH00128: File does not exist: /srv/www/favicon.ico
+[Thu Jan 15 14:00:05.310440 2026] [authz_core:error] [pid 4120:tid 1321] [client 10.0.0.21:50113] AH01630: client denied by server configuration: /srv/www/admin
+[Thu Jan 15 14:00:06.125000 2026] [ssl:warn] [pid 4120:tid 1300] AH01909: www.example.com:443:0 server certificate does NOT include an ID which matches the server name
+[Thu Jan 15 14:00:08.412677 2026] [proxy_fcgi:error] [pid 4120:tid 1322] [client 10.0.0.23:50120] AH01071: Got error 'PHP message: PHP Fatal error:  Uncaught Exception: order 8 has no items in /srv/app/orders.php:42
+Stack trace:
+#0 /srv/app/api.php(17): saveOrder(Array)
+#1 {main}
+[Thu Jan 15 14:00:09.500210 2026] [core:debug] [pid 4120:tid 1320] AH02644: request done, 3 ms
+[Thu Jan 15 14:00:11.000007 2026] [mpm_event:notice] [pid 4120:tid 1300] AH00491: caught SIGTERM, shutting down

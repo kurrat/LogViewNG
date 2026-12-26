@@ -9,7 +9,8 @@ using namespace lvt;
 namespace {
 const char* const kSamples[] = {"pegasus.log",  "evoware.log", "fluentcontrol.ulf",
                                 "director.log", "bionex-log.txt", "zed.log",
-                                "buildmonitor.log", "nimbra.log"};
+                                "buildmonitor.log", "nimbra.log", "apache-access.log",
+                                "apache-error.log", "iis-w3c.log"};
 
 bool SameLines(const Parsed& a, const Parsed& b) {
     if (a.size() != b.size()) return false;
@@ -263,4 +264,130 @@ TEST_CASE("Nimbra: each start of the app has the tag START") {
     CHECK(p->msg(0).starts_with("<INFORMATION><START>nimbra 0.1.80 started"));
     CHECK(p->style(0) == "INFORMATION");  // its severity stays the first tag
     REQUIRE(p->model.styles.find("START"));
+}
+
+TEST_CASE("Apache access: the client is the thread, the status the severity") {
+    auto p = Parse(Sample("apache-access.log"));
+    REQUIRE(p->format == "Apache access");
+    REQUIRE(p->size() == 12);
+    CHECK(p->thread(0) == "10.0.0.21");
+    CHECK(p->thread(2) == "10.0.0.22");
+    CHECK(p->ts(0) == "2026-01-15 14:00:01");  // as logged, without the zone
+    CHECK(p->model.line(0).tsKey == lv::PackTsKey(2026, 1, 15, 14, 0, 1, 0));
+    CHECK(p->msg(0).starts_with("<INFORMATION>\"GET /index.html HTTP/1.1\" 200 5120 "));
+    CHECK(p->style(2) == "INFORMATION");  // 304
+    CHECK(p->style(3) == "WARNING");      // 404
+    CHECK(p->style(7) == "ERROR");        // 500
+    CHECK(p->style(9) == "WARNING");      // 403
+    // A user's name stays in front of the request.
+    CHECK(p->msg(5).starts_with("<INFORMATION>anna \"GET /account HTTP/1.1\" 200 "));
+    // A quote inside the request does not end it.
+    CHECK(p->msg(8).find("q=\\\"pump\\\" HTTP/1.1\" 200 3312") != std::string::npos);
+    CHECK(p->style(8) == "INFORMATION");
+}
+
+TEST_CASE("Apache access: common format, a virtual host in front, other lines") {
+    auto p = Parse("10.0.0.21 - - [01/Dec/2025:23:59:59 +0000] \"GET /a HTTP/1.0\" 503 120\n"
+                   "www.example.com:443 10.0.0.22 - anna [02/Dec/2025:00:00:01 +0000] \"GET /b HTTP/1.1\" 200 5 \"-\" \"x\"\n"
+                   "not an entry\n"
+                   "10.0.0.23 - - [02/Dec/2025:00:00:02 +0000] \"-\" 408 -\n"
+                   "10.0.0.23 - - [02/Dec/2025:00:00:03 +0000] \"GET /200 HTTP/1.1\" 301 -\n");
+    REQUIRE(p->format == "Apache access");
+    REQUIRE(p->size() == 5);
+    CHECK(p->style(0) == "ERROR");
+    CHECK(p->ts(0) == "2025-12-01 23:59:59");
+    CHECK(p->thread(1) == "10.0.0.22");
+    CHECK(p->msg(1).starts_with("<INFORMATION>anna \"GET /b"));
+    CHECK(p->model.line(0).tsKey < p->model.line(1).tsKey);
+    // What is no entry stays with the one before it.
+    CHECK(p->thread(2) == "10.0.0.22");
+    CHECK(p->ts(2).empty());
+    CHECK(p->style(2).empty());
+    CHECK(p->style(3) == "WARNING");      // a request that never came: 408
+    CHECK(p->style(4) == "INFORMATION");  // the status, not a number in the path
+}
+
+TEST_CASE("Apache error: the module is the thread, the level the severity") {
+    auto p = Parse(Sample("apache-error.log"));
+    REQUIRE(p->format == "Apache error");
+    REQUIRE(p->size() == 11);
+    CHECK(p->thread(0) == "mpm_event");
+    CHECK(p->thread(3) == "authz_core");
+    CHECK(p->ts(0) == "2026-01-15 14:00:00.104");  // microseconds cut to ms
+    CHECK(p->model.line(0).tsKey == lv::PackTsKey(2026, 1, 15, 14, 0, 0, 104));
+    CHECK(p->style(0) == "INFORMATION");  // notice
+    CHECK(p->style(3) == "ERROR");
+    CHECK(p->style(4) == "WARNING");
+    CHECK(p->style(9) == "DEBUG");
+    CHECK(p->msg(3) == "<ERROR>[pid 4120:tid 1321] [client 10.0.0.21:50113] AH01630: client "
+                       "denied by server configuration: /srv/www/admin");
+    // The script's stack belongs to the entry before it.
+    for (size_t i = 6; i <= 8; ++i) {
+        CAPTURE(i);
+        CHECK(p->thread(i) == "proxy_fcgi");
+        CHECK(p->ts(i).empty());
+        CHECK(p->model.line(i).tsKey == p->model.line(5).tsKey);
+    }
+    CHECK(p->msg(7) == "#0 /srv/app/api.php(17): saveOrder(Array)");
+}
+
+TEST_CASE("Apache error: 2.2 lines without module, pid and microseconds") {
+    auto p = Parse("[Mon Dec  1 09:05:07 2025] [notice] Apache/2.2.34 configured\n"
+                   "[Mon Dec  1 09:05:08 2025] [error] [client 10.0.0.21] File does not exist: /srv/www/x\n"
+                   "[Mon Dec  1 09:05:09 2025] [crit] out of memory\n"
+                   "[Mon Dec  1 09:05:10 2025] [ssl:trace3] [pid 7] handshake step\n"
+                   "[Mon Dec  1 09:05:11 2025] [client 10.0.0.21] a line without a level\n");
+    REQUIRE(p->format == "Apache error");
+    REQUIRE(p->size() == 5);
+    CHECK(p->thread(0) == "httpd");
+    CHECK(p->ts(0) == "2025-12-01 09:05:07");  // a day of one digit
+    CHECK(p->style(0) == "INFORMATION");
+    CHECK(p->style(1) == "ERROR");
+    CHECK(p->msg(1) == "<ERROR>[client 10.0.0.21] File does not exist: /srv/www/x");
+    CHECK(p->style(2) == "ERROR");
+    CHECK(p->thread(3) == "ssl");
+    CHECK(p->style(3) == "TRACE");
+    // "[client …]" is no level: it stays in the message.
+    CHECK(p->msg(4) == "<INFORMATION>[client 10.0.0.21] a line without a level");
+}
+
+TEST_CASE("IIS: date and time columns, the client as thread, the status as severity") {
+    auto p = Parse(Sample("iis-w3c.log"));
+    REQUIRE(p->format == "IIS/W3C");
+    REQUIRE(p->size() == 14);
+    // The "#" lines are kept, without a time.
+    CHECK(p->msg(0) == "<NOTE>#Software: Microsoft Internet Information Services 10.0");
+    CHECK(p->ts(3).empty());
+    CHECK(p->thread(4) == "10.0.0.21");
+    CHECK(p->ts(4) == "2026-01-15 15:00:01");
+    CHECK(p->model.line(4).tsKey == lv::PackTsKey(2026, 1, 15, 15, 0, 1, 0));
+    CHECK(p->msg(4).starts_with("<INFORMATION>10.0.0.5 GET /index.html - 80 - 10.0.0.21 "));
+    CHECK(p->msg(4).ends_with(" 200 0 0 15"));
+    CHECK(p->style(7) == "WARNING");   // 404
+    CHECK(p->style(11) == "ERROR");    // 500
+    CHECK(p->style(12) == "WARNING");  // 403
+    CHECK(p->thread(11) == "10.0.0.23");
+}
+
+TEST_CASE("IIS: the columns are the ones \"#Fields:\" names, and may change") {
+    auto p = Parse("#Version: 1.0\n"
+                   "#Date: 2026-01-15 23:59:00\n"
+                   "#Fields: time sc-status cs-uri-stem\n"
+                   "23:59:58 500 /a\n"
+                   "#Fields: cs-uri-stem c-ip date time sc-status\n"
+                   "/b 10.0.0.9 2026-01-16 00:00:02 404\n"
+                   "/c - 2026-01-16 00:00:03 200\n");
+    REQUIRE(p->format == "IIS/W3C");
+    REQUIRE(p->size() == 7);
+    // No date column: the day of "#Date:".
+    CHECK(p->ts(3) == "2026-01-15 23:59:58");
+    CHECK(p->style(3) == "ERROR");
+    CHECK(p->msg(3) == "<ERROR>500 /a");
+    CHECK(p->thread(3) == "w3c");
+    CHECK(p->ts(5) == "2026-01-16 00:00:02");
+    CHECK(p->thread(5) == "10.0.0.9");
+    CHECK(p->style(5) == "WARNING");
+    CHECK(p->msg(5) == "<WARNING>/b 10.0.0.9 404");
+    CHECK(p->thread(6) == "w3c");  // "-": no client
+    CHECK(p->style(6) == "INFORMATION");
 }
