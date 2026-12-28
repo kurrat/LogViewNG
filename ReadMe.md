@@ -12,7 +12,7 @@ and built-in analytics that point you at what went wrong, in one portable `.exe`
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Single exe](https://img.shields.io/badge/install-none%2C%20single%20exe-2ea44f)
-![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 [![Freeware](https://img.shields.io/badge/license-freeware-lightgrey)](LICENSE.md)
 
 <img src="doc/site/images/hero-dark.png" alt="LogViewNG showing a Pegasus log in the dark theme: colored markup, thread and tag filters, and the log activity chart" width="900">

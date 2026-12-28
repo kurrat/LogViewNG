@@ -5,7 +5,7 @@ fixes only. The number lives in `src/logview.rc` (file/product version, shown in
 *About*), `src/logview.manifest` and `src/report/Mcp.cpp` (`kVersion`, the MCP
 server's reported version). Keep all three in step.
 
-## 1.4.0 — 2026-12-26
+## 1.4.0 — 2026-12-28
 
 LogViewNG now reads the logs of general use too, not only those of the instruments.
 
